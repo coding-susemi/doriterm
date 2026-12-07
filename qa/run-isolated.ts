@@ -9,10 +9,11 @@
  *
  * It never signals a process it did not start: Ctrl-C stops only the command it spawned itself.
  */
-import { mkdirSync, readFileSync, realpathSync } from "node:fs";
-import { delimiter, dirname, join, resolve } from "node:path";
+import { mkdirSync, readFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { HC_VERSION_FLOOR, HC_VERSION_RECOMMENDED } from "../packages/protocol/src/hc-version.ts";
+import { canonical, childEnvironment, isolateDesktopCommand, IsolationRefused, qaHostStateDir } from "./isolation.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const ENV_FILE = join(ROOT, ".env.qa");
@@ -23,15 +24,6 @@ const PINNED = {
   profile: "doriterm-susemi-qa",
   version: "1.4.5",
 } as const;
-
-/** One spelling of a path, so a Windows casing or separator difference is not a false refusal. */
-function canonical(path: string): string {
-  try {
-    return realpathSync.native(path).replaceAll("\\", "/").toLowerCase();
-  } catch {
-    return resolve(path).replaceAll("\\", "/").toLowerCase();
-  }
-}
 
 function refuse(reason: string): never {
   console.error(`qa/run-isolated: refusing to run: ${reason}`);
@@ -81,6 +73,8 @@ const tmpDir = value("DORIFACE_QA_TMPDIR");
 const userDataDir = value("DORIFACE_QA_USER_DATA");
 const hcFloor = value("HC_VERSION_FLOOR");
 const hcRecommended = value("HC_VERSION_RECOMMENDED");
+const isolation = { bunBin, cacheDir, profile, stateRoot: stateDir, tmpDir, userDataDir, qaRoot };
+const hostStateDir = qaHostStateDir(isolation.stateRoot, isolation.profile);
 
 if (canonical(bunBin) !== canonical(PINNED.bun)) {
   refuse(`BUN_BIN=${bunBin} is not the pinned ${PINNED.bun}`);
@@ -105,16 +99,16 @@ if (insideRepo(qaRoot) || insideRepo(stateDir) || insideRepo(tmpDir) || insideRe
 }
 
 // An override of a pinned value is a refusal, never a silent fallback: the run would leave the isolation behind.
-const cacheOverride = process.env["BUN_INSTALL_CACHE_DIR"];
-if (cacheOverride !== undefined && cacheOverride !== "" && canonical(cacheOverride) !== canonical(cacheDir)) {
-  refuse(`environment BUN_INSTALL_CACHE_DIR=${cacheOverride} overrides the isolated ${cacheDir}`);
-}
-const profileOverride = process.env["DORITERM_PROFILE"];
-if (profileOverride !== undefined && profileOverride !== "" && profileOverride !== profile) {
-  refuse(`environment DORITERM_PROFILE=${profileOverride} overrides the isolated ${profile}`);
+let childEnv: Record<string, string | undefined>;
+try {
+  childEnv = childEnvironment(process.env, isolation);
+} catch (error) {
+  if (error instanceof IsolationRefused) refuse(error.message);
+  throw error;
 }
 
 mkdirSync(stateDir, { recursive: true });
+mkdirSync(hostStateDir, { recursive: true });
 mkdirSync(tmpDir, { recursive: true });
 mkdirSync(userDataDir, { recursive: true });
 mkdirSync(cacheDir, { recursive: true });
@@ -127,30 +121,26 @@ if (command.length === 0) {
   process.exit(2);
 }
 
-const childEnv: Record<string, string | undefined> = {
-  ...process.env,
-  BUN_INSTALL_CACHE_DIR: cacheDir,
-  DORITERM_PROFILE: profile,
-  XDG_STATE_HOME: stateDir,
-  TMPDIR: tmpDir,
-  TEMP: tmpDir,
-  TMP: tmpDir,
-  DORIFACE_QA_USER_DATA: userDataDir,
-  // `bun run <script>` starts npm scripts through the first bun on PATH: put the pinned one there.
-  PATH: `${dirname(bunBin)}${delimiter}${process.env["PATH"] ?? ""}`,
-};
+let spawnCommand: string[];
+try {
+  spawnCommand = isolateDesktopCommand(command, isolation);
+} catch (error) {
+  if (error instanceof IsolationRefused) refuse(error.message);
+  throw error;
+}
 
 console.log("qa/run-isolated: isolated environment");
 console.log(`  bun                    ${bunBin} (bun ${Bun.version})`);
 console.log(`  BUN_INSTALL_CACHE_DIR  ${cacheDir}`);
 console.log(`  DORITERM_PROFILE       ${profile}`);
 console.log(`  XDG_STATE_HOME         ${stateDir}`);
+console.log(`  DORIFACE_HOST_STATE_DIR ${hostStateDir}`);
 console.log(`  TMPDIR                 ${tmpDir}`);
 console.log(`  user data              ${userDataDir}`);
 console.log(`  hc                     floor ${hcFloor} / recommended ${hcRecommended}`);
-console.log(`  command                ${command.join(" ")}`);
+console.log(`  command                ${spawnCommand.join(" ")}`);
 
-const child = Bun.spawn(command, { stdin: "inherit", stdout: "inherit", stderr: "inherit", env: childEnv });
+const child = Bun.spawn(spawnCommand, { stdin: "inherit", stdout: "inherit", stderr: "inherit", env: childEnv });
 // Only the process started above: no scan, no other pid, no signal to anything else.
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.on(signal, () => child.kill(signal));

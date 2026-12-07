@@ -5,7 +5,7 @@
     "rootDir": ".",
     "types": ["bun"]
   },
-  "include": ["run-isolated.ts"],
+  "include": ["run-isolated.ts", "isolation.ts", "isolation.test.ts"],
   "exclude": ["types"],
   "references": [
     {
