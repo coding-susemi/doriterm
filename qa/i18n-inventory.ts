@@ -200,17 +200,73 @@ const COPY_FUNCTION_KEYS = new Set([
   "title",
 ]);
 
+/**
+ * Props and object fields whose value renders as text even though the name is not an HTML attribute: the settings
+ * rows' `description`, a field's `hint` and `error`, and a failure's `cause` and `where` all reach the screen.
+ */
+const RENDERED_PROP_KEYS = new Set([
+  "cause",
+  "description",
+  "error",
+  "heading",
+  "hint",
+  "label",
+  "message",
+  "role-label",
+  "roleLabel",
+  "text",
+  "title",
+  "where",
+]);
+
+/** Calls that hand a person a message: their string arguments are copy, not code, unless a value pattern says otherwise. */
+const UI_CALL_NAMES = new Set([
+  "alert",
+  "announce",
+  "label",
+  "notify",
+  "row",
+  "setError",
+  "setFailure",
+  "setFeedback",
+  "setHint",
+  "setMessage",
+  "setNotice",
+  "setSaid",
+  "setStatus",
+  "setToast",
+  "showError",
+  "showMessage",
+  "showNotice",
+  "showStatus",
+  "showToast",
+  "toast",
+  "told",
+]);
+/** `label(icon, text)` and `row(id, title, description)` keep their first argument as the icon or id. */
+const UI_CALL_SKIP_FIRST_ARG = new Set(["label", "row"]);
+
 const OBJECT_LABEL_KEYS = new Set([
   "alt",
   "ariaDescription",
   "ariaLabel",
   "ariaPlaceholder",
+  "ariaRoleDescription",
   "ariaValuetext",
+  "body",
+  "cause",
   "description",
   "detail",
+  "error",
+  "heading",
+  "hint",
   "label",
+  "message",
   "placeholder",
+  "roleLabel",
+  "text",
   "title",
+  "where",
 ]);
 
 const PUSH_BODY_FILES = /apps\/(?:web\/src\/(?:push\/|sw\.ts)|desktop\/src\/main\/notice\.ts|mobile\/)/;
@@ -390,7 +446,9 @@ function looksLikeRegex(text: string): boolean {
 }
 
 function looksLikeUrl(text: string): boolean {
-  return URL_TEXT.test(text) || text.startsWith("//") || text.includes("://");
+  const value = text.trim();
+  // A sentence that mentions a URL (or a ws:// address) is copy, not a URL value.
+  return URL_TEXT.test(value) || value.startsWith("//") || (value.includes("://") && !/\s/u.test(value));
 }
 
 function looksLikePath(text: string, path: string): boolean {
@@ -414,6 +472,18 @@ function looksLikeEnumOrId(text: string): boolean {
   return false;
 }
 
+const CSS_UNIT_VALUE = /(?:^|[\s,:(])(?:-?(?:\d+(?:\.\d+)?|\.\d+))(?:px|rem|em|vh|vw|dvh|dvw|ch)(?=$|[\s),;])/iu;
+const CSS_VAR_VALUE = /\bvar\(--/u;
+const CSS_FUNCTION_VALUE =
+  /(?:^|[\s(])(?:calc|clamp|min|max|round|color-mix|linear-gradient|radial-gradient|conic-gradient)\(/iu;
+const CSS_COLOR_VALUE = /^(?:transparent|currentcolor)$/iu;
+const CSS_BLOCK_VALUE = /^[^{}]*\{[^{}]*\}$/u;
+const CSS_SELECTOR_VALUE = /(?:^|[\s,])(?:[.#][a-z_-][\w-]*|\[[a-z-]+(?:[~|^$*]?=)?[^\]\s]*\])/iu;
+const CSS_PSEUDO_SELECTOR = /::?[a-z-]+\(/iu;
+const UTILITY_CLASS_TOKEN = /^[a-z[\]!&(@-][\w:./[\]()&!%#@>,-]*$/u;
+const UTILITY_CLASS_HINT =
+  /(?:^|:)-?(?:absolute|relative|fixed|sticky|block|inline|flex|grid|contents|hidden|visible|invisible|truncate|overflow-|size-|w-|h-|min-|max-|m[-xytrbl]?-|p[-xytrbl]?-|gap-|space-|text-|font-|leading-|tracking-|bg-|border|rounded|shadow|opacity-|z-|top-|bottom-|left-|right-|inset-|items-|justify-|self-|place-|col-|row-|aspect-|object-|cursor-|select-|pointer-|touch-|transition|duration-|ease-|animate-|transform|translate-|scale-|rotate-|origin-|fill-|stroke-|outline-)/u;
+
 function looksLikeCss(text: string): boolean {
   const value = text.trim();
   if (value.startsWith("--") || value.startsWith("tw-") || value.startsWith("bg-") || value.startsWith("text-")) {
@@ -423,8 +493,74 @@ function looksLikeCss(text: string): boolean {
   return CSS_CLASS.test(value) && value.includes("-") && !value.includes(" ");
 }
 
+/** A CSS value rather than copy: custom properties, colors, dimension units and declaration blocks. */
+function looksLikeCssValue(text: string): boolean {
+  const value = text.trim();
+  return (
+    CSS_VAR_VALUE.test(value) ||
+    CSS_FUNCTION_VALUE.test(value) ||
+    CSS_COLOR_VALUE.test(value) ||
+    CSS_UNIT_VALUE.test(value) ||
+    CSS_BLOCK_VALUE.test(value)
+  );
+}
+
+/** A selector rather than copy: `.term-row span`, `[data-split="true"]`, `:is(...)` and their peers. */
+function looksLikeCssSelector(text: string): boolean {
+  return CSS_SELECTOR_VALUE.test(text) || CSS_PSEUDO_SELECTOR.test(text);
+}
+
+/** A Tailwind-style class list rather than a sentence: two vocabulary tokens among lowercase hyphenated tokens. */
+function looksLikeUtilityClassList(text: string): boolean {
+  const tokens = collapse(text).split(" ");
+  if (tokens.length < 3) return false;
+  if (!tokens.every((token) => UTILITY_CLASS_TOKEN.test(token))) return false;
+  return tokens.filter((token) => UTILITY_CLASS_HINT.test(token)).length >= 2;
+}
+
 function looksLikeLogKey(text: string): boolean {
   return LOG_KEY.test(text.trim()) && !HUMAN_LETTER.test(text.replace(/\.[a-z0-9_]+$/u, ""));
+}
+
+/** The literal text a template renders, with each interpolation replaced by `X` and escape sequences as spaces. */
+function templateProbe(raw: string): string {
+  return collapse(
+    raw
+      .slice(1, -1)
+      .replace(/\$\{[^}]*\}/gu, "X")
+      .replace(/\\[nrt]/gu, " "),
+  );
+}
+
+/** A template key such as `${size}px ${family} | ${defaultFamily}`: many slots and a `|` separator, never copy. */
+function looksLikeCacheKey(raw: string, probe: string): boolean {
+  return (raw.match(/\$\{/gu) ?? []).length >= 2 && probe.includes("|");
+}
+
+/**
+ * Explicit non-UI value patterns: URLs, paths, regexes, protocol constants, SVG data, CSS values/selectors/class
+ * lists, log keys and enum/action ids. A candidate never takes one, and an exclusion names it.
+ */
+function nonUiReasonOf(text: string, path: string): string | undefined {
+  const value = collapse(text);
+  if (looksLikeUrl(value)) return "url";
+  if (looksLikeRegex(value)) return "regex";
+  if (looksLikePath(value, path)) return "file-path";
+  if (PROTOCOL_CONSTANT.test(value)) return "protocol-constant";
+  if (SVG_PATH.test(value)) return "vector-path";
+  if (looksLikeCssValue(value)) return "css-value";
+  if (looksLikeCssSelector(value)) return "css-selector";
+  if (looksLikeCss(value) || looksLikeUtilityClassList(value)) return "css-class";
+  if (looksLikeLogKey(value)) return "log-key";
+  if (looksLikeEnumOrId(value)) return "enum-or-id";
+  return undefined;
+}
+
+/** A template whose probe is a CSS value, a selector or a cache key renders no copy. */
+function looksLikeTemplateNonUi(raw: string, probe: string): boolean {
+  if (looksLikeCacheKey(raw, probe)) return true;
+  if (/\$\{[^}]*\}\s*(?:px|rem|em)\b/u.test(raw)) return true;
+  return looksLikeCssValue(probe) || looksLikeCssSelector(probe) || looksLikeUtilityClassList(probe);
 }
 
 /**
@@ -434,24 +570,44 @@ function looksLikeLogKey(text: string): boolean {
 function looksLikeUiCopy(text: string, path: string): boolean {
   const value = collapse(text);
   if (value.length < 3 || !HUMAN_LETTER.test(value)) return false;
-  if (
-    SVG_PATH.test(value) ||
-    looksLikeUrl(value) ||
-    looksLikeRegex(value) ||
-    looksLikePath(value, path) ||
-    PROTOCOL_CONSTANT.test(value) ||
-    looksLikeCss(value) ||
-    looksLikeLogKey(value) ||
-    looksLikeEnumOrId(value)
-  )
-    return false;
+  if (nonUiReasonOf(value, path) !== undefined) return false;
   if (!/^[\p{Lu}\p{Lt}0-9]/u.test(value)) return false;
   return value.split(/\s+/u).filter(Boolean).length >= 2;
+}
+
+/**
+ * Copy in a rendered slot: a capitalized label of any length, or a lowercase sentence of three or more words.
+ * Taglines such as "from this device" and causes such as "herdr-core was not found on this computer." are copy.
+ */
+function looksLikeUiText(text: string, path: string): boolean {
+  const value = collapse(text);
+  if (value.length < 2 || !HUMAN_LETTER.test(value)) return false;
+  if (nonUiReasonOf(value, path) !== undefined) return false;
+  const words = value.split(/\s+/u).filter(Boolean);
+  return words.length >= 3 || /^[\p{Lu}\p{Lt}0-9]/u.test(value);
+}
+
+/** Any string a UI call is handed, unless the value itself is code: URL, path, selector, CSS, key or enum. */
+function looksLikeCallCopy(text: string, path: string): boolean {
+  const value = collapse(text);
+  if (value === "" || !HUMAN_LETTER.test(value)) return false;
+  return nonUiReasonOf(value, path) === undefined;
+}
+
+/** A lowercase or capitalized sentence of three or more words in a plain string literal. */
+function looksLikeSentenceLike(text: string, path: string): boolean {
+  const value = collapse(text);
+  if (!value.includes(" ") || !HUMAN_LETTER.test(value)) return false;
+  if (value.split(/\s+/u).filter(Boolean).length < 3) return false;
+  return nonUiReasonOf(value, path) === undefined;
 }
 
 function classifyNonCandidate(text: string, path: string, parent: AstNode | undefined, node?: AstNode): string {
   const value = text.trim();
   if (value === "") return "blank";
+  if (looksLikeCssValue(value)) return "css-value";
+  if (looksLikeCssSelector(value)) return "css-selector";
+  if (looksLikeCss(value) || looksLikeUtilityClassList(value)) return "css-class";
   if (TERMINAL_ESCAPE.test(text)) return "terminal-bytes";
   if (SVG_PATH.test(value)) return "vector-path";
   if (/^(?:#|\||\(|\*)/u.test(value) && value.includes(" ")) return "documentation";
@@ -503,7 +659,6 @@ function classifyNonCandidate(text: string, path: string, parent: AstNode | unde
     return "module-specifier";
   if (looksLikePath(value, path)) return "file-path";
   if (PROTOCOL_CONSTANT.test(value)) return "protocol-constant";
-  if (looksLikeCss(value)) return "css-class";
   if (looksLikeLogKey(value)) return "log-key";
   if (looksLikeEnumOrId(value)) return "enum-or-id";
   if (!HUMAN_LETTER.test(value)) return "punctuation-or-number";
@@ -643,8 +798,8 @@ function extractTs(source: string, path: string, surface: SurfaceId): ExtractRes
         }
         case "TemplateLiteral": {
           const raw = source.slice(node.start, node.end);
-          const probe = raw.slice(1, -1).replace(/\$\{[^}]*\}/gu, "X");
-          if (!accept(probe)) return 0;
+          const probe = templateProbe(raw);
+          if (looksLikeTemplateNonUi(raw, probe) || !accept(probe)) return 0;
           return addCandidate(node, raw, `${kind}-template`, context) ? 1 : 0;
         }
         case "ConditionalExpression": {
@@ -734,8 +889,12 @@ function extractTs(source: string, path: string, surface: SurfaceId): ExtractRes
   };
 
   // First pass: structural candidates from JSX, label maps, settings rows and the app-specific label arrays.
-  walk(program, (node, parent) => {
-    if (node.type === "JSXText" && parent !== undefined && parent.type === "JSXElement") {
+  walk(program, (node, parent, parentKey) => {
+    if (
+      node.type === "JSXText" &&
+      parent !== undefined &&
+      (parent.type === "JSXElement" || parent.type === "JSXFragment")
+    ) {
       const tag = jsxTagOf(parent);
       const text = literalText(node);
       if (text === undefined) return;
@@ -750,19 +909,23 @@ function extractTs(source: string, path: string, surface: SurfaceId): ExtractRes
     if (node.type === "JSXAttribute") {
       const name = attributeNameOf(node);
       if (name === undefined) return;
+      const visibleText = USER_VISIBLE_ATTRIBUTES.has(name);
+      const renderedProp = RENDERED_PROP_KEYS.has(name);
+      if (!visibleText && !renderedProp) return;
+      const kind = renderedProp && !visibleText ? "jsx-prop" : "jsx-attribute";
+      const context = renderedProp && !visibleText ? `jsx.prop[${name}]` : `jsx.attribute[${name}]`;
+      const accept = visibleText ? (): boolean => true : (text: string): boolean => looksLikeCallCopy(text, path);
       const value = node["value"];
-      if (USER_VISIBLE_ATTRIBUTES.has(name)) {
-        if (isAstNode(value) && value.type === "Literal") {
-          const text = literalText(value);
-          if (text !== undefined) addCandidate(value, text, "jsx-attribute", `jsx.attribute[${name}]`);
-        } else if (isAstNode(value) && value.type === "JSXExpressionContainer") {
-          const expression = value["expression"];
-          if (isAstNode(expression)) {
-            const added = addRenderedExpression(expression, "jsx-attribute", `jsx.attribute[${name}]`);
-            if (added === 0) addExclusion(value, "<dynamic>", "dynamic", `jsx.attribute[${name}]`);
-          } else {
-            addExclusion(value, "<dynamic>", "dynamic", `jsx.attribute[${name}]`);
-          }
+      if (isAstNode(value) && value.type === "Literal") {
+        const text = literalText(value);
+        if (text !== undefined && accept(text)) addCandidate(value, text, kind, context);
+      } else if (isAstNode(value) && value.type === "JSXExpressionContainer") {
+        const expression = value["expression"];
+        if (isAstNode(expression)) {
+          const added = addRenderedExpression(expression, kind, context, new Set(), accept);
+          if (added === 0) addExclusion(value, "<dynamic>", "dynamic", context);
+        } else {
+          addExclusion(value, "<dynamic>", "dynamic", context);
         }
       }
       return;
@@ -774,6 +937,55 @@ function extractTs(source: string, path: string, surface: SurfaceId): ExtractRes
       if (parent?.type === "JSXAttribute") return;
       const expression = node["expression"];
       if (isAstNode(expression)) addRenderedExpression(expression, "jsx-expression-text", "jsx.expression");
+      return;
+    }
+
+    if (
+      node.type === "FunctionDeclaration" ||
+      node.type === "ArrowFunctionExpression" ||
+      node.type === "FunctionExpression"
+    ) {
+      // Defaults inside a destructured parameter: `function PairAHost({ label = "Pair a host" })`.
+      const params = node["params"];
+      if (Array.isArray(params)) {
+        for (const param of params) {
+          if (!isAstNode(param)) continue;
+          walk(param, (inner) => {
+            if (inner.type !== "AssignmentPattern") return;
+            const right = inner["right"];
+            if (!isAstNode(right)) return;
+            addRenderedExpression(right, "default-param", "param.default", new Set(), (text) =>
+              looksLikeUiText(text, path),
+            );
+          });
+        }
+      }
+    }
+
+    if (node.type === "AssignmentExpression") {
+      // `heading.textContent = "Update your browser"` is DOM text even though it is not JSX.
+      const left = node["left"];
+      if (isAstNode(left) && left.type === "MemberExpression") {
+        const property = left["property"];
+        const name = isAstNode(property) ? (identifierName(property) ?? literalText(property)) : undefined;
+        if (name === "textContent" || name === "innerText") {
+          const right = node["right"];
+          if (isAstNode(right)) {
+            addRenderedExpression(right, "dom-text", `dom.${name}`, new Set(), (text) => looksLikeUiText(text, path));
+          }
+        }
+      }
+      return;
+    }
+
+    if (node.type === "AssignmentPattern" && parent !== undefined && parentKey === "params") {
+      // A component's default copy: `label = "Pair a host"` renders as the Button's child.
+      const right = node["right"];
+      if (isAstNode(right)) {
+        addRenderedExpression(right, "default-param", "param.default", new Set(), (text) =>
+          looksLikeUiText(text, path),
+        );
+      }
       return;
     }
 
@@ -789,17 +1001,24 @@ function extractTs(source: string, path: string, surface: SurfaceId): ExtractRes
         addFunctionCopy(value, key);
         return;
       }
+      const renderedKey = key !== undefined && (OBJECT_LABEL_KEYS.has(key) || RENDERED_PROP_KEYS.has(key));
       if (value.type !== "Literal") {
         if (key !== undefined && !path.endsWith("apps/web/src/keys/actions.ts")) {
-          addRenderedExpression(value, "object-copy", `object.${key}`, new Set(), (text) =>
-            looksLikeUiCopy(text, path),
+          addRenderedExpression(
+            value,
+            "object-copy",
+            renderedKey ? `object.prop[${key}]` : `object.${key}`,
+            new Set(),
+            (text) => (renderedKey ? looksLikeUiText(text, path) : looksLikeUiCopy(text, path)),
           );
         }
         return;
       }
       const text = literalText(value);
       if (text === undefined) return;
-      if (
+      if (key === "body" && PUSH_BODY_FILES.test(path)) {
+        addCandidate(value, text, "notification-body", "object.body");
+      } else if (
         key !== undefined &&
         (OBJECT_LABEL_KEYS.has(key) ||
           (key === "group" && path.endsWith("apps/web/src/settings/settings-sections.tsx")))
@@ -812,9 +1031,8 @@ function extractTs(source: string, path: string, surface: SurfaceId): ExtractRes
             : key === "group"
               ? "object-group"
               : `object-${key}`;
+        // A rendered prop such as `label` or `title` is copy by name, including a one-character key name such as F1.
         addCandidate(value, text, kind, `object.${key}`);
-      } else if (key === "body" && PUSH_BODY_FILES.test(path)) {
-        addCandidate(value, text, "notification-body", "object.body");
       } else if (!path.endsWith("apps/web/src/keys/actions.ts") && looksLikeUiCopy(text, path)) {
         // actions.ts has dedicated SEND_LABEL/SCOPE_LABEL extraction below, so its keys keep their own kinds.
         addCandidate(value, text, "object-copy", `object.${key ?? "value"}`);
@@ -825,6 +1043,7 @@ function extractTs(source: string, path: string, surface: SurfaceId): ExtractRes
     if (node.type === "ReturnStatement") {
       const argument = node["argument"];
       if (isAstNode(argument)) {
+        // A capitalized rendered return is copy. Lowercase sentences return through the sentence-like fallback below.
         addRenderedExpression(argument, "return-copy", "return.value", new Set(), (text) =>
           looksLikeUiCopy(text, path),
         );
@@ -921,6 +1140,17 @@ function extractTs(source: string, path: string, surface: SurfaceId): ExtractRes
             const text = literalText(body);
             if (text !== undefined) addCandidate(body, text, "notification-body", "sw.showNotification.body");
           }
+        }
+      }
+      if (UI_CALL_NAMES.has(name)) {
+        // `setError("...")`, `told("...")`, `row(id, title, description)` and their peers hand a person copy.
+        const first = UI_CALL_SKIP_FIRST_ARG.has(name) ? 1 : 0;
+        for (let index = first; index < args.length; index += 1) {
+          const argument = args[index];
+          if (!isAstNode(argument)) continue;
+          addRenderedExpression(argument, "ui-call", `call.${name}`, new Set(), (text) =>
+            looksLikeCallCopy(text, path),
+          );
         }
       }
       return;
@@ -1064,12 +1294,24 @@ function extractTs(source: string, path: string, surface: SurfaceId): ExtractRes
           : (menuLiteralExclusion(node, parent, path) ??
             guideLiteralExclusion(node, parent, path) ??
             classifyNonCandidate(text, path, parent, node));
+      if ((reason === "not-in-ui-context" || reason === "error-message") && looksLikeSentenceLike(text, path)) {
+        // A sentence that no code pattern explains is copy wherever it sits, including error messages the UI shows.
+        addCandidate(node, text, "sentence-like", "sentence-like");
+        return;
+      }
       addExclusion(node, text, reason, `literal.${reason}`);
       return;
     }
     if (node.type === "TemplateLiteral") {
       if (candidates.has(spanKeyOf(node.start, node.end))) return;
-      addExclusion(node, source.slice(node.start, node.end), "dynamic", "template.dynamic");
+      const raw = source.slice(node.start, node.end);
+      const probe = templateProbe(raw);
+      const reason = looksLikeCacheKey(raw, probe)
+        ? "cache-key"
+        : /\$\{[^}]*\}\s*(?:px|rem|em)\b/u.test(raw)
+          ? "css-value"
+          : (nonUiReasonOf(probe, path) ?? "dynamic");
+      addExclusion(node, raw, reason, `template.${reason}`);
       return;
     }
     if (node.type === "JSXText") {

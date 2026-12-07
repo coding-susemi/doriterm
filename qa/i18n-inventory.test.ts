@@ -20,8 +20,11 @@ const EXCLUSION_REASONS = new Set([
   "android-resource-id",
   "attribute-not-user-facing",
   "blank",
+  "cache-key",
   "comparison-value",
   "css-class",
+  "css-selector",
+  "css-value",
   "dynamic",
   "electron-item-type",
   "electron-role",
@@ -159,8 +162,11 @@ describe("classification", () => {
       "action-id",
       "android-resource-id",
       "attribute-not-user-facing",
+      "cache-key",
       "comparison-value",
       "css-class",
+      "css-selector",
+      "css-value",
       "electron-role",
       "enum-or-id",
       "event-name",
@@ -290,6 +296,84 @@ describe("classification", () => {
       const file = inventory.files.find((entry) => entry.path === path);
       expect(file?.status).toBe("scanned");
       expect(file?.candidates).toBeGreaterThan(0);
+    }
+  });
+
+  test("textContent, UI call arguments, rendered props, defaults and sentence-like copy are candidates", () => {
+    const rendered: readonly (readonly [string, string])[] = [
+      ["Update your browser", "apps/web/src/baseline.ts"],
+      ["Enter the 8 characters the host shows.", "apps/web/src/pair/pair-step.tsx"],
+      ["8 characters, letters and digits", "apps/web/src/pair/pair-step.tsx"],
+      ["Give the key a label, e.g. Interrupt.", "apps/web/src/settings/custom-key-sheet.tsx"],
+      ["Type what this key sends, e.g. Ctrl+C.", "apps/web/src/settings/custom-key-sheet.tsx"],
+      ["Doriterm restarts to install it.", "apps/web/src/settings/update-row.tsx"],
+      ["This page reloads to use it.", "apps/web/src/settings/update-row.tsx"],
+      ["This browser", "apps/web/src/settings/devices-section.tsx"],
+      ["This device", "apps/web/src/settings/devices-section.tsx"],
+      ["Not in a mesh", "apps/web/src/settings/devices-section.tsx"],
+      ["Connected through", "apps/web/src/settings/devices-section.tsx"],
+      ["Other devices", "apps/web/src/settings/devices-section.tsx"],
+      ["Gateway", "apps/web/src/settings/connection-section.tsx"],
+      ["The /v1/hc address doriface-host prints.", "apps/web/src/settings/connection-section.tsx"],
+      ["Printed by doriface-host --print-token.", "apps/web/src/settings/connection-section.tsx"],
+      ["Connect through", "apps/web/src/settings/connection-section.tsx"],
+      [
+        "The relay works from anywhere and only forwards encrypted traffic.",
+        "apps/web/src/settings/connection-section.tsx",
+      ],
+      [
+        "Talks to doriface-host on this machine in plain text. For development only.",
+        "apps/web/src/settings/connection-section.tsx",
+      ],
+      ["Pair a host", "apps/web/src/pair/first-run.tsx"],
+      ["Moved to a new tab", "apps/web/src/workspace/use-terminal-drops.ts"],
+      [
+        "The keymap was saved by a newer version of Doriterm; it is left as it is.",
+        "apps/web/src/keys/keymap-store.ts",
+      ],
+      ["herdr-core was not found on this computer.", "apps/web/src/desktop/host-start-copy.ts"],
+      ["from this device", "apps/web/src/approval/approval-view.ts"],
+    ];
+    for (const [text, path] of rendered) {
+      expect(
+        inventory.candidates.filter((candidate) => candidate.text === text && candidate.path === path).length,
+      ).toBeGreaterThan(0);
+    }
+    expect(hasKind("dom-text")).toBe(true);
+    expect(hasKind("ui-call")).toBe(true);
+    expect(hasKind("jsx-prop")).toBe(true);
+    expect(hasKind("default-param")).toBe(true);
+    expect(hasKind("sentence-like")).toBe(true);
+
+    const uncoveredSentences = inventory.exclusions.filter(
+      (exclusion) =>
+        exclusion.reason === "not-in-ui-context" &&
+        exclusion.text.includes(" ") &&
+        exclusion.text.split(/\s+/u).filter(Boolean).length >= 3,
+    );
+    expect(uncoveredSentences).toEqual([]);
+  });
+
+  test("CSS values, selectors and cache keys are exclusions, not candidates", () => {
+    const cssValues: readonly (readonly [string, string])[] = [
+      ["0.25px currentColor", "apps/web/src/ghostty/render-css.ts"],
+      ["1px solid var(--term-app-cursor, var(--term-cursor))", "apps/web/src/ghostty/render-css.ts"],
+      ['`${size}px ${family} | ${defaultFamily} | ${cell ?? "font"}`', "apps/web/src/terminal/face-scales.ts"],
+      ["`0 ${place.offset}px`", "apps/web/src/settings/key-bar-list.tsx"],
+      ["`${props.offset}px 0`", "packages/ui/src/components/tab-item.tsx"],
+      ["`0 ${reorder.offset}px`", "apps/web/src/workspace/machine-group.tsx"],
+      ["`0 ${place.offset}px`", "apps/web/src/workspace/space-list.tsx"],
+      ["0px 1px", "packages/ui/src/components/key-strip.tsx"],
+      ["`${T} .term-row span`", "apps/web/src/ghostty/render-css.ts"],
+      ['`${selector} {\\n${body.join("\\n")}\\n}\\n`', "apps/web/src/ghostty/render-css.ts"],
+    ];
+    for (const [text, path] of cssValues) {
+      expect(inventory.candidates.filter((candidate) => candidate.text === text && candidate.path === path)).toEqual(
+        [],
+      );
+      const exclusion = inventory.exclusions.find((entry) => entry.text === text && entry.path === path);
+      expect(exclusion).toBeDefined();
+      expect(["cache-key", "css-selector", "css-value"]).toContain(exclusion?.reason ?? "");
     }
   });
 });
