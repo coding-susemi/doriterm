@@ -1,0 +1,197 @@
+import { expect, test } from "bun:test";
+import { HcRpcError, type JsonObject, type JsonValue } from "@doriface/protocol";
+import { LayoutDoc, modBlock, panesOf, tabsOf, terminalBlock } from "@doriface/protocol/layout";
+import { PANEL_MODS } from "@doriface/protocol/panels";
+import { createElement } from "react";
+import { renderToString } from "react-dom/server";
+import { buildTabs } from "./layout-model.ts";
+import type { MachineLayout } from "./use-layout-docs.ts";
+import { usePanels, type PanelDeps } from "./use-panels.ts";
+
+const { dashboard, files } = PANEL_MODS;
+const binding = (sessionId: string) => ({ v: 1, sourceCoreId: "core", sourceId: "source", sessionId });
+const dashboardA = modBlock("dashboard-a", dashboard, binding("A"));
+const docWith = (...children: JsonObject[]): JsonObject => ({
+  spaces: [{ id: "space", tabs: [{ id: "tab", root: { id: "root", type: "row", children } }] }],
+});
+
+function harness(initial: JsonObject) {
+  let value: JsonValue = initial;
+  let version = 1;
+  let gate: (() => Promise<void>) | undefined;
+  const writes: number[] = [];
+  const focus: string[] = [];
+  const doc = new LayoutDoc(
+    {
+      get: async () => ({ value, version }),
+      set: async (_, next, at) => {
+        writes.push(at);
+        const hold = gate;
+        gate = undefined;
+        if (hold !== undefined) await hold();
+        if (at !== version) throw new HcRpcError({ code: -32000, message: "conflict", data: { kind: "conflict" } });
+        value = next;
+        return { version: ++version };
+      },
+    },
+    null,
+    () => undefined,
+  );
+  const saved = () => tabsOf(value as JsonObject);
+  const panes = () => saved().flatMap(({ root }) => panesOf(root));
+  return {
+    doc,
+    writes,
+    focus,
+    saved,
+    panes,
+    panel: (focusedId?: string) => {
+      const layout: MachineLayout = {
+        machine: null,
+        machineId: null,
+        doc: value as JsonObject,
+        loaded: true,
+        readOnly: null,
+        edit: (change) => doc.edit(change),
+      };
+      const tabs = buildTabs([layout], []);
+      const active = tabs[0] ?? null;
+      const focused = active?.panes.find(({ id }) => id === focusedId) ?? active?.panes[0] ?? null;
+      const deps: PanelDeps = {
+        active,
+        focused,
+        tabs,
+        layoutOf: () => layout,
+        show: (_, pane) => {
+          if (pane !== null) focus.push(pane);
+        },
+      };
+      const result: ReturnType<typeof usePanels>[] = [];
+      function Probe() {
+        result.push(usePanels(deps));
+        return null;
+      }
+      renderToString(createElement(Probe));
+      const actions = result[0];
+      if (actions === undefined || active === null) throw new Error("expected a workspace tab");
+      return { actions, key: active.key };
+    },
+    holdSet: () => {
+      const entered = Promise.withResolvers<void>();
+      const release = Promise.withResolvers<void>();
+      gate = () => {
+        entered.resolve();
+        return release.promise;
+      };
+      return { entered: entered.promise, release: release.resolve };
+    },
+    remote: (next: JsonObject) => {
+      value = next;
+      version += 1;
+    },
+  };
+}
+
+test("opening dashboard A then B beside it makes two panes; re-opening A focuses the original pane", async () => {
+  const ui = harness(docWith(terminalBlock("terminal", "t1")));
+  await ui.doc.refresh();
+  await ui.panel().actions.openPanel(dashboard, "A", binding("A"), { beside: true });
+  const a = ui.focus.at(-1);
+  expect(a).toBeDefined();
+  await ui.panel(a).actions.openPanel(dashboard, "B", binding("B"), { beside: true });
+  expect(
+    ui
+      .panes()
+      .filter(({ mod }) => mod === dashboard)
+      .map(({ props }) => props?.["sessionId"]),
+  ).toEqual(["A", "B"]);
+  const b = ui.focus.at(-1);
+  expect(b).not.toBe(a);
+  await ui.panel(b).actions.openPanel(dashboard, "A", binding("A"), { beside: true });
+  expect(ui.focus.at(-1)).toBe(a);
+  expect(ui.writes).toEqual([1, 2]);
+});
+
+test("closePanel CAS retry keeps the tab and terminal inserted while doc.set is held", async () => {
+  const ui = harness(docWith(dashboardA));
+  await ui.doc.refresh();
+  const { actions, key } = ui.panel();
+  const hold = ui.holdSet();
+  const closing = actions.closePanel(key, "dashboard-a");
+  await hold.entered;
+  try {
+    ui.remote(docWith(dashboardA, terminalBlock("terminal", "t1")));
+  } finally {
+    hold.release();
+  }
+  expect(await closing).toBe(true);
+  expect(ui.writes).toEqual([1, 2]);
+  expect(ui.saved().map(({ id }) => id)).toEqual(["tab"]);
+  expect(ui.panes().map(({ id, terminal }) => [id, terminal])).toEqual([["terminal", "t1"]]);
+});
+
+for (const [mod, props] of [
+  [dashboard, binding("B")],
+  [files, { folder: "/new" }],
+] as const) {
+  test(`setPanelProps CAS retry cannot overwrite a pane that changed to ${mod} ${JSON.stringify(props)}`, async () => {
+    const ui = harness(docWith(dashboardA));
+    await ui.doc.refresh();
+    const { actions, key } = ui.panel();
+    const hold = ui.holdSet();
+    const setting = actions.setPanelProps(key, "dashboard-a", { on: "" });
+    await hold.entered;
+    try {
+      ui.remote(docWith(modBlock("dashboard-a", mod, props)));
+    } finally {
+      hold.release();
+    }
+    expect(await setting).toBe(false);
+    expect(ui.writes).toEqual([1]);
+    expect(ui.panes()).toEqual([{ id: "dashboard-a", mod, props, terminal: null }]);
+  });
+}
+
+test("opening Files beside a pane still retargets the existing Files viewer", async () => {
+  const ui = harness(docWith(terminalBlock("terminal", "t1"), modBlock("files", files, { folder: "/old" })));
+  await ui.doc.refresh();
+  await ui.panel().actions.openPanel(files, "Files", { folder: "/new" }, { beside: true });
+  expect(ui.panes().filter(({ mod }) => mod === files)).toEqual([
+    { id: "files", mod: files, props: { folder: "/new" }, terminal: null },
+  ]);
+  expect(ui.focus).toEqual(["files"]);
+});
+
+for (const beside of [false, true]) {
+  test(`openPanel (beside=${beside}) reuses a matching dashboard saved by another device during doc.set`, async () => {
+    const terminal = terminalBlock("terminal", "t1");
+    const ui = harness(docWith(terminal));
+    await ui.doc.refresh();
+    const { actions } = ui.panel();
+    const hold = ui.holdSet();
+    const opening = actions.openPanel(dashboard, "A", binding("A"), { beside });
+    await hold.entered;
+    try {
+      ui.remote(docWith(terminal, dashboardA));
+    } finally {
+      hold.release();
+    }
+    expect(await opening).toBe(false);
+    expect(ui.writes).toEqual([1]);
+    expect(ui.panes().map(({ id }) => id)).toEqual(["terminal", "dashboard-a"]);
+    expect(ui.focus).toEqual(["dashboard-a"]);
+  });
+
+  test(`a stale openPanel (beside=${beside}) does not recreate a manually closed dashboard`, async () => {
+    const terminal = terminalBlock("terminal", "t1");
+    const ui = harness(docWith(terminal, dashboardA));
+    await ui.doc.refresh();
+    const { actions } = ui.panel();
+    ui.remote(docWith(terminal));
+    await ui.doc.refresh();
+    expect(await actions.openPanel(dashboard, "A", binding("A"), { beside })).toBe(false);
+    expect(ui.panes().map(({ id }) => id)).toEqual(["terminal"]);
+    expect(ui.writes).toEqual([]);
+    expect(ui.focus).toEqual([]);
+  });
+}

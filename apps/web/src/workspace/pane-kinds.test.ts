@@ -16,3 +16,20 @@ test("Files of two folders are two targets; the same folder on the same machine 
   expect(samePanelTarget({ folder: "/w/a" }, { folder: "/w/b" })).toBe(false);
   expect(samePanelTarget({ folder: "/w/a", on: "box" }, { folder: "/w/a" })).toBe(false);
 });
+
+test("each dashboard binding field distinguishes targets, including empty on versus absent", () => {
+  const mod = PANEL_MODS.dashboard;
+  const a = { v: 1, sourceCoreId: "core", sourceId: "source", sessionId: "A" };
+  expect(samePanelTarget(a, { ...a }, mod)).toBe(true);
+  for (const different of [
+    { sourceCoreId: "other-core" },
+    { sourceId: "other-source" },
+    { sessionId: "B" },
+    { on: "" },
+    { on: "box" },
+  ]) {
+    expect(samePanelTarget(a, { ...a, ...different }, mod)).toBe(false);
+  }
+  expect(samePanelTarget({ ...a, on: "" }, { ...a, on: "" }, mod)).toBe(true);
+  expect(samePanelTarget(a, { ...a, sessionId: "B" }, PANEL_MODS.files)).toBe(true);
+});

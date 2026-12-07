@@ -10,6 +10,7 @@ import {
   tabsOf,
   terminalBlock,
 } from "@doriface/protocol/layout";
+import { PANEL_MODS } from "@doriface/protocol/panels";
 import { spaceKey, tabKey, type View } from "../layout/view.ts";
 import { looseTerminals } from "./adoption.ts";
 import { offlineReason } from "./machine-state.ts";
@@ -141,8 +142,10 @@ export function keepMounts(tabs: readonly LayoutTab[], mounts: Mounts, ids: Mach
 export const TRANSIENT = "transient";
 
 /** Whether two panels show the same thing: the same file or folder on the same machine, the same page, or the panel itself. */
-export const samePanelTarget = (a: JsonObject | null, b: JsonObject | undefined): boolean =>
-  ["path", "folder", "on", "url"].every((key) => (a?.[key] ?? null) === (b?.[key] ?? null));
+export const samePanelTarget = (a: JsonObject | null, b: JsonObject | undefined, mod?: string): boolean =>
+  mod === PANEL_MODS.dashboard
+    ? ["sourceCoreId", "sourceId", "sessionId", "on"].every((key) => a?.[key] === b?.[key])
+    : ["path", "folder", "on", "url"].every((key) => (a?.[key] ?? null) === (b?.[key] ?? null));
 const LOOSE = "loose:";
 /** hc's permanent machine ids by the names the layouts give the machines now, both ways. */
 export function layoutIds(layouts: readonly MachineLayout[]): MachineIds {
