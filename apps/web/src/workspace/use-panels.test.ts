@@ -15,12 +15,18 @@ const docWith = (...children: JsonObject[]): JsonObject => ({
   spaces: [{ id: "space", tabs: [{ id: "tab", root: { id: "root", type: "row", children } }] }],
 });
 
+const otherSpace = (block: JsonObject): JsonObject => ({
+  id: "other-space",
+  tabs: [{ id: "other-tab", root: { id: "other-root", type: "row", children: [block] } }],
+});
+
 function harness(initial: JsonObject) {
   let value: JsonValue = initial;
   let version = 1;
   let gate: (() => Promise<void>) | undefined;
   const writes: number[] = [];
   const focus: string[] = [];
+  const selectedTabs: string[] = [];
   const doc = new LayoutDoc(
     {
       get: async () => ({ value, version }),
@@ -43,9 +49,10 @@ function harness(initial: JsonObject) {
     doc,
     writes,
     focus,
+    selectedTabs,
     saved,
     panes,
-    panel: (focusedId?: string) => {
+    panel: (focusedId?: string, activeId = "tab") => {
       const layout: MachineLayout = {
         machine: null,
         machineId: null,
@@ -55,15 +62,18 @@ function harness(initial: JsonObject) {
         edit: (change) => doc.edit(change),
       };
       const tabs = buildTabs([layout], []);
-      const active = tabs[0] ?? null;
+      const active = tabs.find(({ id }) => id === activeId) ?? null;
       const focused = active?.panes.find(({ id }) => id === focusedId) ?? active?.panes[0] ?? null;
       const deps: PanelDeps = {
         active,
         focused,
         tabs,
         layoutOf: () => layout,
-        show: (_, pane) => {
-          if (pane !== null) focus.push(pane);
+        show: (key, pane) => {
+          if (pane !== null) {
+            selectedTabs.push(key);
+            focus.push(pane);
+          }
         },
       };
       const result: ReturnType<typeof usePanels>[] = [];
@@ -188,6 +198,98 @@ test("opening Files beside a pane still retargets the existing Files viewer", as
     { id: "files", mod: files, props: { folder: "/new" }, terminal: null },
   ]);
   expect(ui.focus).toEqual(["files"]);
+});
+
+test("setPanelProps drops a dashboard binding claimed in another space during doc.set", async () => {
+  const initial = docWith(dashboardA);
+  const ui = harness(initial);
+  await ui.doc.refresh();
+  const { actions, key } = ui.panel();
+  const destination = { ...binding("A"), on: "" };
+  const other = otherSpace(modBlock("dashboard-b", dashboard, destination));
+  const hold = ui.holdSet();
+  const setting = actions.setPanelProps(key, "dashboard-a", { on: "" });
+  await hold.entered;
+  try {
+    ui.remote({ spaces: [...(initial["spaces"] as JsonObject[]), other] });
+  } finally {
+    hold.release();
+  }
+  const saved = await setting;
+  expect(ui.panes().map(({ id, props }) => [id, props])).toEqual([
+    ["dashboard-a", binding("A")],
+    ["dashboard-b", destination],
+  ]);
+  expect(saved).toBe(false);
+  expect(ui.writes).toEqual([1]);
+
+  await ui.panel().actions.openPanel(dashboard, "A", destination);
+  expect(ui.focus).toEqual(["dashboard-b"]);
+  const current = ui.panel(undefined, "other-tab");
+  expect(ui.selectedTabs).toEqual([current.key]);
+  expect(await current.actions.closePanel(current.key, "dashboard-b")).toBe(true);
+  expect(ui.panes().map(({ id }) => id)).toEqual(["dashboard-a"]);
+});
+
+test("openPanel beside reuses a dashboard inserted in another space during doc.set", async () => {
+  const initial = docWith(terminalBlock("terminal", "t1"));
+  const ui = harness(initial);
+  await ui.doc.refresh();
+  const hold = ui.holdSet();
+  const opening = ui.panel().actions.openPanel(dashboard, "A", binding("A"), { beside: true });
+  await hold.entered;
+  const remote = { spaces: [...(initial["spaces"] as JsonObject[]), otherSpace(dashboardA)] };
+  try {
+    ui.remote(remote);
+  } finally {
+    hold.release();
+  }
+  const saved = await opening;
+  expect(ui.saved().map(({ id, root }) => [id, panesOf(root).map(({ id: pane }) => pane)])).toEqual([
+    ["tab", ["terminal"]],
+    ["other-tab", ["dashboard-a"]],
+  ]);
+  expect(ui.panes().find(({ mod }) => mod === dashboard)?.props).toEqual(binding("A"));
+  expect(ui.saved()).toEqual(tabsOf(remote));
+  expect(saved).toBe(false);
+  expect(ui.writes).toEqual([1]);
+  expect(ui.focus).toEqual(["dashboard-a"]);
+  expect(ui.selectedTabs).toEqual([ui.panel(undefined, "other-tab").key]);
+});
+
+test("setPanelProps updates the line of one of two Files viewers on the same folder", async () => {
+  const ui = harness(
+    docWith(
+      modBlock("first", files, { folder: "/shared", line: 2 }),
+      modBlock("second", files, { folder: "/shared", line: 12 }),
+    ),
+  );
+  await ui.doc.refresh();
+  const { actions, key } = ui.panel();
+  const saved = await actions.setPanelProps(key, "first", { line: 7 });
+  expect(ui.panes().map(({ props }) => props?.["line"])).toEqual([7, 12]);
+  expect(saved).toBe(true);
+});
+
+test("setPanelProps persists the dashboard binding but not local device props", async () => {
+  const ui = harness(docWith(dashboardA));
+  await ui.doc.refresh();
+  const { actions, key } = ui.panel();
+  const ignored = await actions.setPanelProps(key, "dashboard-a", { follow: false });
+  expect(ui.panes()[0]?.props).toEqual(binding("A"));
+  expect(ignored).toBe(false);
+  expect(ui.writes).toEqual([]);
+  expect(
+    await actions.setPanelProps(key, "dashboard-a", {
+      on: "",
+      follow: false,
+      filter: "x",
+      role: "x",
+      scroll: 5,
+      extra: true,
+    }),
+  ).toBe(true);
+  expect(ui.panes()[0]?.props).toEqual({ ...binding("A"), on: "" });
 });
 
 for (const visible of [false, true]) {

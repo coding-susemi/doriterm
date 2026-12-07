@@ -7,17 +7,13 @@ import {
   freshId,
   isContainer,
   modBlock,
-  nodeAt,
   panesOf,
-  pathTo,
   removePane,
   removeTab,
-  replaceAt,
   tabsOf,
   type Node,
   type PaneRef,
 } from "@doriface/protocol/layout";
-import { isJsonObject } from "@doriface/protocol";
 import {
   paneAddress,
   PANEL_MODS,
@@ -34,7 +30,16 @@ import { type TelemetryFeature, trackFeatureUsed } from "../telemetry/track.ts";
 import { VIEWER_MODS } from "../viewer/viewer-kind.ts";
 import { shownIn } from "./adoption.ts";
 import { localOf, type LayoutPane, type LayoutTab } from "./layout-model.ts";
-import { besideWrite, sameProps, sameTarget, stillThere } from "./panel-writes.ts";
+import {
+  besideWrite,
+  dashboardSelection,
+  persistedProps,
+  propsWrite,
+  sameProps,
+  sameTarget,
+  stillThere,
+  targetMatches,
+} from "./panel-writes.ts";
 import { transientSplitWrite, written, type PaneAt } from "./pane-writes.ts";
 import type { MachineLayout } from "./use-layout-docs.ts";
 
@@ -49,7 +54,7 @@ export interface PanelDeps {
 
 /**
  * Where a panel opens: its own tab (the default), or beside the focused pane of the active tab (design, flow 2). Beside,
- * a pane of the same kind in that tab is reused (#3195), except dashboards, which are reused only for the same binding.
+ * a pane of the same kind in that tab is reused (#3195), except dashboards, which are reused by binding across the document.
  */
 export interface OpenPanelOptions {
   readonly beside?: boolean;
@@ -92,9 +97,11 @@ export function usePanels({ active, tabs, layoutOf, show, focused }: PanelDeps):
       if (active === null || focused === null) return null;
       const layout = layoutOf(active.machine);
       if (layout === undefined || layout.readOnly !== null) return null;
-      const expected = active.panes.find((pane) =>
-        mod === PANEL_MODS.dashboard ? sameTarget(mod, props, pane) : pane.mod === mod,
-      );
+      const dashboard = mod === PANEL_MODS.dashboard;
+      const expectedTab = dashboard
+        ? tabs.find((tab) => tab.machine === active.machine && tab.panes.some((pane) => sameTarget(mod, props, pane)))
+        : active;
+      const expected = expectedTab?.panes.find((pane) => (dashboard ? sameTarget(mod, props, pane) : pane.mod === mod));
       const paneId = freshId("p");
       const container = freshId("s");
       const copy = active.transient ? written(active) : null;
@@ -105,9 +112,15 @@ export function usePanels({ active, tabs, layoutOf, show, focused }: PanelDeps):
       return layout
         .edit((doc) => {
           selection.at = null;
+          const matches = targetMatches(doc, mod, props);
+          if (dashboard && (matches.length > 0 || expected !== undefined)) {
+            selection.at = dashboardSelection(matches, expectedTab, expected);
+            return null;
+          }
           if (copy !== null && adopted === null) {
             adopted = shownIn(doc, source);
             if (adopted === null) {
+              if (matches.length > 0) return null;
               const split = { axis: "row" as const, block: modBlock(paneId, mod, props), container };
               const write = transientSplitWrite(doc, source, "", copy, split, space);
               if (write.doc !== null) selection.at = { tab: copy.id, pane: paneId };
@@ -122,7 +135,7 @@ export function usePanels({ active, tabs, layoutOf, show, focused }: PanelDeps):
                 const live = stillThere(panesOf(root), anchor);
                 return live === undefined
                   ? null
-                  : besideWrite(root, live, expected, mod, props, paneId, container, (pane) => {
+                  : besideWrite(root, live, expected, mod, props, paneId, container, matches.length > 0, (pane) => {
                       selection.at = { tab, pane };
                     });
               });
@@ -132,13 +145,14 @@ export function usePanels({ active, tabs, layoutOf, show, focused }: PanelDeps):
           return placed;
         });
     },
-    [active, focused, layoutOf, show],
+    [active, focused, layoutOf, show, tabs],
   );
 
   const openPanel = useCallback(
-    (mod: string, name: string, props?: JsonObject, options?: OpenPanelOptions): Promise<unknown> => {
+    (mod: string, name: string, requestedProps?: JsonObject, options?: OpenPanelOptions): Promise<unknown> => {
       const feature = PANE_FEATURES.get(mod);
       if (feature !== undefined) trackFeatureUsed(feature);
+      const props = requestedProps === undefined ? undefined : persistedProps(mod, requestedProps);
       if (options?.beside === true) {
         const opened = openBeside(mod, props);
         if (opened !== null) return opened;
@@ -165,23 +179,17 @@ export function usePanels({ active, tabs, layoutOf, show, focused }: PanelDeps):
         .edit((doc) => {
           selection.at = null;
           const live = doc === null ? [] : tabsOf(doc);
-          const matches = live.flatMap(({ id: tabId, root }) =>
-            panesOf(root)
-              .filter((each) => sameTarget(mod, props, each))
-              .map((candidate) => ({ tab: tabId, candidate })),
-          );
+          const matches = targetMatches(doc, mod, props);
           if (matches.length !== 0) {
-            if (mod === PANEL_MODS.dashboard && matches.length !== 1) return null;
-            const match =
-              pane === undefined
-                ? mod === PANEL_MODS.dashboard
-                  ? matches[0]
-                  : undefined
-                : matches.find(
-                    (entry) =>
-                      entry.tab === found?.id && entry.candidate.id === pane.id && sameProps(entry.candidate, pane),
-                  );
-            if (match !== undefined) selection.at = { tab: match.tab, pane: match.candidate.id };
+            if (mod === PANEL_MODS.dashboard) {
+              selection.at = dashboardSelection(matches, found, pane);
+            } else if (pane !== undefined) {
+              const match = matches.find(
+                (entry) =>
+                  entry.tab === found?.id && entry.candidate.id === pane.id && sameProps(entry.candidate, pane),
+              );
+              if (match !== undefined) selection.at = { tab: match.tab, pane: match.candidate.id };
+            }
             return null;
           }
           // A pane we meant to select was closed or repurposed before the edit ran. Don't recreate it.
@@ -232,19 +240,7 @@ export function usePanels({ active, tabs, layoutOf, show, focused }: PanelDeps):
   const setPanelProps = useCallback(
     (key: string, pane: string, props: JsonObject): Promise<unknown> =>
       editPanelTab(key, pane, (doc, tab, _root, live) =>
-        editTab(doc, tab, (root) => {
-          const path = pathTo(root, pane);
-          const block = path === null ? null : nodeAt(root, path);
-          if (path === null || block === null || isContainer(block)) return null;
-          const content = isJsonObject(block["content"]) ? block["content"] : {};
-          const before = isJsonObject(content["props"]) ? content["props"] : {};
-          if (Object.entries(props).every(([name, value]) => before[name] === value)) return null;
-          const next = { ...before, ...props };
-          const mod = live.mod;
-          if (mod === null || panesOf(root).some((sibling) => sibling.id !== pane && sameTarget(mod, next, sibling)))
-            return null;
-          return replaceAt(root, path, () => ({ ...block, content: { ...content, props: next } }));
-        }),
+        editTab(doc, tab, (root) => propsWrite(doc, tab, root, live, props)),
       ),
     [editPanelTab],
   );
