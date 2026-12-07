@@ -13,7 +13,6 @@ import {
   removePane,
   removeTab,
   replaceAt,
-  splitEvenly,
   tabsOf,
   type Node,
   type PaneRef,
@@ -34,7 +33,8 @@ import { tabKey } from "../layout/view.ts";
 import { type TelemetryFeature, trackFeatureUsed } from "../telemetry/track.ts";
 import { VIEWER_MODS } from "../viewer/viewer-kind.ts";
 import { shownIn } from "./adoption.ts";
-import { localOf, samePanelTarget, type LayoutPane, type LayoutTab } from "./layout-model.ts";
+import { localOf, type LayoutPane, type LayoutTab } from "./layout-model.ts";
+import { besideWrite, sameProps, sameTarget, stillThere } from "./panel-writes.ts";
 import { transientSplitWrite, written, type PaneAt } from "./pane-writes.ts";
 import type { MachineLayout } from "./use-layout-docs.ts";
 
@@ -77,23 +77,6 @@ const PANE_FEATURES = new Map<string, TelemetryFeature>([
   [BROWSER_MOD, "browser_pane"],
   ...Object.values(VIEWER_MODS).map((mod): [string, TelemetryFeature] => [mod, "file_viewer"]),
 ]);
-const sameTarget = (mod: string, props: JsonObject | undefined, pane: Pick<PaneRef, "mod" | "props">): boolean =>
-  pane.mod === mod && samePanelTarget(pane.props, props, mod);
-
-/** Re-resolve by id and expected target, not by whichever block now occupies the old position. */
-function stillThere(panes: readonly PaneRef[], expected: LayoutPane): PaneRef | undefined {
-  const matches = panes.filter((pane) => pane.id === expected.id);
-  const pane = matches.length === 1 ? matches[0] : undefined;
-  if (pane === undefined || pane.mod !== expected.mod) return undefined;
-  if (pane.terminal !== (expected.address === null ? null : localOf(expected.address))) return undefined;
-  const mod = pane.mod;
-  if (mod === null) return pane;
-  const same = (each: PaneRef) => sameTarget(mod, expected.props ?? undefined, each);
-  if (!same(pane)) return undefined;
-  if (mod === PANEL_MODS.dashboard && (pane.props?.["v"] !== expected.props?.["v"] || panes.filter(same).length !== 1))
-    return undefined;
-  return pane;
-}
 
 /** An unrecognized block or subtree also counts as a sibling; don't drop it with the tab. */
 function onlyPane(root: Node): boolean {
@@ -101,37 +84,6 @@ function onlyPane(root: Node): boolean {
   const children = childrenOf(root);
   const child = children.length === 1 ? children[0] : undefined;
   return child !== undefined && onlyPane(child);
-}
-
-function besideWrite(
-  root: Node,
-  anchor: PaneRef,
-  expected: LayoutPane | undefined,
-  mod: string,
-  props: JsonObject | undefined,
-  newPane: string,
-  container: string,
-  select: (id: string) => void,
-): Node | null {
-  const panes = panesOf(root);
-  const reuse = panes.filter((pane) =>
-    mod === PANEL_MODS.dashboard ? sameTarget(mod, props, pane) : pane.mod === mod,
-  );
-  const kept = expected === undefined ? reuse[0] : stillThere(panes, expected);
-  if ((expected !== undefined && kept === undefined) || (mod === PANEL_MODS.dashboard && reuse.length > 1)) return null;
-  if (kept === undefined) {
-    const next = splitEvenly(root, anchor.id, "row", modBlock(newPane, mod, props), container);
-    if (next !== null) select(newPane);
-    return next;
-  }
-  const shown = Object.entries(props ?? {}).every(
-    ([key, value]) => JSON.stringify(kept.props?.[key]) === JSON.stringify(value),
-  );
-  const path = pathTo(root, kept.id);
-  if (path === null) return null;
-  select(kept.id);
-  if (sameTarget(mod, props, kept) && (mod === PANEL_MODS.dashboard || shown)) return null;
-  return replaceAt(root, path, () => modBlock(kept.id, mod, props));
 }
 
 export function usePanels({ active, tabs, layoutOf, show, focused }: PanelDeps): Panels {
@@ -216,10 +168,20 @@ export function usePanels({ active, tabs, layoutOf, show, focused }: PanelDeps):
           const matches = live.flatMap(({ id: tabId, root }) =>
             panesOf(root)
               .filter((each) => sameTarget(mod, props, each))
-              .map((candidate) => ({ tab: tabId, pane: candidate.id })),
+              .map((candidate) => ({ tab: tabId, candidate })),
           );
           if (matches.length !== 0) {
-            selection.at = matches.length === 1 || mod !== PANEL_MODS.dashboard ? (matches[0] ?? null) : null;
+            if (mod === PANEL_MODS.dashboard && matches.length !== 1) return null;
+            const match =
+              pane === undefined
+                ? mod === PANEL_MODS.dashboard
+                  ? matches[0]
+                  : undefined
+                : matches.find(
+                    (entry) =>
+                      entry.tab === found?.id && entry.candidate.id === pane.id && sameProps(entry.candidate, pane),
+                  );
+            if (match !== undefined) selection.at = { tab: match.tab, pane: match.candidate.id };
             return null;
           }
           // A pane we meant to select was closed or repurposed before the edit ran. Don't recreate it.
@@ -241,7 +203,7 @@ export function usePanels({ active, tabs, layoutOf, show, focused }: PanelDeps):
     (
       key: string,
       pane: string,
-      edit: (doc: JsonObject, tab: string, root: Node) => JsonObject | null,
+      edit: (doc: JsonObject, tab: string, root: Node, live: PaneRef) => JsonObject | null,
     ): Promise<unknown> => {
       const tab = tabs.find((each) => each.key === key);
       const layout = tab === undefined ? undefined : layoutOf(tab.machine);
@@ -251,7 +213,9 @@ export function usePanels({ active, tabs, layoutOf, show, focused }: PanelDeps):
       return layout.edit((doc) => {
         if (doc === null) return null;
         const root = tabsOf(doc).find(({ id }) => id === tab.id)?.root;
-        return root === undefined || stillThere(panesOf(root), expected) === undefined ? null : edit(doc, tab.id, root);
+        if (root === undefined) return null;
+        const live = stillThere(panesOf(root), expected);
+        return live === undefined ? null : edit(doc, tab.id, root, live);
       });
     },
     [layoutOf, tabs],
@@ -267,7 +231,7 @@ export function usePanels({ active, tabs, layoutOf, show, focused }: PanelDeps):
 
   const setPanelProps = useCallback(
     (key: string, pane: string, props: JsonObject): Promise<unknown> =>
-      editPanelTab(key, pane, (doc, tab) =>
+      editPanelTab(key, pane, (doc, tab, _root, live) =>
         editTab(doc, tab, (root) => {
           const path = pathTo(root, pane);
           const block = path === null ? null : nodeAt(root, path);
@@ -275,7 +239,11 @@ export function usePanels({ active, tabs, layoutOf, show, focused }: PanelDeps):
           const content = isJsonObject(block["content"]) ? block["content"] : {};
           const before = isJsonObject(content["props"]) ? content["props"] : {};
           if (Object.entries(props).every(([name, value]) => before[name] === value)) return null;
-          return replaceAt(root, path, () => ({ ...block, content: { ...content, props: { ...before, ...props } } }));
+          const next = { ...before, ...props };
+          const mod = live.mod;
+          if (mod === null || panesOf(root).some((sibling) => sibling.id !== pane && sameTarget(mod, next, sibling)))
+            return null;
+          return replaceAt(root, path, () => ({ ...block, content: { ...content, props: next } }));
         }),
       ),
     [editPanelTab],

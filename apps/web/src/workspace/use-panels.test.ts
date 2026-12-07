@@ -152,6 +152,34 @@ for (const [mod, props] of [
   });
 }
 
+test("setPanelProps drops a destination binding claimed by another pane during doc.set", async () => {
+  const ui = harness(docWith(dashboardA));
+  await ui.doc.refresh();
+  const { actions, key } = ui.panel();
+  const destination = { ...binding("A"), on: "" };
+  const hold = ui.holdSet();
+  const setting = actions.setPanelProps(key, "dashboard-a", { on: "" });
+  await hold.entered;
+  try {
+    ui.remote(docWith(dashboardA, modBlock("dashboard-b", dashboard, destination)));
+  } finally {
+    hold.release();
+  }
+  const saved = await setting;
+  expect(ui.panes().map(({ id, props }) => [id, props])).toEqual([
+    ["dashboard-a", binding("A")],
+    ["dashboard-b", destination],
+  ]);
+  expect(saved).toBe(false);
+  expect(ui.writes).toEqual([1]);
+
+  const current = ui.panel();
+  await current.actions.openPanel(dashboard, "A", destination, { beside: true });
+  expect(ui.focus).toEqual(["dashboard-b"]);
+  expect(await current.actions.closePanel(current.key, "dashboard-b")).toBe(true);
+  expect(ui.panes().map(({ id }) => id)).toEqual(["dashboard-a"]);
+});
+
 test("opening Files beside a pane still retargets the existing Files viewer", async () => {
   const ui = harness(docWith(terminalBlock("terminal", "t1"), modBlock("files", files, { folder: "/old" })));
   await ui.doc.refresh();
@@ -161,6 +189,40 @@ test("opening Files beside a pane still retargets the existing Files viewer", as
   ]);
   expect(ui.focus).toEqual(["files"]);
 });
+
+for (const visible of [false, true]) {
+  test(`opening Files beside does not overwrite a ${visible ? "changed" : "new"} viewer after a CAS conflict`, async () => {
+    const terminal = terminalBlock("terminal", "t1");
+    const ui = harness(
+      visible ? docWith(terminal, modBlock("files", files, { folder: "/remote" })) : docWith(terminal),
+    );
+    await ui.doc.refresh();
+    const { actions } = ui.panel();
+    const hold = ui.holdSet();
+    const opening = actions.openPanel(files, "Files", { folder: "/local" }, { beside: true });
+    await hold.entered;
+    const remote = { folder: "/remote", line: 77 };
+    try {
+      ui.remote(docWith(terminal, modBlock("files", files, remote)));
+    } finally {
+      hold.release();
+    }
+    const saved = await opening;
+    expect(ui.panes().find(({ id }) => id === "files")?.props).toEqual(remote);
+    if (visible) {
+      expect(saved).toBe(false);
+      expect(ui.writes).toEqual([1]);
+      expect(ui.focus).toEqual([]);
+    } else {
+      expect(saved).toBe(true);
+      expect(ui.writes).toEqual([1, 2]);
+      const local = ui.panes().find(({ mod, props }) => mod === files && props?.["folder"] === "/local");
+      expect(local?.props).toEqual({ folder: "/local" });
+      expect(ui.focus).toHaveLength(1);
+      expect(ui.focus[0]).toBe(local?.id);
+    }
+  });
+}
 
 for (const beside of [false, true]) {
   test(`openPanel (beside=${beside}) reuses a matching dashboard saved by another device during doc.set`, async () => {
