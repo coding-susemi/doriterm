@@ -23,6 +23,7 @@
     { "path": "packages/ghostty-wasm" },
     { "path": "tests/relay" },
     { "path": "qa/live" },
+    { "path": "qa" },
     { "path": "tests/relay-fetch" },
     { "path": "tests/ci" },
     { "path": ".github/e2b" }
