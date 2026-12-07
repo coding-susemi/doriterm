@@ -1098,25 +1098,30 @@ const binding = (overrides: Partial<SessionBinding> = {}): SessionBinding => ({
  * for another leaf/epoch, and an expired sidecar. `terminalAddress` is present on every sidecar, but only live exposes it.
  */
 export function bindingFixture(state: BindingState, context: BindingContext = bindingContext()): BindingFixture {
-  const expected = (value: SessionBinding | null): BindingExpectation => classifyBinding(value, context);
+  // The expectations are written out rather than computed through classifyBinding, so a fixture cannot agree with a
+  // classifier bug by construction.
   if (state === "missing") {
-    const value = null;
-    return { binding: value, context, expected: expected(value) };
+    return { binding: null, context, expected: { state: "missing", usable: false, reason: "no-binding" } };
   }
   if (state === "stale") {
-    const value = binding({
-      selectedLeafId: "entry-b-leaf",
-      branchEntryIds: BINDING_ENTRIES_B,
-      producerEpoch: 6,
-    });
-    return { binding: value, context, expected: expected(value) };
+    return {
+      binding: binding({ selectedLeafId: "entry-b-leaf", branchEntryIds: BINDING_ENTRIES_B, producerEpoch: 6 }),
+      context,
+      expected: { state: "stale", usable: false, reason: "leaf-mismatch" },
+    };
   }
   if (state === "expired") {
-    const value = binding({ expiresAt: new Date(context.now - 1).toISOString() });
-    return { binding: value, context, expected: expected(value) };
+    return {
+      binding: binding({ expiresAt: new Date(context.now - 1).toISOString() }),
+      context,
+      expected: { state: "expired", usable: false, reason: "expired" },
+    };
   }
-  const value = binding();
-  return { binding: value, context, expected: expected(value) };
+  return {
+    binding: binding(),
+    context,
+    expected: { state: "live", usable: true, reason: "live", terminalAddress: BINDING_ADDRESS },
+  };
 }
 
 /** Classifies a sidecar against the session/leaf/epoch the host currently serves. Missing is never usable. */

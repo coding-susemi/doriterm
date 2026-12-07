@@ -15,23 +15,38 @@ const ROOT = join(import.meta.dir, "..");
 const inventory: UiStringInventory = collectInventory(ROOT);
 
 const EXCLUSION_REASONS = new Set([
+  "accelerator",
+  "action-id",
+  "android-resource-id",
   "attribute-not-user-facing",
   "blank",
+  "comparison-value",
   "css-class",
   "dynamic",
+  "electron-item-type",
+  "electron-role",
+  "enum-member",
   "enum-or-id",
   "error-message",
+  "event-name",
   "file-path",
+  "guide-step-id",
   "jsx-punctuation",
   "log",
   "log-key",
+  "menu-id",
   "module-specifier",
   "not-in-ui-context",
+  "object-key",
   "protocol-constant",
   "punctuation-or-number",
   "regex",
+  "switch-case",
   "terminal-bytes",
+  "documentation",
+  "type-literal",
   "url",
+  "vector-path",
 ]);
 
 const FILE_REASONS = new Set(["tests-fixtures", "generated-types", "non-source-extension", "non-native-source"]);
@@ -140,16 +155,28 @@ describe("classification", () => {
       expect(exclusion.rule).not.toBe("");
     }
     for (const reason of [
+      "accelerator",
+      "action-id",
+      "android-resource-id",
       "attribute-not-user-facing",
+      "comparison-value",
       "css-class",
+      "electron-role",
       "enum-or-id",
+      "event-name",
       "file-path",
+      "guide-step-id",
       "log",
+      "menu-id",
       "module-specifier",
+      "object-key",
       "protocol-constant",
       "regex",
+      "switch-case",
       "terminal-bytes",
+      "type-literal",
       "url",
+      "vector-path",
     ]) {
       expect(inventory.totals.byReason[reason] ?? 0).toBeGreaterThan(0);
     }
@@ -191,6 +218,80 @@ describe("classification", () => {
     expect(candidates("Send ^A (line start)", "web").some((candidate) => candidate.kind === "send-label")).toBe(true);
     expect(candidates("Connection", "web").some((candidate) => candidate.kind === "object-group")).toBe(true);
   });
+
+  test("rendered menu, component, guide, notice, settings, service-worker and Android copy are candidates", () => {
+    for (const label of ["Command Palette…", "Default Text Size", "Bigger Text", "Smaller Text"]) {
+      expect(
+        candidates(label, "desktop-menus").filter(
+          (candidate) => candidate.kind === "menu-label" && candidate.path.endsWith("/main/menu.ts"),
+        ),
+      ).toHaveLength(1);
+    }
+    expect(candidates("separator", "desktop-menus")).toHaveLength(0);
+    expect(candidates("CommandOrControl+0", "desktop-menus")).toHaveLength(0);
+    expect(candidates("app.zoom_reset", "desktop-menus")).toHaveLength(0);
+
+    expect(
+      candidates("Microphone access is off", "ui").some(
+        (candidate) => candidate.kind === "copy-title" && candidate.path.endsWith("voice-copy.ts"),
+      ),
+    ).toBe(true);
+    expect(
+      candidates("Allow the microphone for Doriterm in the browser's site settings, then try again.", "ui").some(
+        (candidate) => candidate.kind === "copy-body" && candidate.path.endsWith("voice-copy.ts"),
+      ),
+    ).toBe(true);
+    expect(
+      candidates("Pair this device", "web").some(
+        (candidate) => candidate.kind === "guide-step-label" && candidate.path.endsWith("first-run-guide.ts"),
+      ),
+    ).toBe(true);
+    expect(
+      candidates("iOS removed this site's data", "web").some(
+        (candidate) => candidate.kind === "jsx-expression-text" && candidate.path.endsWith("storage-mark-notice.tsx"),
+      ),
+    ).toBe(true);
+    expect(
+      candidates("Your machines and their terminals are untouched.", "web").some((candidate) =>
+        candidate.path.endsWith("storage-mark-notice.tsx"),
+      ),
+    ).toBe(true);
+    expect(
+      candidates("Allow", "web").some(
+        (candidate) => candidate.kind === "notification-action" && candidate.path.endsWith("notice-display.ts"),
+      ),
+    ).toBe(true);
+    expect(candidates("wake lock", "web-settings").some((candidate) => candidate.kind === "settings-word")).toBe(true);
+    expect(
+      candidates("Control C", "web").some(
+        (candidate) => candidate.kind === "special-key-name" && candidate.path.endsWith("keybar/catalog.ts"),
+      ),
+    ).toBe(true);
+    expect(
+      candidates("An agent finished its turn.", "mobile").some(
+        (candidate) => candidate.kind === "native-notice" && candidate.path.endsWith("Notice.swift"),
+      ),
+    ).toBe(true);
+    expect(
+      candidates("Doriterm", "mobile").filter(
+        (candidate) => candidate.kind === "android-string" && candidate.path.endsWith("res/values/strings.xml"),
+      ),
+    ).toHaveLength(2);
+
+    for (const path of [
+      "apps/desktop/src/main/menu.ts",
+      "packages/ui/src/components/voice-copy.ts",
+      "apps/web/src/pair/first-run-guide.ts",
+      "apps/web/src/pair/storage-mark-notice.tsx",
+      "apps/web/src/push/notice-display.ts",
+      "apps/mobile/android/app/src/main/res/values/strings.xml",
+      "apps/mobile/ios/App/Shared/Notice.swift",
+    ]) {
+      const file = inventory.files.find((entry) => entry.path === path);
+      expect(file?.status).toBe("scanned");
+      expect(file?.candidates).toBeGreaterThan(0);
+    }
+  });
 });
 
 describe("determinism", () => {
@@ -211,6 +312,21 @@ describe("rejection", () => {
     expect((thrown as InventoryParseError).path).toBe("corrupt/broken.tsx");
     expect((thrown as InventoryParseError).line).toBe(1);
     expect((thrown as InventoryParseError).message).toContain("closing tag");
+  });
+
+  test("Android string resources keep labels and exclude ids", () => {
+    const source = [
+      '<?xml version="1.0" encoding="utf-8"?>',
+      "<resources>",
+      '    <string name="app_name">Doriterm</string>',
+      '    <string name="package_name">dev.omo.doriface</string>',
+      "</resources>",
+    ].join("\n");
+    const result = extractSource(source, "apps/mobile/android/app/src/main/res/values/strings.xml", "mobile");
+    expect(result.candidates.map((candidate) => [candidate.text, candidate.kind])).toEqual([
+      ["Doriterm", "android-string"],
+    ]);
+    expect(result.exclusions.some((exclusion) => exclusion.reason === "android-resource-id")).toBe(true);
   });
 
   test("a native scanner keeps sentences, drops paths, regexes and log lines", () => {

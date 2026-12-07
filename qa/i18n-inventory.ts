@@ -5,10 +5,13 @@
  * menus and the native mobile sources, each with the file, line and JSX/object context it came from, plus an explicit
  * reason for every literal that is deliberately not UI text.
  *
- * TypeScript and TSX are parsed with the same `oxc-parser` the repository already installs, so JSX text and
- * user-visible attributes are found structurally rather than by a regex over source. The native mobile files have no
- * parser in this workspace, so they use a conservative literal scanner: a string becomes a candidate only when it is a
- * sentence or a single label in a notification/text context, and everything else is recorded with a reason.
+ * TypeScript and TSX are parsed with the same `oxc-parser` the repository already installs, so JSX text,
+ * user-visible attributes, conditional/rendered JSX expressions, Electron menu labels and component copy helpers are
+ * found structurally rather than by a regex over source. Android's <string> resources are read as the one XML surface
+ * that renders labels, and the native mobile files (which have no parser in this workspace) use a conservative literal
+ * scanner: a string becomes a candidate only when it is a sentence or a single label in a notification/text context.
+ * Everything else carries an explicit reason, with data values (types, object keys, switch cases, comparisons) named
+ * instead of falling into the `not-in-ui-context` catch-all.
  *
  *   bun qa/i18n-inventory.ts --out C:/path/to/i18n-inventory.json
  *
@@ -184,6 +187,19 @@ const USER_VISIBLE_ATTRIBUTES = new Set([
   "title",
 ]);
 
+const COPY_FUNCTION_KEYS = new Set([
+  "alt",
+  "ariaDescription",
+  "ariaLabel",
+  "body",
+  "description",
+  "detail",
+  "label",
+  "message",
+  "placeholder",
+  "title",
+]);
+
 const OBJECT_LABEL_KEYS = new Set([
   "alt",
   "ariaDescription",
@@ -198,6 +214,33 @@ const OBJECT_LABEL_KEYS = new Set([
 ]);
 
 const PUSH_BODY_FILES = /apps\/(?:web\/src\/(?:push\/|sw\.ts)|desktop\/src\/main\/notice\.ts|mobile\/)/;
+const ANDROID_STRINGS = /(?:^|\/)res\/values[^/]*\/strings\.xml$/;
+const MENU_SOURCE = /apps\/desktop\/src\/main\/(?:menu|shell-menu)\.ts$/;
+const FIRST_RUN_GUIDE = "apps/web/src/pair/first-run-guide.ts";
+const ENUM_PROPERTY_KEYS = new Set([
+  "kind",
+  "level",
+  "mode",
+  "role",
+  "severity",
+  "size",
+  "state",
+  "status",
+  "tone",
+  "type",
+  "variant",
+]);
+
+const ANDROID_NON_UI_RESOURCE = new Set([
+  "custom_url_scheme",
+  "firebase_database_url",
+  "gcm_defaultSenderId",
+  "google_api_key",
+  "google_app_id",
+  "google_storage_bucket",
+  "package_name",
+  "project_id",
+]);
 const TEST_PATH = /(?:^|\/)(?:__tests__|__fixtures__|fixtures|test|tests|testing)\//;
 const TEST_FILE = /\.(?:test|spec)\.(?:ts|tsx|swift|java|kt)$/;
 const GENERATED_PATH = /(?:^|\/)(?:__generated__|generated)\//;
@@ -210,6 +253,7 @@ const FILE_NAME = /^[\w@.-]+\.(?:[a-z0-9]{1,8})$/i;
 // oxlint-disable-next-line no-control-regex -- terminal ESC and C1 bytes are the literal class this inventory excludes
 const TERMINAL_ESCAPE = /(?:\u001b|\u009b|\x1b|\\x1b|\\u001b|\[(?:\d{1,3}(?:;\d{1,3})*)?[A-Za-z])/;
 const CSS_CLASS = /^(?:-{0,2}[a-z][a-z0-9-]*)(?:\s+-{0,2}[a-z][a-z0-9-]*)*$/;
+const SVG_PATH = /^[Mm]\s*-?\d/u;
 const CSS_DECLARATION = /^[a-z-]+\s*:\s*[^;]+;$/;
 const LOG_KEY = /^[a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+$/;
 const REGEXISH = /^(?:\^|\\[dDsSwWbB]|\(\?[:=!<]|\[[^\]]*\]|\$)/;
@@ -318,8 +362,15 @@ function variableInitializer(program: AstNode, name: string): AstNode | undefine
   const body = program["body"];
   if (!Array.isArray(body)) return undefined;
   for (const statement of body) {
-    if (!isAstNode(statement) || statement.type !== "VariableDeclaration") continue;
-    const declarations = statement["declarations"];
+    if (!isAstNode(statement)) continue;
+    let declarationStatement: AstNode | undefined;
+    if (statement.type === "VariableDeclaration") declarationStatement = statement;
+    if (statement.type === "ExportNamedDeclaration") {
+      const inner = statement["declaration"];
+      if (isAstNode(inner) && inner.type === "VariableDeclaration") declarationStatement = inner;
+    }
+    if (declarationStatement === undefined) continue;
+    const declarations = declarationStatement["declarations"];
     if (!Array.isArray(declarations)) continue;
     for (const declaration of declarations) {
       if (!isAstNode(declaration)) continue;
@@ -376,34 +427,123 @@ function looksLikeLogKey(text: string): boolean {
   return LOG_KEY.test(text.trim()) && !HUMAN_LETTER.test(text.replace(/\.[a-z0-9_]+$/u, ""));
 }
 
-function classifyNonCandidate(text: string, path: string, parent: AstNode | undefined): string {
+/**
+ * A display sentence or capitalized multi-word label in an object/array value. Lowercase code values, CSS utility
+ * strings, SVG path data, paths, URLs, regexes and enum/action ids are not copy even when they contain spaces.
+ */
+function looksLikeUiCopy(text: string, path: string): boolean {
+  const value = collapse(text);
+  if (value.length < 3 || !HUMAN_LETTER.test(value)) return false;
+  if (
+    SVG_PATH.test(value) ||
+    looksLikeUrl(value) ||
+    looksLikeRegex(value) ||
+    looksLikePath(value, path) ||
+    PROTOCOL_CONSTANT.test(value) ||
+    looksLikeCss(value) ||
+    looksLikeLogKey(value) ||
+    looksLikeEnumOrId(value)
+  )
+    return false;
+  if (!/^[\p{Lu}\p{Lt}0-9]/u.test(value)) return false;
+  return value.split(/\s+/u).filter(Boolean).length >= 2;
+}
+
+function classifyNonCandidate(text: string, path: string, parent: AstNode | undefined, node?: AstNode): string {
   const value = text.trim();
   if (value === "") return "blank";
   if (TERMINAL_ESCAPE.test(text)) return "terminal-bytes";
+  if (SVG_PATH.test(value)) return "vector-path";
+  if (/^(?:#|\||\(|\*)/u.test(value) && value.includes(" ")) return "documentation";
   if (looksLikeUrl(value)) return "url";
-  if (looksLikePath(value, path)) return "file-path";
   if (looksLikeRegex(value)) return "regex";
-  if (parent !== undefined) {
+  if (node !== undefined && parent !== undefined) {
+    if (parent.type === "TSLiteralType") return "type-literal";
+    if (parent.type === "TSEnumMember") return "enum-member";
+    if (parent.type === "Property") {
+      if (parent["key"] === node) return "object-key";
+      const key = propertyName(parent);
+      if (parent["value"] === node && key !== undefined && ENUM_PROPERTY_KEYS.has(key)) return "enum-or-id";
+    }
+    if (parent.type === "SwitchCase" && parent["test"] === node) return "switch-case";
+    if (parent.type === "ImportExpression") return "module-specifier";
     if (
-      parent.type === "ImportDeclaration" ||
-      parent.type === "ExportAllDeclaration" ||
-      parent.type === "ExportNamedDeclaration"
+      parent.type === "BinaryExpression" &&
+      /^(?:===|!==|==|!=|>=|<=|>|<)$/u.test(String(parent["operator"])) &&
+      (parent["left"] === node || parent["right"] === node)
     )
-      return "module-specifier";
+      return "comparison-value";
     if (parent.type === "CallExpression" || parent.type === "NewExpression") {
       const name = calleeName(parent);
+      const callee = parent["callee"];
+      const property = isAstNode(callee) && callee.type === "MemberExpression" ? callee["property"] : undefined;
+      const method = isAstNode(property) ? identifierName(property) : undefined;
+      const args = parent["arguments"];
+      if (
+        (method === "addEventListener" || method === "removeEventListener") &&
+        Array.isArray(args) &&
+        args[0] === node
+      )
+        return "event-name";
+      const object = isAstNode(callee) && callee.type === "MemberExpression" ? callee["object"] : undefined;
+      if (identifierName(object) === "Reflect" && method === "get" && Array.isArray(args) && args[0] === node)
+        return "object-key";
       if (name === "log" || name === "warn" || name === "error" || name === "info" || name === "debug") {
         return "log-key";
       }
       if (name === "Error" || name === "reject") return "error-message";
     }
   }
+  if (
+    parent !== undefined &&
+    (parent.type === "ImportDeclaration" ||
+      parent.type === "ExportAllDeclaration" ||
+      parent.type === "ExportNamedDeclaration")
+  )
+    return "module-specifier";
+  if (looksLikePath(value, path)) return "file-path";
   if (PROTOCOL_CONSTANT.test(value)) return "protocol-constant";
   if (looksLikeCss(value)) return "css-class";
   if (looksLikeLogKey(value)) return "log-key";
   if (looksLikeEnumOrId(value)) return "enum-or-id";
   if (!HUMAN_LETTER.test(value)) return "punctuation-or-number";
   return "not-in-ui-context";
+}
+
+/** The Electron menus' roles, item types, ids and accelerators are code, not labels; name each reason explicitly. */
+function menuLiteralExclusion(node: AstNode, parent: AstNode | undefined, path: string): string | undefined {
+  if (!MENU_SOURCE.test(path) || parent === undefined) return undefined;
+  const value = literalText(node)?.trim();
+  if (value !== undefined && ACTION_ID.test(value)) return "action-id";
+  if (parent.type === "Property" && parent["value"] === node) {
+    const key = propertyName(parent);
+    if (key === "role") return "electron-role";
+    if (key === "type") return "electron-item-type";
+    if (key === "id") return "menu-id";
+    if (key === "accelerator") return "accelerator";
+  }
+  if (parent.type === "CallExpression") {
+    const args = parent["arguments"];
+    if (calleeName(parent) === "textItem" && Array.isArray(args)) {
+      if (args[0] === node) return "menu-id";
+      if (args[2] === node) return "accelerator";
+      if (args[3] === node) return "action-id";
+    }
+  }
+  if (parent.type === "ArrayExpression") {
+    const elements = parent["elements"];
+    if (Array.isArray(elements) && elements[0] === node) return "action-id";
+  }
+  return undefined;
+}
+
+/** The id half of the first-run guide's [id, label] steps is not copy; its label half becomes a candidate. */
+function guideLiteralExclusion(node: AstNode, parent: AstNode | undefined, path: string): string | undefined {
+  if (!path.endsWith(FIRST_RUN_GUIDE) || parent?.type !== "ArrayExpression") return undefined;
+  const elements = parent["elements"];
+  if (!Array.isArray(elements) || elements.length !== 2) return undefined;
+  if (elements[0] !== node || !isAstNode(elements[1]) || elements[1].type !== "Literal") return undefined;
+  return "guide-step-id";
 }
 
 const isConsoleCall = (node: AstNode | undefined): boolean => {
@@ -430,11 +570,11 @@ function extractTs(source: string, path: string, surface: SurfaceId): ExtractRes
   const candidates = new Map<string, UiStringCandidate>();
   const exclusions = new Map<string, UiStringExclusion>();
 
-  const addCandidate = (node: AstNode, text: string, kind: string, context: string): void => {
+  const addCandidate = (node: AstNode, text: string, kind: string, context: string): boolean => {
     const normalized = collapse(text);
-    if (normalized === "" || !HUMAN_LETTER.test(normalized)) return;
+    if (normalized === "" || !HUMAN_LETTER.test(normalized)) return false;
     const key = spanKeyOf(node.start, node.end);
-    if (candidates.has(key)) return;
+    if (candidates.has(key)) return false;
     const { line, column } = positionAt(starts, node.start);
     candidates.set(key, {
       path,
@@ -447,6 +587,7 @@ function extractTs(source: string, path: string, surface: SurfaceId): ExtractRes
       kind,
       context,
     });
+    return true;
   };
 
   const addExclusion = (node: AstNode, text: string, reason: string, rule: string): void => {
@@ -481,6 +622,117 @@ function extractTs(source: string, path: string, surface: SurfaceId): ExtractRes
     return identifierName(name);
   };
 
+  /**
+   * Adds the strings an expression can render as JSX text or a user-visible attribute: literals, template literals,
+   * the two arms of a conditional, the right side of &&, both sides of ||/?? and +, and a module constant referenced
+   * from the JSX. Conditions and comparisons are never rendered and stay exclusions. Returns how many strings it added.
+   */
+  const addRenderedExpression = (
+    root: AstNode,
+    kind: string,
+    context: string,
+    seen = new Set<string>(),
+    accept: (text: string) => boolean = () => true,
+  ): number => {
+    const visit = (node: AstNode): number => {
+      switch (node.type) {
+        case "Literal": {
+          const text = literalText(node);
+          if (text === undefined || !accept(text)) return 0;
+          return addCandidate(node, text, kind, context) ? 1 : 0;
+        }
+        case "TemplateLiteral": {
+          const raw = source.slice(node.start, node.end);
+          const probe = raw.slice(1, -1).replace(/\$\{[^}]*\}/gu, "X");
+          if (!accept(probe)) return 0;
+          return addCandidate(node, raw, `${kind}-template`, context) ? 1 : 0;
+        }
+        case "ConditionalExpression": {
+          const consequent = node["consequent"];
+          const alternate = node["alternate"];
+          return (isAstNode(consequent) ? visit(consequent) : 0) + (isAstNode(alternate) ? visit(alternate) : 0);
+        }
+        case "LogicalExpression": {
+          const left = node["left"];
+          const right = node["right"];
+          const rightAdded = isAstNode(right) ? visit(right) : 0;
+          if (node["operator"] === "&&") return rightAdded;
+          return (isAstNode(left) ? visit(left) : 0) + rightAdded;
+        }
+        case "BinaryExpression": {
+          if (node["operator"] !== "+") return 0;
+          const left = node["left"];
+          const right = node["right"];
+          return (isAstNode(left) ? visit(left) : 0) + (isAstNode(right) ? visit(right) : 0);
+        }
+        case "SequenceExpression": {
+          const expressions = node["expressions"];
+          const last = Array.isArray(expressions) ? expressions.at(-1) : undefined;
+          return isAstNode(last) ? visit(last) : 0;
+        }
+        case "ArrayExpression": {
+          const elements = node["elements"];
+          if (!Array.isArray(elements)) return 0;
+          return elements.reduce((sum, element) => sum + (isAstNode(element) ? visit(element) : 0), 0);
+        }
+        case "ParenthesizedExpression":
+        case "ChainExpression":
+        case "TSAsExpression":
+        case "TSSatisfiesExpression":
+        case "TSNonNullExpression": {
+          const expression = node["expression"];
+          return isAstNode(expression) ? visit(expression) : 0;
+        }
+        case "Identifier": {
+          const name = identifierName(node);
+          if (name === undefined || seen.has(name)) return 0;
+          const initializer = variableInitializer(program, name);
+          if (initializer === undefined) return 0;
+          const next = new Set(seen);
+          next.add(name);
+          return addRenderedExpression(initializer, kind, context, next, accept);
+        }
+        default:
+          return 0;
+      }
+    };
+    return visit(root);
+  };
+
+  /** A copy helper such as `title: () => "..."` or `body: (language) => \`...\``: every returned string renders. */
+  const addFunctionCopy = (fn: AstNode, key: string): void => {
+    const body = fn["body"];
+    if (!isAstNode(body)) return;
+    const kind = `copy-${key}`;
+    if (body.type !== "BlockStatement") {
+      addRenderedExpression(body, kind, `copy.${key}`);
+      return;
+    }
+    const visit = (node: AstNode): void => {
+      if (
+        node !== body &&
+        (node.type === "ArrowFunctionExpression" ||
+          node.type === "FunctionExpression" ||
+          node.type === "FunctionDeclaration")
+      )
+        return;
+      if (node.type === "ReturnStatement") {
+        const argument = node["argument"];
+        if (isAstNode(argument)) addRenderedExpression(argument, kind, `copy.${key}`);
+        return;
+      }
+      for (const [childKey, value] of Object.entries(node)) {
+        if (childKey === "type" || childKey === "start" || childKey === "end") continue;
+        if (Array.isArray(value)) {
+          for (const item of value) if (isAstNode(item)) visit(item);
+        } else if (isAstNode(value)) {
+          visit(value);
+        }
+      }
+    };
+    visit(body);
+  };
+
   // First pass: structural candidates from JSX, label maps, settings rows and the app-specific label arrays.
   walk(program, (node, parent) => {
     if (node.type === "JSXText" && parent !== undefined && parent.type === "JSXElement") {
@@ -505,9 +757,9 @@ function extractTs(source: string, path: string, surface: SurfaceId): ExtractRes
           if (text !== undefined) addCandidate(value, text, "jsx-attribute", `jsx.attribute[${name}]`);
         } else if (isAstNode(value) && value.type === "JSXExpressionContainer") {
           const expression = value["expression"];
-          if (isAstNode(expression) && expression.type === "Literal") {
-            const text = literalText(expression);
-            if (text !== undefined) addCandidate(expression, text, "jsx-attribute", `jsx.attribute[${name}]`);
+          if (isAstNode(expression)) {
+            const added = addRenderedExpression(expression, "jsx-attribute", `jsx.attribute[${name}]`);
+            if (added === 0) addExclusion(value, "<dynamic>", "dynamic", `jsx.attribute[${name}]`);
           } else {
             addExclusion(value, "<dynamic>", "dynamic", `jsx.attribute[${name}]`);
           }
@@ -517,23 +769,40 @@ function extractTs(source: string, path: string, surface: SurfaceId): ExtractRes
     }
 
     if (node.type === "JSXExpressionContainer") {
+      // An attribute container is handled with its attribute: only user-visible attributes render, and the rest stay
+      // attribute-not-user-facing instead of becoming JSX copy.
+      if (parent?.type === "JSXAttribute") return;
       const expression = node["expression"];
-      if (isAstNode(expression) && expression.type === "Literal") {
-        const text = literalText(expression);
-        if (text !== undefined) addCandidate(expression, text, "jsx-expression-text", "jsx.expression");
-      }
+      if (isAstNode(expression)) addRenderedExpression(expression, "jsx-expression-text", "jsx.expression");
       return;
     }
 
     if (node.type === "Property") {
       const key = propertyName(node);
       const value = node["value"];
-      if (key === undefined || !isAstNode(value) || value.type !== "Literal") return;
+      if (!isAstNode(value)) return;
+      if (
+        key !== undefined &&
+        COPY_FUNCTION_KEYS.has(key) &&
+        (value.type === "ArrowFunctionExpression" || value.type === "FunctionExpression")
+      ) {
+        addFunctionCopy(value, key);
+        return;
+      }
+      if (value.type !== "Literal") {
+        if (key !== undefined && !path.endsWith("apps/web/src/keys/actions.ts")) {
+          addRenderedExpression(value, "object-copy", `object.${key}`, new Set(), (text) =>
+            looksLikeUiCopy(text, path),
+          );
+        }
+        return;
+      }
       const text = literalText(value);
       if (text === undefined) return;
       if (
-        OBJECT_LABEL_KEYS.has(key) ||
-        (key === "group" && path.endsWith("apps/web/src/settings/settings-sections.tsx"))
+        key !== undefined &&
+        (OBJECT_LABEL_KEYS.has(key) ||
+          (key === "group" && path.endsWith("apps/web/src/settings/settings-sections.tsx")))
       ) {
         const notificationAction = key === "title" && path.endsWith("apps/web/src/push/notice-display.ts");
         const kind = notificationAction
@@ -546,6 +815,45 @@ function extractTs(source: string, path: string, surface: SurfaceId): ExtractRes
         addCandidate(value, text, kind, `object.${key}`);
       } else if (key === "body" && PUSH_BODY_FILES.test(path)) {
         addCandidate(value, text, "notification-body", "object.body");
+      } else if (!path.endsWith("apps/web/src/keys/actions.ts") && looksLikeUiCopy(text, path)) {
+        // actions.ts has dedicated SEND_LABEL/SCOPE_LABEL extraction below, so its keys keep their own kinds.
+        addCandidate(value, text, "object-copy", `object.${key ?? "value"}`);
+      }
+      return;
+    }
+
+    if (node.type === "ReturnStatement") {
+      const argument = node["argument"];
+      if (isAstNode(argument)) {
+        addRenderedExpression(argument, "return-copy", "return.value", new Set(), (text) =>
+          looksLikeUiCopy(text, path),
+        );
+      }
+      return;
+    }
+
+    if (node.type === "VariableDeclarator") {
+      // Specialized label extraction below owns these files, so their [id, label] kinds are not preempted.
+      if (MENU_SOURCE.test(path) || path.endsWith(FIRST_RUN_GUIDE) || path.endsWith("apps/web/src/keys/actions.ts"))
+        return;
+      const init = node["init"];
+      if (isAstNode(init)) {
+        addRenderedExpression(init, "const-copy", "const.value", new Set(), (text) => looksLikeUiCopy(text, path));
+      }
+      return;
+    }
+
+    if (node.type === "ArrayExpression") {
+      // The Electron menus and the first-run guide have their own [id, label] extraction below.
+      if (MENU_SOURCE.test(path) || path.endsWith(FIRST_RUN_GUIDE)) return;
+      const elements = node["elements"];
+      if (!Array.isArray(elements)) return;
+      for (const element of elements) {
+        if (!isAstNode(element) || element.type !== "Literal") continue;
+        const text = literalText(element);
+        if (text !== undefined && looksLikeUiCopy(text, path)) {
+          addCandidate(element, text, "array-copy", "array.item");
+        }
       }
       return;
     }
@@ -584,6 +892,20 @@ function extractTs(source: string, path: string, surface: SurfaceId): ExtractRes
               if (text !== undefined) addCandidate(element, text, "settings-word", "settings.row.words");
             }
           }
+        }
+      }
+      if (name === "key" && path.endsWith("apps/web/src/keybar/catalog.ts")) {
+        for (const index of [1, 2]) {
+          const label = args[index];
+          if (!isAstNode(label) || label.type !== "Literal") continue;
+          const text = literalText(label);
+          if (text === undefined) continue;
+          addCandidate(
+            label,
+            text,
+            index === 1 ? "special-key-label" : "special-key-name",
+            index === 1 ? "keybar.label" : "keybar.name",
+          );
         }
       }
       if (name === "showNotification" && path.endsWith("apps/web/src/sw.ts")) {
@@ -685,20 +1007,46 @@ function extractTs(source: string, path: string, surface: SurfaceId): ExtractRes
     }
   }
 
-  // The main Electron menu also stores the Command Palette entry as an [action, label] pair.
+  // The main Electron menu stores the Command Palette entry as [action, label] and the text-size items as
+  // textItem(id, label, accelerator, action) call arguments; both render the label and keep the rest as code.
   if (path.endsWith("apps/desktop/src/main/menu.ts")) {
     walk(program, (node) => {
+      if (node.type === "CallExpression" && calleeName(node) === "textItem") {
+        const args = node["arguments"];
+        const label = Array.isArray(args) ? args[1] : undefined;
+        if (!isAstNode(label) || label.type !== "Literal") return;
+        const text = literalText(label);
+        if (text !== undefined) addCandidate(label, text, "menu-label", "menu.textItem.label");
+        return;
+      }
       if (node.type !== "ArrayExpression") return;
       const elements = node["elements"];
       if (!Array.isArray(elements) || elements.length !== 2) return;
       const first = elements[0];
       const second = elements[1];
-      if (!isAstNode(first) || first.type !== "Literal") return;
-      if (!isAstNode(second) || second.type !== "Literal") return;
-      const id = literalText(first);
+      if (!isAstNode(first) || !isAstNode(second) || second.type !== "Literal") return;
+      const id = first.type === "Literal" ? literalText(first) : identifierName(first);
       const label = literalText(second);
-      if (id !== undefined && label !== undefined && ACTION_ID.test(id)) {
+      if (id !== undefined && label !== undefined && (ACTION_ID.test(id) || first.type === "Identifier")) {
         addCandidate(second, label, "menu-label", "menu.item");
+      }
+    });
+  }
+
+  // The first-run guide's steps are [id, label] pairs; the label is drawn and the id is code.
+  if (path.endsWith(FIRST_RUN_GUIDE)) {
+    walk(program, (node) => {
+      if (node.type !== "ArrayExpression") return;
+      const elements = node["elements"];
+      if (!Array.isArray(elements) || elements.length !== 2) return;
+      const id = elements[0];
+      const label = elements[1];
+      if (!isAstNode(id) || id.type !== "Literal" || !isAstNode(label) || label.type !== "Literal") return;
+      const idText = literalText(id);
+      const labelText = literalText(label);
+      if (idText === undefined || labelText === undefined) return;
+      if (!idText.includes(" ") && labelText.includes(" ") && HUMAN_LETTER.test(labelText)) {
+        addCandidate(label, labelText, "guide-step-label", "guide.steps.label");
       }
     });
   }
@@ -713,8 +1061,15 @@ function extractTs(source: string, path: string, surface: SurfaceId): ExtractRes
         ? "log"
         : parent?.type === "JSXAttribute"
           ? "attribute-not-user-facing"
-          : classifyNonCandidate(text, path, parent);
+          : (menuLiteralExclusion(node, parent, path) ??
+            guideLiteralExclusion(node, parent, path) ??
+            classifyNonCandidate(text, path, parent, node));
       addExclusion(node, text, reason, `literal.${reason}`);
+      return;
+    }
+    if (node.type === "TemplateLiteral") {
+      if (candidates.has(spanKeyOf(node.start, node.end))) return;
+      addExclusion(node, source.slice(node.start, node.end), "dynamic", "template.dynamic");
       return;
     }
     if (node.type === "JSXText") {
@@ -855,8 +1210,95 @@ function extractNative(source: string, path: string, surface: SurfaceId): Extrac
   return { candidates, exclusions, comments };
 }
 
-/** Extract the UI strings and exclusions from one TS/TSX or native mobile source. */
+const XML_ENTITIES: Readonly<Record<string, string>> = {
+  amp: "&",
+  apos: "'",
+  gt: ">",
+  lt: "<",
+  quot: '"',
+};
+
+function decodeXmlText(text: string): string {
+  return text.replace(/&(#x[0-9a-fA-F]+|#[0-9]+|[a-zA-Z]+);/gu, (entity: string, body: string) => {
+    if (body.startsWith("#x")) {
+      const code = Number.parseInt(body.slice(2), 16);
+      return Number.isInteger(code) ? String.fromCodePoint(code) : entity;
+    }
+    if (body.startsWith("#")) {
+      const code = Number.parseInt(body.slice(1), 10);
+      return Number.isInteger(code) ? String.fromCodePoint(code) : entity;
+    }
+    return XML_ENTITIES[body] ?? entity;
+  });
+}
+
+/** Android's <string name="...">text</string> resources; ids and keys are excluded with their own reason. */
+function extractAndroidStrings(source: string, path: string, surface: SurfaceId): ExtractResult {
+  const starts = lineStartsOf(source);
+  const candidates: UiStringCandidate[] = [];
+  const exclusions: UiStringExclusion[] = [];
+  for (const match of source.matchAll(/<string\b([^>]*)>([\s\S]*?)<\/string>/gu)) {
+    const attributes = match[1] ?? "";
+    const raw = match[2] ?? "";
+    const name = /\bname\s*=\s*"([^"]*)"/u.exec(attributes)?.[1] ?? "";
+    const innerStart = (match.index ?? 0) + match[0].indexOf(">") + 1;
+    let content = raw.trim();
+    let contentStart = innerStart + raw.length - raw.trimStart().length;
+    if (content.startsWith("<![CDATA[") && content.endsWith("]]>")) {
+      contentStart += 9;
+      content = content.slice(9, -3);
+    }
+    const text = collapse(decodeXmlText(content));
+    const start = contentStart;
+    const end = contentStart + content.length;
+    const { line, column } = positionAt(starts, start);
+    const nonUiReason = ANDROID_NON_UI_RESOURCE.has(name)
+      ? "android-resource-id"
+      : text === "" ||
+          !HUMAN_LETTER.test(text) ||
+          looksLikeUrl(text) ||
+          looksLikePath(text, path) ||
+          looksLikeRegex(text) ||
+          looksLikeEnumOrId(text)
+        ? classifyNonCandidate(text, path, undefined)
+        : undefined;
+    if (nonUiReason !== undefined) {
+      exclusions.push({
+        path,
+        surface,
+        line,
+        column,
+        start,
+        end,
+        text: text.slice(0, 160),
+        reason: nonUiReason,
+        rule: "android.string",
+      });
+    } else {
+      candidates.push({
+        path,
+        surface,
+        line,
+        column,
+        start,
+        end,
+        text,
+        kind: "android-string",
+        context: `android.string[${name}]`,
+      });
+    }
+  }
+  const comments = (source.match(/<!--[\s\S]*?-->/gu) ?? []).length;
+  return {
+    candidates: candidates.toSorted((left, right) => left.start - right.start),
+    exclusions: exclusions.toSorted((left, right) => left.start - right.start),
+    comments,
+  };
+}
+
+/** Extract the UI strings and exclusions from one TS/TSX, Android string resource or native mobile source. */
 export function extractSource(source: string, path: string, surface: SurfaceId): ExtractResult {
+  if (ANDROID_STRINGS.test(path)) return extractAndroidStrings(source, path, surface);
   return NATIVE_EXTENSION.test(path) ? extractNative(source, path, surface) : extractTs(source, path, surface);
 }
 
@@ -880,6 +1322,7 @@ function surfaceOf(relativePath: string): SurfaceId {
 function fileExclusion(relativePath: string): string | undefined {
   if (TEST_FILE.test(relativePath) || TEST_PATH.test(relativePath)) return "tests-fixtures";
   if (GENERATED_PATH.test(relativePath) || relativePath.endsWith(".d.ts")) return "generated-types";
+  if (ANDROID_STRINGS.test(relativePath)) return undefined;
   const surface = surfaceOf(relativePath);
   const extension = SOURCE_EXTENSIONS[surface].find((candidate) => relativePath.endsWith(candidate));
   if (extension === undefined) return surface === "mobile" ? "non-native-source" : "non-source-extension";

@@ -411,16 +411,25 @@ describe("coordination activity", () => {
 
 describe("bindings", () => {
   test("live, missing, stale and expired sidecars degrade with a terminal address only when live", () => {
+    const expected = {
+      live: {
+        state: "live",
+        usable: true,
+        reason: "live",
+        terminalAddress: { coreId: "fixture-core", address: "t7" },
+      },
+      missing: { state: "missing", usable: false, reason: "no-binding" },
+      stale: { state: "stale", usable: false, reason: "leaf-mismatch" },
+      expired: { state: "expired", usable: false, reason: "expired" },
+    } as const;
     for (const state of ["live", "missing", "stale", "expired"] as const) {
       const fixture = bindingFixture(state);
-      expect(classifyBinding(fixture.binding, fixture.context)).toEqual(fixture.expected);
+      expect(classifyBinding(fixture.binding, fixture.context)).toEqual(expected[state]);
+      expect(fixture.expected).toEqual(expected[state]);
       if (state === "live") {
-        expect(fixture.expected.usable).toBe(true);
-        expect(fixture.expected.terminalAddress).toEqual({ coreId: "fixture-core", address: "t7" });
         expect(fixture.binding?.hcTerminalAddress.address).toBe("t7");
       } else {
-        expect(fixture.expected.usable).toBe(false);
-        expect(fixture.expected.terminalAddress).toBeUndefined();
+        expect("terminalAddress" in expected[state]).toBe(false);
       }
     }
   });
