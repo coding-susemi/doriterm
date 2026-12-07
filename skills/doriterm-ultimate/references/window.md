@@ -123,7 +123,8 @@ is already shown (move it with `movePane`).
 ## Panes of any kind: dt.panes
 
 A pane shows a terminal or a panel: a file (`file`), image (`image`), PDF (`pdf`), a diff (`diff`), a web page
-(`browser`), a folder's Files (`files`), the Devices hub (`devices`) or Sessions (`sessions`). `dt.panes` is the one surface for all of them; the
+(`browser`), a folder's Files (`files`), the Devices hub (`devices`), Sessions (`sessions`) or a Doriterm dashboard
+(`dashboard`). `dt.panes` is the one surface for all of them; the
 per-kind calls (`dt.viewer.open/close/list`, `dt.browser.open`, `dt.devices.show/close`, `dt.git.show`,
 `dt.workspace.split/hidePane/focus`) are the same calls with their kind filled in, so they place, reuse, journal and
 list panes the same way.
@@ -131,7 +132,7 @@ list panes the same way.
 - `dt.panes.open({ kind, ...target, beside, side, space, asked, on, dryRun })` shows a target and returns the change
   with `pane`, its address `<machine>/<tab>/<pane>`. The target is `terminal` (kind `terminal`), `path` and `from`
   (`file`, `image`, `pdf`, or `viewer`, which picks one by the extension as the app does), `folder`, `path` and `mode`
-  (`diff`), `url` (`browser`), `folder` and `from` (`files`: the folder it lists, kept with the pane's own open folders, selection and filter; a pane already listing that folder on that machine is kept), or nothing (`devices`, `sessions`). With `beside` (a pane address, pane id or the
+  (`diff`), `url` (`browser`), `folder` and `from` (`files`: the folder it lists, kept with the pane's own open folders, selection and filter; a pane already listing that folder on that machine is kept), `sourceCoreId`, `sourceId`, `sessionId` and `from` (`dashboard`: the OmO session whose views it shows, and the machine that holds it), or nothing (`devices`, `sessions`). With `beside` (a pane address, pane id or the
   terminal it shows) the pane splits that pane on `side` (default `right`); without it the pane gets a tab of its own
   in `space` (default: the first; a window with none gets `Home`). A pane already showing the target is kept and
   nothing is written (the window's one diff pane shows the new file instead). A terminal must be live; the person's
@@ -142,7 +143,7 @@ list panes the same way.
   empty goes, and the person's own terminal is never hidden.
 - `dt.panes.focus(pane)` asks every device showing the window to move to `pane` (as `dt.workspace.focus` below).
 - `dt.panes.list({ on })` returns every pane of the window: `{ pane, kind, target, space, tab, props }`, `target` being
-  the terminal, path, URL, diffed path or listed folder (`null` for Devices and Sessions) and `props` what the app keeps for it. A
+  the terminal, path, URL, diffed path, listed folder or session id (`null` for Devices and Sessions) and `props` what the app keeps for it. A
   mod this SDK does not know is listed as kind `other` with its `mod`.
 
 Every write is one journal entry, so `dt.workspace.undo()` takes it back. The CLI's `panes` commands and the MCP tools

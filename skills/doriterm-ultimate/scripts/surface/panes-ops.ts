@@ -1,5 +1,5 @@
-// Panes of any kind (terminal, file, image, PDF, diff, browser, Devices, Sessions): the one
-// surface for opening, splitting, closing, focusing and listing them. Writes take dryRun and come
+// Panes of any kind (terminal, file, image, PDF, diff, browser, Devices, Sessions, Dashboard): the
+// one surface for opening, splitting, closing, focusing and listing them. Writes take dryRun and come
 // back with workspace_undo.
 import type { Doriterm } from "../sdk.ts";
 import { PANE_KINDS } from "../src/pane-kinds.ts";
@@ -27,10 +27,15 @@ const target = {
         "file, image, pdf, viewer: an absolute path or one under ~/; diff: the file, relative to folder.",
     }),
   ),
-  from: s.optional(s.string({ description: "file, image, pdf: the machine that holds the file." })),
+  from: s.optional(
+    s.string({ description: "file, image, pdf, files, dashboard: the machine that holds it." }),
+  ),
   folder: s.optional(s.string({ description: "diff: the work tree." })),
   mode: s.optional(s.enum(["inline", "split"] as const)),
   url: s.optional(s.string({ description: "browser: an http:// or https:// address." })),
+  sourceCoreId: s.optional(s.string({ description: "dashboard: the core that owns the session." })),
+  sourceId: s.optional(s.string({ description: "dashboard: the session's source." })),
+  sessionId: s.optional(s.string({ description: "dashboard: the OmO session to show." })),
 };
 const kind = s.enum([...PANE_KINDS, "viewer"] as const, {
   description: "What the pane shows; viewer picks file, image or pdf by the path's extension.",

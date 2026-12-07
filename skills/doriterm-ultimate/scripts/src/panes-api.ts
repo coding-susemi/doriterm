@@ -1,5 +1,5 @@
 // `dt.panes`: the one surface for a pane of any kind (terminal, file, image, PDF, diff, browser,
-// Devices, Sessions). Each write is a journaled window change like every dt.workspace call, so
+// Devices, Sessions, Dashboard). Each write is a journaled window change like every dt.workspace call, so
 // dt.workspace.undo() takes it back, and each takes dryRun.
 import { commit, type Change, type Deps } from "./commit.ts";
 import { checkOptions } from "./dialect/refusals.ts";
@@ -35,7 +35,18 @@ export type PaneClose = {
 };
 export type PaneOpened = Change & { readonly pane: string };
 
-const TARGET = ["kind", "terminal", "path", "from", "folder", "mode", "url"];
+const TARGET = [
+  "kind",
+  "terminal",
+  "path",
+  "from",
+  "folder",
+  "mode",
+  "url",
+  "sourceCoreId",
+  "sourceId",
+  "sessionId",
+];
 const PLACE = ["beside", "side", "space", "asked"];
 
 /** Opens `spec` in `machine`'s window; the per-kind calls pass the label their journal keeps. */

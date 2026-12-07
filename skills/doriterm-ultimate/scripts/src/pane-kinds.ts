@@ -18,6 +18,7 @@ export const CHANGES_MOD = "doriterm.changes";
 export const DEVICES_MOD = "doriterm.devices";
 export const SESSIONS_MOD = "doriterm.sessions";
 export const FILES_MOD = "doriterm.files";
+export const DASHBOARD_MOD = "doriterm.dashboard";
 
 export const PANE_KINDS = [
   "terminal",
@@ -29,6 +30,7 @@ export const PANE_KINDS = [
   "devices",
   "sessions",
   "files",
+  "dashboard",
 ] as const;
 export type PaneKind = (typeof PANE_KINDS)[number];
 export type DiffMode = "inline" | "split";
@@ -40,13 +42,19 @@ export type PaneTarget = {
   readonly terminal?: string;
   /** file, image, pdf: an absolute path or one under ~/; diff: the file, relative to `folder`. */
   readonly path?: string;
-  /** file, image, pdf, files: the machine that holds it (default: the window's own). */
+  /** file, image, pdf, files, dashboard: the machine that holds it (default: the window's own). */
   readonly from?: string;
   /** diff: the work tree; files: the folder it lists, absolute or under ~/. */
   readonly folder?: string;
   readonly mode?: DiffMode;
   /** browser: an http:// or https:// address. */
   readonly url?: string;
+  /** dashboard: the core that owns the session. */
+  readonly sourceCoreId?: string;
+  /** dashboard: the session's source. */
+  readonly sourceId?: string;
+  /** dashboard: the OmO session to show. */
+  readonly sessionId?: string;
 };
 
 export type PaneSpec =
@@ -64,6 +72,13 @@ export type PaneSpec =
     }
   | { readonly kind: "browser"; readonly url: string }
   | { readonly kind: "files"; readonly folder: string; readonly from?: string }
+  | {
+      readonly kind: "dashboard";
+      readonly sourceCoreId: string;
+      readonly sourceId: string;
+      readonly sessionId: string;
+      readonly from?: string;
+    }
   | { readonly kind: "devices" | "sessions" };
 
 const usage = (what: string, hint: string) => new DoritermError("usage", what, hint);
@@ -71,7 +86,7 @@ const usage = (what: string, hint: string) => new DoritermError("usage", what, h
 const IMAGES = new Set(["png", "jpg", "jpeg", "gif", "webp", "svg", "avif", "bmp"]);
 const WEB = /^https?:\/\//i;
 const FILE_KINDS = { file: "text", image: "image", pdf: "pdf" } as const;
-const NAMED = { devices: "Devices", sessions: "Sessions" } as const;
+const NAMED = { devices: "Devices", sessions: "Sessions", dashboard: "Dashboard" } as const;
 
 export const fileName = (path: string): string => path.slice(path.lastIndexOf("/") + 1) || path;
 
@@ -141,6 +156,14 @@ export const specOf = (given: PaneTarget, window: string): PaneSpec => {
       throw usage(`${url} is not a web address`, "pass an http:// or https:// URL");
     return { kind, url };
   }
+  if (kind === "dashboard")
+    return {
+      kind,
+      sourceCoreId: needs(given.sourceCoreId, kind, "sourceCoreId"),
+      sourceId: needs(given.sourceId, kind, "sourceId"),
+      sessionId: needs(given.sessionId, kind, "sessionId"),
+      ...fromOf(given.from, window),
+    };
   if (kind === "devices" || kind === "sessions") return { kind };
   throw usage(`no pane kind ${String(kind)}`, `use one of ${PANE_KINDS.join(", ")} or viewer`);
 };
@@ -169,6 +192,17 @@ export const contentOf = (spec: PaneSpec): JsonObject => {
             ? { folder: spec.folder }
             : { folder: spec.folder, on: spec.from },
       };
+    case "dashboard":
+      return {
+        mod: DASHBOARD_MOD,
+        props: {
+          v: 1,
+          sourceCoreId: spec.sourceCoreId,
+          sourceId: spec.sourceId,
+          sessionId: spec.sessionId,
+          ...(spec.from === undefined ? {} : { on: spec.from }),
+        },
+      };
     case "devices":
       return { mod: DEVICES_MOD };
     case "sessions":
@@ -186,6 +220,7 @@ export const tabNameOf = (spec: PaneSpec): string => {
       return new URL(spec.url).host;
     case "devices":
     case "sessions":
+    case "dashboard":
       return NAMED[spec.kind];
     case "files":
       return folderName(spec.folder);
@@ -207,6 +242,7 @@ const MOD_KINDS: Readonly<Record<string, PaneKind>> = {
   [DEVICES_MOD]: "devices",
   [SESSIONS_MOD]: "sessions",
   [FILES_MOD]: "files",
+  [DASHBOARD_MOD]: "dashboard",
 };
 
 /** A block's kind and what it shows; `other` for a mod this SDK does not know. */
@@ -218,12 +254,15 @@ export const readBlock = (
   if (terminal !== undefined) return { kind: "terminal", target: terminal, props: {} };
   const props = rawOf(content["props"]);
   const kind = MOD_KINDS[text(content, "mod") ?? ""] ?? "other";
-  const target =
+  const targetKey =
     kind === "browser"
-      ? text(props, "url")
+      ? "url"
       : kind === "files"
-        ? text(props, "folder")
-        : text(props, "path");
+        ? "folder"
+        : kind === "dashboard"
+          ? "sessionId"
+          : "path";
+  const target = text(props, targetKey);
   return { kind, target: target ?? null, props };
 };
 
@@ -242,6 +281,16 @@ export const reuses = (spec: PaneSpec, block: Raw): boolean => {
     const props = rawOf(content["props"]);
     return text(props, "folder") === spec.folder && text(props, "on") === spec.from;
   }
+  if (spec.kind === "dashboard") {
+    const props = rawOf(content["props"]);
+    return (
+      props["v"] === 1 &&
+      text(props, "sourceCoreId") === spec.sourceCoreId &&
+      text(props, "sourceId") === spec.sourceId &&
+      text(props, "sessionId") === spec.sessionId &&
+      text(props, "on") === spec.from
+    );
+  }
   return sameJson(rawOf(content["props"]), want["props"]);
 };
 
@@ -258,6 +307,7 @@ export const shownNote = (spec: PaneSpec, space: SpaceView, tab: string): string
       return `Files of ${spec.folder} is already open in tab '${tab}'`;
     case "devices":
     case "sessions":
+    case "dashboard":
       return `${NAMED[spec.kind]} is already a tab in ${space.name === "" ? "its space" : space.name}`;
     case "file":
     case "image":

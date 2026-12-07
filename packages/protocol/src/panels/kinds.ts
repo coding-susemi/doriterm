@@ -1,7 +1,16 @@
 import { DEVICES_MOD } from "../layout/tree.ts";
 
 /** Every kind of panel the expanded workspace draws (#3130). A kind is a concept; its mod names are below. */
-export const PANEL_KINDS = ["files", "changes", "browser", "viewer", "devices", "palette", "sessions"] as const;
+export const PANEL_KINDS = [
+  "files",
+  "changes",
+  "browser",
+  "viewer",
+  "devices",
+  "palette",
+  "sessions",
+  "dashboard",
+] as const;
 export type PanelKind = (typeof PANEL_KINDS)[number];
 
 /**
@@ -18,6 +27,7 @@ export const PANEL_HOSTS: Readonly<Record<PanelKind, readonly PanelHost[]>> = {
   devices: ["pane"],
   palette: ["overlay"],
   sessions: ["pane"],
+  dashboard: ["pane"],
 };
 
 export type ViewerAs = "text" | "image" | "pdf";
@@ -30,6 +40,7 @@ export const PANEL_MODS = {
   viewer: { text: "doriterm.file", image: "doriterm.image", pdf: "doriterm.pdf" },
   devices: DEVICES_MOD,
   sessions: "doriterm.sessions",
+  dashboard: "doriterm.dashboard",
 } as const satisfies Partial<Record<PanelKind, string | Readonly<Record<ViewerAs, string>>>>;
 
 const KIND_OF_MOD: ReadonlyMap<string, PanelKind> = new Map<string, PanelKind>([
@@ -41,6 +52,7 @@ const KIND_OF_MOD: ReadonlyMap<string, PanelKind> = new Map<string, PanelKind>([
   [PANEL_MODS.viewer.pdf, "viewer"],
   [PANEL_MODS.devices, "devices"],
   [PANEL_MODS.sessions, "sessions"],
+  [PANEL_MODS.dashboard, "dashboard"],
 ]);
 
 /** The kind a layout block's mod draws, or null for a mod that is no Doriterm panel this contract knows. */

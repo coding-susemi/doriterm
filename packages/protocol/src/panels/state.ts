@@ -101,6 +101,20 @@ export type SessionsState = Target & {
   readonly selected?: readonly string[];
 };
 
+/**
+ * The `doriterm.dashboard` pane's persisted binding (K-1): the OmO session it projects, the core and source that own
+ * the session, and the machine that holds it (`on`, absent for the document's own machine). Follow, filter, role and
+ * scroll are per device and never written here.
+ */
+export type DashboardStateV1 = {
+  readonly v: 1;
+  readonly sourceCoreId: string;
+  readonly sourceId: string;
+  readonly sessionId: string;
+  /** The machine that holds the session; `""` names that machine's local one, as elsewhere in the contract. */
+  readonly on?: string;
+};
+
 /** The palette is an overlay: this state lives in the device's memory and is never written to a document. */
 export type PaletteState = {
   readonly query: string;
@@ -114,11 +128,17 @@ export type PanelStateOf = {
   readonly devices: DevicesState;
   readonly palette: PaletteState;
   readonly sessions: SessionsState;
+  readonly dashboard: DashboardStateV1;
 };
 
 const text = (props: JsonObject, key: string): string | undefined => {
   const value = props[key];
   return typeof value === "string" && value !== "" ? value : undefined;
+};
+/** A string exactly as written, `""` included: `on` names a machine, and its empty name is a value to keep. */
+const anyText = (props: JsonObject, key: string): string | undefined => {
+  const value = props[key];
+  return typeof value === "string" ? value : undefined;
 };
 const flag = (props: JsonObject, key: string): boolean | undefined => {
   const value = props[key];
@@ -239,4 +259,24 @@ export function readBrowserState(props: JsonValue | null | undefined): BrowserSt
 
 export function readSessionsState(props: JsonValue | null | undefined): SessionsState {
   return isJsonObject(props) ? { ...target(props), ...present({ selected: texts(props, "selected") }) } : {};
+}
+
+/**
+ * Reads a `doriterm.dashboard` block's props. The binding is v1 only: a version this client does not know, or a
+ * missing or mistyped identity, makes the state null and leaves the raw block exactly as another client wrote it.
+ */
+export function readDashboardState(props: JsonValue | null | undefined): DashboardStateV1 | null {
+  if (!isJsonObject(props) || props["v"] !== 1) return null;
+  const sourceCoreId = text(props, "sourceCoreId");
+  const sourceId = text(props, "sourceId");
+  const sessionId = text(props, "sessionId");
+  if (sourceCoreId === undefined || sourceId === undefined || sessionId === undefined) return null;
+  const on = anyText(props, "on");
+  return {
+    v: 1,
+    sourceCoreId,
+    sourceId,
+    sessionId,
+    ...(on === undefined ? {} : { on }),
+  };
 }

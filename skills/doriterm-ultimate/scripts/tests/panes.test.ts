@@ -102,6 +102,20 @@ const CASES: readonly Case[] = [
     shows: null,
     content: { mod: "doriterm.sessions" },
   },
+  {
+    kind: "dashboard",
+    target: {
+      kind: "dashboard",
+      sourceCoreId: "core-a",
+      sourceId: "src-a",
+      sessionId: "sess-a",
+    },
+    shows: "sess-a",
+    content: {
+      mod: "doriterm.dashboard",
+      props: { v: 1, sourceCoreId: "core-a", sourceId: "src-a", sessionId: "sess-a" },
+    },
+  },
 ];
 
 const setup = () => {
@@ -189,6 +203,9 @@ test("kind viewer picks the file's viewer by its extension, and a bad target is 
   expect(panes.open({ kind: "terminal", terminal: "t404" })).rejects.toMatchObject({
     kind: "not_found",
   });
+  expect(panes.open({ kind: "dashboard", sessionId: "sess-a" })).rejects.toMatchObject({
+    code: "usage",
+  });
 });
 
 // A machine name is relative to the core that resolves it, so a file on the window's own machine
@@ -203,6 +220,22 @@ test("a file on the window's own machine is written with no on; a file elsewhere
       on: "lab",
     });
   }
+});
+
+test("a dashboard on the window's own machine is written with no on; one elsewhere names its machine", () => {
+  const target = {
+    kind: "dashboard",
+    sourceCoreId: "core-a",
+    sourceId: "src-a",
+    sessionId: "sess-a",
+  } as const;
+  const binding = { v: 1, sourceCoreId: "core-a", sourceId: "src-a", sessionId: "sess-a" };
+  expect(contentOf(specOf(target, "box"))["props"]).toEqual(binding);
+  expect(contentOf(specOf({ ...target, from: "box" }, "box"))["props"]).toEqual(binding);
+  expect(contentOf(specOf({ ...target, from: "lab" }, "box"))["props"]).toEqual({
+    ...binding,
+    on: "lab",
+  });
 });
 
 test("a second diff shows in the window's one diff pane instead of a new one", async () => {

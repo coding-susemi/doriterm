@@ -1,8 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { panelKindOfMod, viewerAsOfMod } from "./kinds.ts";
+import { PANEL_HOSTS, PANEL_KINDS, PANEL_MODS, panelKindOfMod, viewerAsOfMod } from "./kinds.ts";
 import {
   readBrowserState,
   readChangesState,
+  readDashboardState,
   readFilesState,
   readViewerState,
   statusOf,
@@ -34,6 +35,13 @@ describe("panel kinds", () => {
     expect(viewerAsOfMod("doriterm.image")).toBe("image");
     expect(panelKindOfMod("files")).toBeNull();
     expect(panelKindOfMod("doriterm.future")).toBeNull();
+  });
+
+  test("dashboard is a pane kind with its shipped mod", () => {
+    expect(PANEL_KINDS).toContain("dashboard");
+    expect(PANEL_HOSTS.dashboard).toEqual(["pane"]);
+    expect(PANEL_MODS.dashboard).toBe("doriterm.dashboard");
+    expect(panelKindOfMod("doriterm.dashboard")).toBe("dashboard");
   });
 });
 
@@ -113,5 +121,47 @@ describe("readFilesState places (#3421)", () => {
     expect(readFilesState({ folder: "~/w", places: null })).toEqual({ folder: "~/w" });
     expect(readFilesState({ folder: "~/w", places: { "": "~/a", box: 42 } })).toEqual({ folder: "~/w" });
     expect(readFilesState({ folder: "~/w", places: { "": "" } })).toEqual({ folder: "~/w" });
+  });
+});
+
+describe("readDashboardState", () => {
+  const BINDING = { v: 1, sourceCoreId: "c1", sourceId: "s1", sessionId: "sess1" } as const;
+
+  test("round-trips the v1 binding and keeps an empty on exactly", () => {
+    const raw = { ...BINDING, on: "", follow: true };
+    const before = JSON.stringify(raw);
+    expect(readDashboardState(raw)).toEqual({ ...BINDING, on: "" });
+    expect(JSON.stringify(raw)).toBe(before);
+    expect(readDashboardState(BINDING)).toEqual(BINDING);
+    expect(readDashboardState({ ...BINDING, on: "build-box" })).toEqual({ ...BINDING, on: "build-box" });
+  });
+
+  test("a version this reader does not know is null and the raw block is untouched", () => {
+    const raw = { ...BINDING, v: 2, on: "build-box" };
+    const before = JSON.stringify(raw);
+    expect(readDashboardState(raw)).toBeNull();
+    expect(JSON.stringify(raw)).toBe(before);
+  });
+
+  test.each([[null], [undefined], [[]], ["dashboard"], [7]] as const)(
+    "malformed props %p are null without throwing",
+    (props) => {
+      expect(readDashboardState(props)).toBeNull();
+    },
+  );
+
+  test("missing or mistyped identity makes the state unreadable", () => {
+    expect(readDashboardState({ v: 1, sourceCoreId: "c1", sourceId: "s1" })).toBeNull();
+    expect(readDashboardState({ v: 1, sourceCoreId: "c1", sessionId: "sess1" })).toBeNull();
+    expect(readDashboardState({ v: 1, sourceId: "s1", sessionId: "sess1" })).toBeNull();
+    expect(readDashboardState({ v: 1, sourceCoreId: 2, sourceId: "s1", sessionId: "sess1" })).toBeNull();
+    expect(readDashboardState({ v: "1", sourceCoreId: "c1", sourceId: "s1", sessionId: "sess1" })).toBeNull();
+    expect(readDashboardState({ v: 1, sourceCoreId: "", sourceId: "s1", sessionId: "sess1" })).toBeNull();
+  });
+
+  test("a mistyped optional on reads as absent and the binding stays", () => {
+    expect(readDashboardState({ ...BINDING, on: 7 })).toEqual(BINDING);
+    expect(readDashboardState({ ...BINDING, on: null })).toEqual(BINDING);
+    expect(readDashboardState({ ...BINDING, on: { machine: "box" } })).toEqual(BINDING);
   });
 });

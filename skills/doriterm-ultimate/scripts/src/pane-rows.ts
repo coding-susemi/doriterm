@@ -10,7 +10,10 @@ import { idOf } from "./vendor/doriterm-layout/layout/node.ts";
 export type PaneRow = {
   readonly pane: string;
   readonly kind: PaneKind | "other";
-  /** The terminal, file path, page URL, diffed path or listed folder it shows; null for Devices and Sessions. */
+  /**
+   * The terminal, file path, page URL, diffed path, listed folder or session id it shows; null for Devices and
+   * Sessions.
+   */
   readonly target: string | null;
   readonly space: string;
   readonly tab: string;
