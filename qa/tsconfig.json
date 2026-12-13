@@ -5,7 +5,14 @@
     "rootDir": ".",
     "types": ["bun"]
   },
-  "include": ["run-isolated.ts", "isolation.ts", "isolation.test.ts", "i18n-inventory.ts", "i18n-inventory.test.ts"],
+  "include": [
+    "run-isolated.ts",
+    "isolation.ts",
+    "isolation.test.ts",
+    "hc-baseline.test.ts",
+    "i18n-inventory.ts",
+    "i18n-inventory.test.ts"
+  ],
   "exclude": ["types"],
   "references": [
     {

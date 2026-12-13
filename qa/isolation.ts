@@ -3,7 +3,9 @@
  * host's state, and a desktop/Electron command always gets the QA profile's `--user-data-dir`. Keeping these pure
  * lets the runner reject a stale shell and lets tests assert the exact child values without starting Electron.
  */
-import { realpathSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, realpathSync } from "node:fs";
+import { userInfo } from "node:os";
 import { delimiter, dirname, join, resolve } from "node:path";
 
 /** A QA run that would leave the isolated profile or scratch root: refuse, never fall back. */
@@ -28,6 +30,76 @@ export function canonical(path: string): string {
   } catch {
     return resolve(path).replaceAll("\\", "/").toLowerCase();
   }
+}
+
+export const win32AclCommand = (
+  stateDir: string,
+  principal?: string,
+  options: { readonly inheritToChildren?: boolean } = {},
+): readonly string[] => {
+  const user =
+    principal ??
+    (process.env["USERDOMAIN"] && process.env["USERNAME"]
+      ? `${process.env["USERDOMAIN"]}\\${process.env["USERNAME"]}`
+      : userInfo().username);
+  const perm = options.inheritToChildren ? "(OI)(CI)F" : "F";
+  return [
+    "icacls",
+    resolve(stateDir),
+    "/inheritance:r",
+    "/grant:r",
+    `${user}:${perm}`,
+    `NT AUTHORITY\\SYSTEM:${perm}`,
+    `BUILTIN\\Administrators:${perm}`,
+  ];
+};
+
+export interface AclRunResult {
+  readonly exitCode: number;
+  readonly stderr: string;
+}
+
+export type AclRunner = (command: readonly string[]) => AclRunResult;
+
+const defaultAclRunner: AclRunner = (command) => {
+  const [bin, ...args] = command;
+  if (bin === undefined) return { exitCode: 1, stderr: "missing ACL command" };
+  const result = spawnSync(bin, args, { encoding: "utf8", windowsHide: true });
+  return {
+    exitCode: result.status ?? 1,
+    stderr: (result.stderr || result.stdout || "").trim(),
+  };
+};
+
+/**
+ * Strips inherited Windows ACEs (such as `SUSEMI\CodexSandboxUsers:(RX)` or stale `%TEMP%` SIDs) from an
+ * isolated `--state-dir` so `doriface-host` (`apps/host/src/state/win32/private-state.ts`) does not refuse startup
+ * with exit code 3 (`startup-failed`). No-op on non-Windows hosts.
+ */
+export function hardenStateDirAcl(
+  stateDir: string,
+  options: {
+    readonly platform?: NodeJS.Platform;
+    readonly principal?: string;
+    readonly inheritToChildren?: boolean;
+    readonly run?: AclRunner;
+  } = {},
+): readonly string[] | null {
+  const platform = options.platform ?? process.platform;
+  if (platform !== "win32") return null;
+  mkdirSync(stateDir, { recursive: true });
+  const command = win32AclCommand(
+    stateDir,
+    options.principal,
+    options.inheritToChildren === undefined ? undefined : { inheritToChildren: options.inheritToChildren },
+  );
+  const result = (options.run ?? defaultAclRunner)(command);
+  if (result.exitCode !== 0) {
+    throw new IsolationRefused(
+      `failed to strip inherited Windows ACLs on ${stateDir} (exit ${result.exitCode}): ${result.stderr}`,
+    );
+  }
+  return command;
 }
 
 /**

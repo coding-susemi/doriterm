@@ -13,7 +13,14 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { HC_VERSION_FLOOR, HC_VERSION_RECOMMENDED } from "../packages/protocol/src/hc-version.ts";
-import { canonical, childEnvironment, isolateDesktopCommand, IsolationRefused, qaHostStateDir } from "./isolation.ts";
+import {
+  canonical,
+  childEnvironment,
+  hardenStateDirAcl,
+  isolateDesktopCommand,
+  IsolationRefused,
+  qaHostStateDir,
+} from "./isolation.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const ENV_FILE = join(ROOT, ".env.qa");
@@ -110,6 +117,14 @@ try {
 mkdirSync(stateDir, { recursive: true });
 mkdirSync(hostStateDir, { recursive: true });
 mkdirSync(tmpDir, { recursive: true });
+try {
+  hardenStateDirAcl(hostStateDir);
+  hardenStateDirAcl(tmpDir, { inheritToChildren: true });
+} catch (error) {
+  if (error instanceof IsolationRefused) refuse(error.message);
+  throw error;
+}
+mkdirSync(userDataDir, { recursive: true });
 mkdirSync(userDataDir, { recursive: true });
 mkdirSync(cacheDir, { recursive: true });
 

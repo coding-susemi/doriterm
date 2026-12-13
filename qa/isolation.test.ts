@@ -1,9 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import {
   childEnvironment,
+  hardenStateDirAcl,
   isolateDesktopCommand,
   IsolationRefused,
   qaHostStateDir,
+  win32AclCommand,
   type QaIsolation,
 } from "./isolation.ts";
 
@@ -84,5 +86,43 @@ describe("isolateDesktopCommand", () => {
   test("leaves commands that are not desktop alone", () => {
     const command = ["bun", "run", "typecheck"];
     expect(isolateDesktopCommand(command, isolation)).toEqual(command);
+  });
+});
+
+describe("hardenStateDirAcl", () => {
+  test("builds /inheritance:r icacls command on win32 and skips on linux", () => {
+    const seen: (readonly string[])[] = [];
+    const cmd = hardenStateDirAcl("C:/qa/state/doriface-host-profiles/doriterm-susemi-qa", {
+      platform: "win32",
+      principal: "SUSEMI\\USER",
+      run: (args) => {
+        seen.push(args);
+        return { exitCode: 0, stderr: "" };
+      },
+    });
+    expect(cmd).toEqual(win32AclCommand("C:/qa/state/doriface-host-profiles/doriterm-susemi-qa", "SUSEMI\\USER"));
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).toContain("/inheritance:r");
+    expect(seen[0]).toContain("SUSEMI\\USER:F");
+
+    const inherited = win32AclCommand("C:/qa/tmp", "SUSEMI\\USER", { inheritToChildren: true });
+    expect(inherited).toContain("SUSEMI\\USER:(OI)(CI)F");
+
+    expect(
+      hardenStateDirAcl("/tmp/qa-state", {
+        platform: "linux",
+        run: () => ({ exitCode: 1, stderr: "should not run" }),
+      }),
+    ).toBeNull();
+  });
+
+  test("throws IsolationRefused when icacls exits non-zero", () => {
+    expect(() =>
+      hardenStateDirAcl("C:/qa/state/broken", {
+        platform: "win32",
+        principal: "SUSEMI\\USER",
+        run: () => ({ exitCode: 5, stderr: "Access is denied." }),
+      }),
+    ).toThrow(IsolationRefused);
   });
 });
