@@ -64,7 +64,7 @@ export function CollabView({ collab, filter, follow, scrollAnchor, onScrollAncho
         ) : null}
       </header>
 
-      {collab?.limited ? (
+      {collab?.limited && cards.length > 0 ? (
         <div className="shrink-0 border-b border-border/60 bg-raised/40 px-3 py-1 text-2xs text-muted-foreground">
           {t("collab.limited")}
         </div>

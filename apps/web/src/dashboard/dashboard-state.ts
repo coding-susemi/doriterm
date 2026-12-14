@@ -33,7 +33,7 @@ export const DEFAULT_DASHBOARD_DEVICE_PREFS: DashboardDevicePrefs = {
   follow: true,
   filter: "",
   activeRole: "todo",
-  completedExpanded: false,
+  completedExpanded: true,
   scrollAnchors: { todo: 0, collab: 0, workers: 0, dag: 0 },
 };
 
@@ -82,7 +82,8 @@ export function loadDashboardDevicePrefs(
     follow: typeof follow === "boolean" ? follow : DEFAULT_DASHBOARD_DEVICE_PREFS.follow,
     filter: typeof filter === "string" ? normalizeNfcQuery(filter) : "",
     activeRole: isRole(activeRole) ? activeRole : "todo",
-    completedExpanded: typeof completedExpanded === "boolean" ? completedExpanded : false,
+    completedExpanded:
+      typeof completedExpanded === "boolean" ? completedExpanded : DEFAULT_DASHBOARD_DEVICE_PREFS.completedExpanded,
     scrollAnchors: {
       todo: anchorObj === null ? 0 : nonNegativeNum(Reflect.get(anchorObj, "todo")),
       collab: anchorObj === null ? 0 : nonNegativeNum(Reflect.get(anchorObj, "collab")),

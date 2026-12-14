@@ -153,10 +153,19 @@ export class DashboardStreamClient {
   }
 
   subscribe(target: DashboardSubscribeTarget): void {
+    const targetChanged =
+      this.#target !== null &&
+      (this.#target.sourceId !== target.sourceId || this.#target.sessionId !== target.sessionId);
     this.#target = target;
     this.#queue.length = 0;
     this.#awaitingSnapshot = true;
-    this.#updateState({ epoch: null, seq: null, queueLength: 0 });
+    this.#updateState({
+      epoch: null,
+      seq: null,
+      queueLength: 0,
+      lastError: null,
+      ...(targetChanged ? { snapshot: null } : {}),
+    });
     this.#send(encodeSubscribeRequest(target));
   }
 

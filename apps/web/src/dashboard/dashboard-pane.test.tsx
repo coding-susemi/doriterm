@@ -245,7 +245,7 @@ function makeSnapshot(revision: number, targetContent: string): DashboardSnapsho
     todo: {
       availability: "current",
       phases: [{ name: "1단계", tasks: [{ content: targetContent, status: "in_progress" }] }],
-      ask: null,
+      ask: { entryId: "e0", text: '<hc from="t88">raw ask prompt</hc>', capturedAt: 1_700_000_000_000 },
       sourceEntryId: "leaf-1",
       counts: { total: 1, closed: 0, open: 1, completed: 0, dropped: 0, inProgress: 1, pending: 0 },
       phaseSummaries: [
@@ -382,6 +382,10 @@ describe("Todo 11 DashboardPane responsive UI, Follow persistence, focus safety,
     expect(desktopHtml).toContain('data-ratios="28:28:30"');
     expect(desktopHtml).toContain("grid-template-columns:28fr 28fr 30fr");
     expect(desktopHtml).toContain("현재 작업 [ulwbrain]");
+    expect(desktopHtml).toContain("I. 1단계");
+    expect(desktopHtml).not.toContain("대기 중인 질문");
+    expect(desktopHtml).not.toContain("raw ask prompt");
+    expect(desktopHtml).not.toContain("현재:");
     expect(desktopHtml).toContain("[ulwbrain] 검증 질의");
     expect(desktopHtml).toContain("[ulwbrain] 작업자");
 

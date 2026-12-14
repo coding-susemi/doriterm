@@ -8,6 +8,7 @@ import { NO_TERMINALS } from "../roster/terminals-state.ts";
 import { LiveTerminalsContext } from "../workspace/use-shown.ts";
 
 const RECONNECT_MS = 2_000;
+const TRANSIENT_SUBSCRIBE_RETRY_MS = 750;
 const nothing = (): (() => void) => () => undefined;
 
 function decodeBase64UrlUtf8(encoded: string): string | null {
@@ -96,11 +97,12 @@ export function useDashboardStream(
     const abort = new AbortController();
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
 
-    const scheduleRetry = (): void => {
+    const scheduleRetry = (delayMs = RECONNECT_MS): void => {
       if (cancelled || retryTimer !== undefined) return;
       retryTimer = setTimeout(() => {
+        retryTimer = undefined;
         if (!cancelled) setReconnectTick((tick) => tick + 1);
-      }, RECONNECT_MS);
+      }, delayMs);
     };
 
     const run = async (): Promise<void> => {
@@ -142,9 +144,16 @@ export function useDashboardStream(
     void run();
 
     const unsub = client.subscribeListener(() => {
-      const nextPhase = client.state.phase;
-      if ((nextPhase === "closed" || nextPhase === "error") && !cancelled) {
-        scheduleRetry();
+      if (cancelled) return;
+      const next = client.state;
+      if (next.phase === "closed" || next.phase === "error") {
+        scheduleRetry(RECONNECT_MS);
+        return;
+      }
+      if (next.lastError !== null && next.snapshot === null) {
+        const isStartupRace =
+          next.lastError.startsWith("ENOENT:") || next.lastError.startsWith("UNREGISTERED:");
+        scheduleRetry(isStartupRace ? TRANSIENT_SUBSCRIBE_RETRY_MS : RECONNECT_MS);
       }
     });
 
