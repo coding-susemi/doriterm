@@ -28,6 +28,8 @@ import { themeChoices } from "../appearance/appearance.ts";
 import { BrowserBar } from "../browser/browser-bar.tsx";
 import { CrashScreen } from "../crash/crash-screen.tsx";
 import { RegionCrash } from "../crash/region-crash.tsx";
+import { DashboardPane } from "../dashboard/dashboard-pane.tsx";
+import { DASHBOARD_EN, DASHBOARD_KO } from "./catalogs/dashboard.ts";
 import { DEVICES_KEYS_EN, DEVICES_KEYS_KO } from "./catalogs/devices-keys.ts";
 import { FLOWS_EN, FLOWS_KO } from "./catalogs/flows.ts";
 import { PANELS_RUNTIME_EN, PANELS_RUNTIME_KO } from "./catalogs/panels-runtime.ts";
@@ -148,6 +150,7 @@ describe("Todo 15 catalog parity, HTML/PWA metadata, and rendered-DOM Korean swe
     verifyBundle("UI_CATALOG", UI_CATALOG.en, UI_CATALOG.ko);
     verifyBundle("WEB_CATALOG", WEB_CATALOG.en, WEB_CATALOG.ko);
     verifyBundle("DEVICES_KEYS", DEVICES_KEYS_EN, DEVICES_KEYS_KO);
+    verifyBundle("DASHBOARD", DASHBOARD_EN, DASHBOARD_KO);
     verifyBundle("FLOWS", FLOWS_EN, FLOWS_KO);
     verifyBundle("PANELS_RUNTIME", PANELS_RUNTIME_EN, PANELS_RUNTIME_KO);
     verifyBundle("SETTINGS", SETTINGS_EN, SETTINGS_KO);
@@ -348,6 +351,91 @@ describe("Todo 15 catalog parity, HTML/PWA metadata, and rendered-DOM Korean swe
     const webExtraAllow = new Set(themeLibraryTokens());
     webExtraAllow.add("string");
     assertNoEnglishDomLeaks("apps/web(ko)", webMarkup, webExtraAllow);
+
+    const dashboardSnapshot = {
+      v: 1 as const,
+      sourceId: "omo-1",
+      sessionId: "세션-1",
+      selectedLeafId: "leaf-1",
+      branchEntryIds: ["leaf-1"],
+      todo: {
+        availability: "current" as const,
+        phases: [{ name: "1단계", tasks: [{ content: "할 일 테스트", status: "in_progress" as const }] }],
+        ask: null,
+        sourceEntryId: "leaf-1",
+        counts: { total: 1, closed: 0, open: 1, completed: 0, dropped: 0, inProgress: 1, pending: 0 },
+        phaseSummaries: [],
+        target: {
+          phaseIndex: 0,
+          taskIndex: 0,
+          phaseName: "1단계",
+          key: "k1",
+          content: "할 일 테스트",
+          status: "in_progress" as const,
+        },
+        skippedMalformedLines: 0,
+      },
+      dag: {
+        runs: [
+          {
+            runId: "r1",
+            runKey: "k1",
+            name: "실행 그래프",
+            status: "완료",
+            createdAt: "2026-12-14",
+            updatedAt: "2026-12-14",
+            nodes: [{ id: "n1", label: "노드", state: "completed" as const, attempt: 1 }],
+            edges: [],
+            layers: [[{ id: "n1", label: "노드", state: "completed" as const, attempt: 1 }]],
+            cycleIsolated: false,
+          },
+        ],
+        limited: false,
+        skippedMalformedFiles: 0,
+        skippedForeignRuns: 0,
+        skippedUnsupportedSchema: 0,
+      },
+      workers: {
+        workers: [{ id: "w1", parentSessionId: "세션-1", description: "워커 작업", status: "완료" }],
+        limited: false,
+        skippedMalformedFiles: 0,
+      },
+      collab: {
+        cards: [
+          {
+            id: "c1",
+            kind: "ask" as const,
+            entryId: "e1",
+            leafId: "leaf-1",
+            summary: "협업 질의",
+            ok: true,
+            reply: { summary: "응답", ok: true, latencyMs: 10 },
+          },
+        ],
+        advisor: { state: "on" as const, jobId: "j1", consults: 1, stops: 0, lastAt: "2026-12-14", limited: false },
+        limited: false,
+        totalMatched: 1,
+        skippedMalformedLines: 0,
+      },
+      revision: 1,
+      capturedAt: 1_700_000_000_000,
+    };
+    const dashboardDesktopKo = renderToStaticMarkup(
+      <DashboardPane
+        binding={{ v: 1, sourceCoreId: "c1", sourceId: "s1", sessionId: "세션-1" }}
+        snapshot={dashboardSnapshot}
+        viewportWidth={1440}
+      />,
+    );
+    assertNoEnglishDomLeaks("DashboardPane-desktop(ko)", dashboardDesktopKo);
+    const dashboardPhoneKo = renderToStaticMarkup(
+      <DashboardPane
+        binding={{ v: 1, sourceCoreId: "c1", sourceId: "s1", sessionId: "세션-1" }}
+        snapshot={dashboardSnapshot}
+        viewportWidth={390}
+      />,
+    );
+    assertNoEnglishDomLeaks("DashboardPane-phone(ko)", dashboardPhoneKo);
 
     for (const section of SECTIONS) {
       assertNoEnglishDomLeaks("sectionLabel", `<span>${sectionLabel(section.id, "ko")}</span>`);
