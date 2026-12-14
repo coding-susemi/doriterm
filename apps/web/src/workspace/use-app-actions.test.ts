@@ -95,7 +95,7 @@ describe("shouldSelect", () => {
 
 describe("app.dashboard action wiring", () => {
   test("opens a valid doriterm.dashboard panel or reuses an existing dashboard binding, and triggers phone navigation", () => {
-    const opened: { readonly mod: string; readonly props: unknown }[] = [];
+    const opened: { readonly mod: string; readonly props: unknown; readonly options: unknown }[] = [];
     const existingBinding = { v: 1, sourceCoreId: "core-a", sourceId: "omo", sessionId: "ses-existing" };
     const desktopHandler = desktopActions(
       {
@@ -105,8 +105,8 @@ describe("app.dashboard action wiring", () => {
           tabs: [
             { ...tab, panes: [{ id: "p-dash", address: null, mod: PANEL_MODS.dashboard, props: existingBinding }] },
           ],
-          openPanel: (mod, _name, props) => {
-            opened.push({ mod, props });
+          openPanel: (mod, _name, props, options) => {
+            opened.push({ mod, props, options });
             return Promise.resolve(true);
           },
         },
@@ -129,7 +129,7 @@ describe("app.dashboard action wiring", () => {
       noop,
     );
     expect(desktopHandler("app.dashboard")).toBe(true);
-    expect(opened).toEqual([{ mod: PANEL_MODS.dashboard, props: existingBinding }]);
+    expect(opened).toEqual([{ mod: PANEL_MODS.dashboard, props: existingBinding, options: { beside: true } }]);
 
     let phoneNavigated = 0;
     const phoneHandler = phoneActions(

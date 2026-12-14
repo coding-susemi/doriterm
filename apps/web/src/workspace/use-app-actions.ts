@@ -164,7 +164,7 @@ function openDefaultDashboard(layout: Layout, terminals: readonly Terminal[]): b
       if (pane.mod !== PANEL_MODS.dashboard) continue;
       const existing = readDashboardState(pane.props);
       if (existing !== null) {
-        void layout.openPanel(PANEL_MODS.dashboard, workspaceT("newTabMenu.dashboardTab"), existing);
+        void layout.openPanel(PANEL_MODS.dashboard, workspaceT("newTabMenu.dashboardTab"), existing, { beside: true });
         return true;
       }
     }
@@ -176,7 +176,7 @@ function openDefaultDashboard(layout: Layout, terminals: readonly Terminal[]): b
     machine === null
       ? { v: 1, sourceCoreId, sourceId: "omo", sessionId: focusedAddr ?? "default" }
       : { v: 1, sourceCoreId, sourceId: "omo", sessionId: focusedAddr ?? "default", on: machine };
-  void layout.openPanel(PANEL_MODS.dashboard, workspaceT("newTabMenu.dashboardTab"), binding);
+  void layout.openPanel(PANEL_MODS.dashboard, workspaceT("newTabMenu.dashboardTab"), binding, { beside: true });
   return true;
 }
 

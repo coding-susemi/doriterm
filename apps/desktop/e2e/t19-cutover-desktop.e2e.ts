@@ -191,7 +191,7 @@ test("unpacked Doriterm.exe opens Korean native doriterm.dashboard alongside liv
   await expect(dash.getByRole("region", { name: "워커" })).toBeVisible();
   await expect(dash.getByRole("region", { name: "작업 그래프" })).toBeVisible();
 
-  await expect(page.getByRole("tab")).toHaveCount(2, { timeout: 10_000 });
+  await expect(page.getByRole("tab")).toHaveCount(1, { timeout: 10_000 });
 
   const paletteBtn = page.getByRole("button", { name: /^(Command palette|명령 팔레트)$/ }).first();
   if (await paletteBtn.isVisible()) {
