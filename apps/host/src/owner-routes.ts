@@ -119,6 +119,28 @@ function parseTelemetryUpdate(body: unknown): HostTelemetryUpdate | { readonly e
   };
 }
 
+const LOCAL_DASHBOARD_ORIGIN_RE = /^(?:https?:\/\/(?:127\.0\.0\.1|localhost)(?::\d{1,5})?|app:\/\/doriface)$/u;
+
+function allowedDashboardOrigin(origin: string | undefined): string | undefined {
+  if (origin === undefined || origin === "") return undefined;
+  return LOCAL_DASHBOARD_ORIGIN_RE.test(origin) ? origin : undefined;
+}
+
+function applyDashboardCors(c: Context): void {
+  const allowed = allowedDashboardOrigin(c.req.header("origin"));
+  if (allowed === undefined) return;
+  c.header("access-control-allow-origin", allowed);
+  c.header("vary", "Origin");
+}
+
+function dashboardCors(c: Context, next: Next): Promise<undefined> {
+  applyDashboardCors(c);
+  return next().then(() => {
+    applyDashboardCors(c);
+    return undefined;
+  });
+}
+
 /**
  * The app-that-runs-the-host routes on the loopback listener (`/v1/pair`, `/v1/mcp`, `/v1/devices`, `/v1/telemetry`),
  * each behind the same per-launch token as `/v1/hc`; never mounted on the LAN listener.
@@ -226,14 +248,28 @@ export function mountOwnerRoutes(
     });
   }
   if (dashboardBootstrap !== undefined) {
-    app.post("/v1/dashboard/bootstrap", pairGate, async (c) => {
+    app.options("/v1/dashboard/bootstrap", (c) => {
+      applyDashboardCors(c);
+      c.header("access-control-allow-methods", "POST, OPTIONS");
+      c.header("access-control-allow-headers", "authorization, content-type");
+      c.header("access-control-max-age", "600");
+      return c.body(null, 204);
+    });
+    app.post("/v1/dashboard/bootstrap", dashboardCors, pairGate, async (c) => {
       const reply = dashboardBootstrap.bootstrap(await c.req.json().catch(() => undefined));
       return "error" in reply ? c.json({ error: reply.error }, 400) : c.json(reply);
     });
   }
   if (dashboardSources !== undefined) {
-    app.get("/v1/dashboard/sources", pairGate, (c) => c.json({ sources: dashboardSources.list() }));
-    app.post("/v1/dashboard/sources", pairGate, async (c) => {
+    app.options("/v1/dashboard/sources", (c) => {
+      applyDashboardCors(c);
+      c.header("access-control-allow-methods", "GET, POST, OPTIONS");
+      c.header("access-control-allow-headers", "authorization, content-type");
+      c.header("access-control-max-age", "600");
+      return c.body(null, 204);
+    });
+    app.get("/v1/dashboard/sources", dashboardCors, pairGate, (c) => c.json({ sources: dashboardSources.list() }));
+    app.post("/v1/dashboard/sources", dashboardCors, pairGate, async (c) => {
       const reply = dashboardSources.register(await c.req.json().catch(() => undefined));
       return "error" in reply ? c.json({ error: reply.error }, 400) : c.json(reply);
     });
