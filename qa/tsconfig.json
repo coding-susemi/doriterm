@@ -11,7 +11,8 @@
     "isolation.test.ts",
     "hc-baseline.test.ts",
     "i18n-inventory.ts",
-    "i18n-inventory.test.ts"
+    "i18n-inventory.test.ts",
+    "i18n-surface-items.ts"
   ],
   "exclude": ["types"],
   "references": [

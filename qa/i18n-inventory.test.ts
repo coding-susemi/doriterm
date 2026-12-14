@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { readdirSync } from "node:fs";
-import { join, relative, sep } from "node:path";
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, relative, sep } from "node:path";
+import { pathToFileURL } from "node:url";
 import {
   collectInventory,
   extractSource,
@@ -9,8 +11,33 @@ import {
   type UiStringCandidate,
   type UiStringInventory,
 } from "./i18n-inventory.ts";
+import {
+  assertNoDuplicateIds,
+  EXCLUSIONS_CAP_PER_SURFACE,
+  extractDesktopMenuItems,
+  extractServiceWorkerItems,
+  extractSettingsItems,
+  InventoryItemError,
+  validateExclusionsManifest,
+  verifyDesktopMenusParity,
+  verifyServiceWorkerParity,
+  verifySettingsParity,
+} from "./i18n-surface-items.ts";
 
 const ROOT = join(import.meta.dir, "..");
+const loadModule = <T>(relPath: string): Promise<T> => import(pathToFileURL(join(ROOT, relPath)).href) as Promise<T>;
+const { SHELL_MENU_ACTIONS } = await loadModule<{ readonly SHELL_MENU_ACTIONS: ReadonlySet<string> }>(
+  "apps/desktop/src/main/shell-menu.ts",
+);
+const { KEYS } = await loadModule<{
+  readonly KEYS: readonly { readonly key: string; readonly label?: string; readonly description: string }[];
+}>("apps/web/src/ghostty/keys.ts");
+const { ANSWER_ACTIONS } = await loadModule<{
+  readonly ANSWER_ACTIONS: readonly { readonly action: string; readonly title: string }[];
+}>("apps/web/src/push/notice-display.ts");
+const { matchSettings } = await loadModule<{
+  readonly matchSettings: (query: string) => readonly { readonly section: string; readonly title: string }[];
+}>("apps/web/src/settings/setting-rows.ts");
 // One extraction for the whole file: the inventory is deterministic, and every assertion reads the same snapshot.
 const inventory: UiStringInventory = collectInventory(ROOT);
 
@@ -89,7 +116,11 @@ describe("coverage", () => {
     ]);
 
     const roots = ["apps/web/src", "packages/ui/src", "apps/desktop/src", "apps/mobile"];
-    const expected = roots.flatMap((root) => enumerate(ROOT, join(ROOT, root))).toSorted();
+    const expected = [
+      "apps/web/index.html",
+      "apps/web/vite.config.ts",
+      ...roots.flatMap((root) => enumerate(ROOT, join(ROOT, root))),
+    ].toSorted();
     const actual = inventory.files.map((file) => file.path).toSorted();
     expect(actual).toEqual(expected);
     expect(actual).toHaveLength(inventory.totals.files);
@@ -195,8 +226,12 @@ describe("classification", () => {
   test("the required web, menu, settings, service-worker and native strings are all present", () => {
     expect(candidates("Open Doriterm to see what changed.", "web-service-worker")).toHaveLength(1);
     expect(candidates("Doriterm", "web-service-worker")).toHaveLength(1);
-    expect(candidates("Allow", "web").some((candidate) => candidate.kind === "notification-action")).toBe(true);
-    expect(candidates("Deny", "web").some((candidate) => candidate.kind === "notification-action")).toBe(true);
+    expect(
+      candidates("Allow", "web-service-worker").some((candidate) => candidate.kind === "notification-action"),
+    ).toBe(true);
+    expect(candidates("Deny", "web-service-worker").some((candidate) => candidate.kind === "notification-action")).toBe(
+      true,
+    );
     expect(
       candidates("Delete my telemetry data", "web-settings").some(
         (candidate) => candidate.kind === "settings-row-title",
@@ -263,9 +298,16 @@ describe("classification", () => {
       ),
     ).toBe(true);
     expect(
-      candidates("Allow", "web").some(
+      candidates("Allow", "web-service-worker").some(
         (candidate) => candidate.kind === "notification-action" && candidate.path.endsWith("notice-display.ts"),
       ),
+    ).toBe(true);
+    expect(candidates("New page", "web").some((c) => c.path.endsWith("browser-pane.tsx"))).toBe(true);
+    expect(
+      candidates("Your terminals and agents, from any device.", "web").some((c) => c.path.endsWith("index.html")),
+    ).toBe(true);
+    expect(
+      candidates("Your terminals and agents, from any device.", "web").some((c) => c.path.endsWith("vite.config.ts")),
     ).toBe(true);
     expect(candidates("wake lock", "web-settings").some((candidate) => candidate.kind === "settings-word")).toBe(true);
     expect(
@@ -427,5 +469,192 @@ describe("rejection", () => {
     expect(result.exclusions.some((exclusion) => exclusion.reason === "file-path")).toBe(true);
     expect(result.exclusions.some((exclusion) => exclusion.reason === "regex")).toBe(true);
     expect(result.exclusions.some((exclusion) => exclusion.reason === "log")).toBe(true);
+  });
+});
+
+function stageMutantWorkspace(mutate: (dir: string) => void): string {
+  const dir = mkdtempSync(join(tmpdir(), "i18n-mutant-"));
+  const files = [
+    "qa/i18n-exclusions.json",
+    "apps/desktop/src/main/menu.ts",
+    "apps/desktop/src/main/shell-menu.ts",
+    "apps/web/src/settings/setting-rows.ts",
+    "apps/web/src/ghostty/keys-font.ts",
+    "apps/web/src/ghostty/keys-cursor-colors.ts",
+    "apps/web/src/ghostty/keys-spacing-behavior.ts",
+    "apps/web/src/push/notice-display.ts",
+    "apps/web/src/sw.ts",
+  ];
+  for (const rel of files) {
+    const dest = join(dir, rel);
+    mkdirSync(dirname(dest), { recursive: true });
+    cpSync(join(ROOT, rel), dest);
+  }
+  mutate(dir);
+  return dir;
+}
+
+describe("item-level per-surface parity and fail-closed mutants", () => {
+  test("desktop-menus ID-list matches SHELL_MENU_ACTIONS + menuTemplate labels with zero duplicates", () => {
+    const menus = extractDesktopMenuItems(ROOT);
+    expect(new Set(menus.shellActionIds)).toEqual(new Set(SHELL_MENU_ACTIONS));
+    expect(menus.shellActionIds).toHaveLength(SHELL_MENU_ACTIONS.size);
+    for (const id of SHELL_MENU_ACTIONS) {
+      const entry = menus.items.find((item) => item.id === id);
+      expect(entry).toBeDefined();
+      expect(entry?.label.trim().length).toBeGreaterThan(0);
+    }
+    expect(menus.items.some((item) => item.label === "Settings…")).toBe(true);
+    expect(menus.items.some((item) => item.label === "Command Palette…")).toBe(true);
+    verifyDesktopMenusParity(
+      menus,
+      inventory.surfaceItems.desktopMenus.length > 0
+        ? {
+            items: inventory.surfaceItems.desktopMenus,
+            shellActionIds: inventory.surfaceItems.shellMenuActionIds,
+          }
+        : menus,
+    );
+  });
+
+  test("web-settings SettingHit + generated KEYS rows pass 3-field parity (title, description, every words entry)", () => {
+    const items = extractSettingsItems(ROOT);
+    expect(items.length).toBeGreaterThan(30 + KEYS.length);
+    for (const def of KEYS) {
+      const anchor = `terminal-${def.key}`;
+      const found = items.find((item) => item.anchor === anchor);
+      expect(found).toBeDefined();
+      expect(found?.title).toBe(def.label ?? def.key);
+      expect(found?.detail).toBe(def.description);
+      expect(found?.words).toEqual([def.key]);
+    }
+    for (const item of items) {
+      expect(matchSettings(item.title).some((hit) => hit.title === item.title && hit.section === item.section)).toBe(
+        true,
+      );
+    }
+    verifySettingsParity(items, inventory.surfaceItems.webSettings);
+  });
+
+  test("web-service-worker has non-empty ANSWER_ACTIONS and notification copy with zero duplicates", () => {
+    const sw = extractServiceWorkerItems(ROOT);
+    expect(sw.answerActions.map((a) => a.action)).toEqual(ANSWER_ACTIONS.map((a) => a.action));
+    expect(sw.answerActions).toEqual([
+      { action: "allow", title: "Allow" },
+      { action: "deny", title: "Deny" },
+    ]);
+    expect(sw.notificationCopy.some((c) => c.id === "notice-display:noticeText")).toBe(true);
+    expect(sw.notificationCopy.some((c) => c.id === "sw:fallback-body")).toBe(true);
+    verifyServiceWorkerParity(sw, inventory.surfaceItems.webServiceWorker);
+  });
+
+  test("unclassified_excluded === 0 and qa/i18n-exclusions.json stays <= 15 entries per surface", () => {
+    expect(inventory.unclassified_excluded).toBe(0);
+    const manifest = validateExclusionsManifest(
+      join(ROOT, "qa/i18n-exclusions.json"),
+      inventory.surfaces.map((s) => s.id),
+    );
+    for (const surface of inventory.surfaces) {
+      expect(manifest.surfaces[surface.id].length).toBeLessThanOrEqual(EXCLUSIONS_CAP_PER_SURFACE);
+    }
+  });
+
+  test("negative mutant: omitting 2nd menu item in menu.ts fails explicitly", () => {
+    const dir = stageMutantWorkspace((d) => {
+      const p = join(d, "apps/desktop/src/main/menu.ts");
+      const src = readFileSync(p, "utf8").replace('{ label: "Settings…"', "// omitted");
+      writeFileSync(p, src, "utf8");
+    });
+    try {
+      const expected = extractDesktopMenuItems(ROOT);
+      const mutated = extractDesktopMenuItems(dir);
+      expect(() => verifyDesktopMenusParity(expected, mutated)).toThrow(/desktop-menus.*Settings…/u);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("negative mutant: pure duplicate with no omission (A, B -> A, B, B) fails before set conversion", () => {
+    const dir = stageMutantWorkspace((d) => {
+      const p = join(d, "apps/desktop/src/main/shell-menu.ts");
+      const src = readFileSync(p, "utf8").replace(
+        '["tab.new", "New Tab"],',
+        '["tab.new", "New Tab"],\n    ["tab.new", "New Tab"],',
+      );
+      writeFileSync(p, src, "utf8");
+    });
+    try {
+      expect(() => extractDesktopMenuItems(dir)).toThrow(/desktop-menus.*duplicate.*tab\.new/u);
+      expect(() => assertNoDuplicateIds("test", ["A", "B", "B"], (x) => x)).toThrow(/duplicate.*B/u);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("negative mutant: dropping a SettingHit description or one words entry fails parity", () => {
+    const dirDropDetail = stageMutantWorkspace((d) => {
+      const p = join(d, "apps/web/src/settings/setting-rows.ts");
+      const src = readFileSync(p, "utf8").replace('"While a terminal is open"', '""');
+      writeFileSync(p, src, "utf8");
+    });
+    const dirDropWord = stageMutantWorkspace((d) => {
+      const p = join(d, "apps/web/src/settings/setting-rows.ts");
+      const src = readFileSync(p, "utf8").replace('["screen", "sleep", "wake lock"]', '["screen", "sleep"]');
+      writeFileSync(p, src, "utf8");
+    });
+    try {
+      const baseline = extractSettingsItems(ROOT);
+      expect(() => extractSettingsItems(dirDropDetail)).toThrow(/web-settings.*description/u);
+      const mutatedWords = extractSettingsItems(dirDropWord);
+      expect(() => verifySettingsParity(baseline, mutatedWords)).toThrow(/web-settings.*words mismatch/u);
+    } finally {
+      rmSync(dirDropDetail, { recursive: true, force: true });
+      rmSync(dirDropWord, { recursive: true, force: true });
+    }
+  });
+
+  test("negative mutant: blanking one ANSWER_ACTIONS label or deleting both fails explicitly", () => {
+    const dirBlank = stageMutantWorkspace((d) => {
+      const p = join(d, "apps/web/src/push/notice-display.ts");
+      const src = readFileSync(p, "utf8").replace(
+        '{ action: "allow", title: "Allow" }',
+        '{ action: "allow", title: "" }',
+      );
+      writeFileSync(p, src, "utf8");
+    });
+    const dirEmpty = stageMutantWorkspace((d) => {
+      const p = join(d, "apps/web/src/push/notice-display.ts");
+      const src = readFileSync(p, "utf8").replace(
+        /export const ANSWER_ACTIONS = \[[\s\S]*?\] as const;/u,
+        "export const ANSWER_ACTIONS = [] as const;",
+      );
+      writeFileSync(p, src, "utf8");
+    });
+    try {
+      expect(() => extractServiceWorkerItems(dirBlank)).toThrow(/web-service-worker.*allow.*blank label/u);
+      expect(() => extractServiceWorkerItems(dirEmpty)).toThrow(/web-service-worker.*ANSWER_ACTIONS.*non-empty/u);
+    } finally {
+      rmSync(dirBlank, { recursive: true, force: true });
+      rmSync(dirEmpty, { recursive: true, force: true });
+    }
+  });
+
+  test("negative mutant: injecting a 16th exclusion into qa/i18n-exclusions.json fails cap check", () => {
+    const dir = stageMutantWorkspace((d) => {
+      const p = join(d, "qa/i18n-exclusions.json");
+      const manifest = JSON.parse(readFileSync(p, "utf8"));
+      while (manifest.surfaces.web.length < 16) {
+        manifest.surfaces.web.push({ id: `extra-${manifest.surfaces.web.length}`, kind: "literal", reason: "test" });
+      }
+      writeFileSync(p, JSON.stringify(manifest, null, 2), "utf8");
+    });
+    try {
+      expect(() => validateExclusionsManifest(join(dir, "qa/i18n-exclusions.json"), ["web"])).toThrow(
+        /\[web\].*exclusion cap exceeded \(16 > 15\)/u,
+      );
+      expect(InventoryItemError).toBeDefined();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

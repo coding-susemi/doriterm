@@ -1,0 +1,114 @@
+{
+  "version": 1,
+  "maxPerSurface": 15,
+  "surfaces": {
+    "web": [
+      { "id": "tests-fixtures", "kind": "file", "reason": "Test files and test fixtures are non-shipped QA code" },
+      {
+        "id": "generated-types",
+        "kind": "file",
+        "reason": "Generated declarations and protocol bindings carry no UI copy"
+      },
+      {
+        "id": "non-source-extension",
+        "kind": "file",
+        "reason": "Binary assets, fonts, and CSS stylesheets have no TS/TSX UI literals"
+      },
+      {
+        "id": "code-identifiers",
+        "kind": "literal",
+        "reason": "Module specifiers, type literals, object keys, switch cases, and enum/comparison constants"
+      },
+      {
+        "id": "css-and-svg",
+        "kind": "literal",
+        "reason": "CSS classes, selectors, CSS values, cache keys, and SVG path data"
+      },
+      {
+        "id": "telemetry-and-logs",
+        "kind": "literal",
+        "reason": "Console/log lines, log keys, action/event IDs, URLs, file paths, and terminal escapes"
+      }
+    ],
+    "web-service-worker": [
+      {
+        "id": "protocol-constant",
+        "kind": "literal",
+        "reason": "HTTP headers, WebPush encoding constants, and internal worker message types"
+      },
+      {
+        "id": "cache-and-routes",
+        "kind": "literal",
+        "reason": "Workbox cache names, asset URLs, icon filenames, and query keys"
+      },
+      {
+        "id": "code-identifiers",
+        "kind": "literal",
+        "reason": "Option action tokens and internal enum/comparison values"
+      }
+    ],
+    "web-settings": [
+      {
+        "id": "section-and-anchor-ids",
+        "kind": "literal",
+        "reason": "Settings section identifiers and DOM anchor keys are machine-consumed IDs"
+      },
+      {
+        "id": "ghostty-config-keys",
+        "kind": "literal",
+        "reason": "Ghostty terminal config key names stay verbatim for config compatibility"
+      }
+    ],
+    "ui": [
+      { "id": "tests-fixtures", "kind": "file", "reason": "UI package unit tests are non-shipped test code" },
+      {
+        "id": "non-source-extension",
+        "kind": "file",
+        "reason": "Stylesheet token CSS files are handled by design tokens rather than string catalog"
+      },
+      {
+        "id": "css-and-svg",
+        "kind": "literal",
+        "reason": "Tailwind utility classes, CSS variables, selectors, and SVG path geometry"
+      },
+      {
+        "id": "code-identifiers",
+        "kind": "literal",
+        "reason": "Component slot names, data attributes, type literals, and comparison constants"
+      }
+    ],
+    "desktop": [
+      { "id": "tests-fixtures", "kind": "file", "reason": "Electron main-process test files are non-shipped QA code" },
+      { "id": "non-source-extension", "kind": "file", "reason": "Desktop icon and packaging metadata assets" },
+      {
+        "id": "ipc-and-paths",
+        "kind": "literal",
+        "reason": "Electron IPC channel names, file paths, URLs, and log keys"
+      }
+    ],
+    "desktop-menus": [
+      {
+        "id": "electron-role",
+        "kind": "literal",
+        "reason": "Built-in Electron menu roles (about, quit, editMenu, etc.) use OS-localized labels"
+      },
+      { "id": "electron-item-type", "kind": "literal", "reason": "Menu separator item types carry no displayed text" },
+      { "id": "accelerator", "kind": "literal", "reason": "Electron accelerator strings use platform key syntax" },
+      { "id": "menu-id", "kind": "literal", "reason": "Menu item IDs and action IDs are internal identifiers" }
+    ],
+    "mobile": [
+      { "id": "tests-fixtures", "kind": "file", "reason": "Native iOS/Android test sources are non-shipped test code" },
+      {
+        "id": "non-native-source",
+        "kind": "file",
+        "reason": "Gradle, plist, storyboard, and binary resource files outside strings.xml/Swift/Kotlin"
+      },
+      {
+        "id": "android-resource-id",
+        "kind": "literal",
+        "reason": "Non-UI Android string entries (package_name, deep link host/scheme)"
+      },
+      { "id": "native-non-ui", "kind": "literal", "reason": "Native file paths, regexes, and diagnostic log calls" }
+    ]
+  }
+}

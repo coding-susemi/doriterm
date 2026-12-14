@@ -18,9 +18,10 @@
  * The output is deterministic: files, candidates and exclusions are sorted by path and offset, it carries only
  * repository-relative paths, and re-extraction over the same tree yields byte-identical JSON.
  */
-import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
 import { parseSync } from "oxc-parser";
+import { extractAllSurfaceItems, validateExclusionsManifest, type SurfaceItemsSummary } from "./i18n-surface-items.ts";
 
 export type SurfaceId = "web" | "web-service-worker" | "web-settings" | "ui" | "desktop" | "desktop-menus" | "mobile";
 
@@ -89,6 +90,8 @@ export interface UiStringInventory {
   readonly files: readonly InventoryFile[];
   readonly candidates: readonly UiStringCandidate[];
   readonly exclusions: readonly UiStringExclusion[];
+  readonly unclassified_excluded: number;
+  readonly surfaceItems: SurfaceItemsSummary;
   readonly totals: {
     readonly files: number;
     readonly scanned: number;
@@ -138,14 +141,19 @@ const ROOT_SURFACES: readonly { readonly root: string; readonly surfaces: readon
 ];
 
 const SURFACE_ROOTS: Readonly<Record<SurfaceId, readonly string[]>> = {
-  web: ["apps/web/src"],
-  "web-service-worker": ["apps/web/src/sw.ts"],
+  web: ["apps/web/src", "apps/web/index.html", "apps/web/vite.config.ts"],
+  "web-service-worker": ["apps/web/src/push/notice-display.ts", "apps/web/src/sw.ts"],
   "web-settings": ["apps/web/src/settings/setting-rows.ts", "apps/web/src/settings/settings-search.ts"],
   ui: ["packages/ui/src"],
   desktop: ["apps/desktop/src"],
   "desktop-menus": ["apps/desktop/src/main/menu.ts", "apps/desktop/src/main/shell-menu.ts"],
   mobile: ["apps/mobile"],
 };
+
+const EXTRA_SURFACE_FILES: readonly { readonly path: string; readonly surface: SurfaceId }[] = [
+  { path: "apps/web/index.html", surface: "web" },
+  { path: "apps/web/vite.config.ts", surface: "web" },
+];
 
 const REQUESTED_SURFACES: readonly { readonly name: string; readonly surfaces: readonly SurfaceId[] }[] = [
   { name: "apps/web/src", surfaces: ["web", "web-service-worker", "web-settings"] },
@@ -799,8 +807,17 @@ function extractTs(source: string, path: string, surface: SurfaceId): ExtractRes
         case "TemplateLiteral": {
           const raw = source.slice(node.start, node.end);
           const probe = templateProbe(raw);
-          if (looksLikeTemplateNonUi(raw, probe) || !accept(probe)) return 0;
-          return addCandidate(node, raw, `${kind}-template`, context) ? 1 : 0;
+          let countAdded = 0;
+          if (!looksLikeTemplateNonUi(raw, probe) && accept(probe)) {
+            if (addCandidate(node, raw, `${kind}-template`, context)) countAdded += 1;
+          }
+          const exprs = node["expressions"];
+          if (kind === "jsx-attribute" && Array.isArray(exprs)) {
+            for (const expr of exprs) {
+              if (isAstNode(expr)) countAdded += visit(expr);
+            }
+          }
+          return countAdded;
         }
         case "ConditionalExpression": {
           const consequent = node["consequent"];
@@ -1538,14 +1555,61 @@ function extractAndroidStrings(source: string, path: string, surface: SurfaceId)
   };
 }
 
-/** Extract the UI strings and exclusions from one TS/TSX, Android string resource or native mobile source. */
+function extractHtmlUi(source: string, path: string, surface: SurfaceId): ExtractResult {
+  const candidates: UiStringCandidate[] = [];
+  const exclusions: UiStringExclusion[] = [];
+  const starts = lineStartsOf(source);
+  const titleMatch = /<title>([^<]+)<\/title>/u.exec(source);
+  if (titleMatch?.[1] !== undefined) {
+    const start = titleMatch.index + "<title>".length;
+    const text = collapse(titleMatch[1]);
+    const pos = positionAt(starts, start);
+    candidates.push({
+      path,
+      surface,
+      line: pos.line,
+      column: pos.column,
+      start,
+      end: start + titleMatch[1].length,
+      text,
+      kind: "html-title",
+      context: "html.title",
+    });
+  }
+  const metaPattern =
+    /<meta\b[^>]*\b(?:name|property)=["'](description|apple-mobile-web-app-title|og:site_name|og:title|og:description|og:image:alt|twitter:title|twitter:description|twitter:image:alt)["'][^>]*\bcontent=["']([^"']+)["']/gu;
+  for (const match of source.matchAll(metaPattern)) {
+    const key = match[1];
+    const value = match[2];
+    if (key === undefined || value === undefined) continue;
+    const start = match.index;
+    const pos = positionAt(starts, start);
+    candidates.push({
+      path,
+      surface,
+      line: pos.line,
+      column: pos.column,
+      start,
+      end: start + match[0].length,
+      text: collapse(value),
+      kind: "html-meta",
+      context: `html.meta[${key}]`,
+    });
+  }
+  return { candidates, exclusions, comments: 0 };
+}
+
+/** Extract the UI strings and exclusions from one TS/TSX, HTML, Android string resource or native mobile source. */
 export function extractSource(source: string, path: string, surface: SurfaceId): ExtractResult {
+  if (path.endsWith(".html")) return extractHtmlUi(source, path, surface);
   if (ANDROID_STRINGS.test(path)) return extractAndroidStrings(source, path, surface);
   return NATIVE_EXTENSION.test(path) ? extractNative(source, path, surface) : extractTs(source, path, surface);
 }
 
 function surfaceOf(relativePath: string): SurfaceId {
-  if (relativePath === "apps/web/src/sw.ts") return "web-service-worker";
+  if (relativePath === "apps/web/src/sw.ts" || relativePath === "apps/web/src/push/notice-display.ts") {
+    return "web-service-worker";
+  }
   if (
     relativePath === "apps/web/src/settings/setting-rows.ts" ||
     relativePath === "apps/web/src/settings/settings-search.ts"
@@ -1562,6 +1626,7 @@ function surfaceOf(relativePath: string): SurfaceId {
 }
 
 function fileExclusion(relativePath: string): string | undefined {
+  if (EXTRA_SURFACE_FILES.some((extra) => extra.path === relativePath)) return undefined;
   if (TEST_FILE.test(relativePath) || TEST_PATH.test(relativePath)) return "tests-fixtures";
   if (GENERATED_PATH.test(relativePath) || relativePath.endsWith(".d.ts")) return "generated-types";
   if (ANDROID_STRINGS.test(relativePath)) return undefined;
@@ -1605,6 +1670,24 @@ export function collectInventory(rootDirectory: string): UiStringInventory {
   const candidates: UiStringCandidate[] = [];
   const exclusions: UiStringExclusion[] = [];
   let comments = 0;
+
+  for (const extra of EXTRA_SURFACE_FILES) {
+    const abs = join(root, extra.path);
+    if (!existsSync(abs)) throw new InventoryParseError(extra.path, 1, `missing required surface file: ${extra.path}`);
+    const source = readFileSync(abs, "utf8");
+    const extracted = extractSource(source, extra.path, extra.surface);
+    candidates.push(...extracted.candidates);
+    exclusions.push(...extracted.exclusions);
+    comments += extracted.comments;
+    files.push({
+      path: extra.path,
+      surface: extra.surface,
+      status: "scanned",
+      candidates: extracted.candidates.length,
+      exclusions: extracted.exclusions.length,
+      comments: extracted.comments,
+    });
+  }
 
   for (const surface of ROOT_SURFACES) {
     const directory = join(root, surface.root);
@@ -1651,6 +1734,12 @@ export function collectInventory(rootDirectory: string): UiStringInventory {
   const sortedFiles = files.toSorted((left, right) => compareText(left.path, right.path));
 
   const surfaceIds = Object.keys(SURFACE_ROOTS) as SurfaceId[];
+  validateExclusionsManifest(join(root, "qa/i18n-exclusions.json"), surfaceIds);
+  const surfaceItems = extractAllSurfaceItems(root);
+  const unclassified_excluded =
+    sortedFiles.filter((file) => file.status === "excluded" && (file.reason === undefined || file.reason === ""))
+      .length + sortedExclusions.filter((exclusion) => exclusion.reason === "").length;
+
   const surfaces = surfaceIds.map((id): InventorySurface => {
     const owned = sortedFiles.filter((file) => file.surface === id);
     const roots = SURFACE_ROOTS[id];
@@ -1693,6 +1782,8 @@ export function collectInventory(rootDirectory: string): UiStringInventory {
     files: sortedFiles,
     candidates: sortedCandidates,
     exclusions: sortedExclusions,
+    unclassified_excluded,
+    surfaceItems,
     totals: {
       files: sortedFiles.length,
       scanned: sortedFiles.filter((file) => file.status === "scanned").length,
