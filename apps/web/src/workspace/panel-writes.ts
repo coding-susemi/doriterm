@@ -5,13 +5,14 @@ import {
   nodeAt,
   panesOf,
   pathTo,
+  remoteTerminalOf,
   replaceAt,
   splitEvenly,
   tabsOf,
   type Node,
   type PaneRef,
 } from "@doriface/protocol/layout";
-import { PANEL_MODS } from "@doriface/protocol/panels";
+import { PANEL_MODS, readDashboardState } from "@doriface/protocol/panels";
 import { localOf, samePanelTarget, type LayoutPane, type LayoutTab } from "./layout-model.ts";
 import type { PaneAt } from "./pane-writes.ts";
 
@@ -63,6 +64,7 @@ export function propsWrite(doc: JsonObject, tab: string, root: Node, pane: PaneR
   const patch = persistedProps(pane.mod, props);
   if (Object.entries(patch).every(([name, value]) => before[name] === value)) return null;
   const next = persistedProps(pane.mod, { ...before, ...patch });
+  if (pane.mod === PANEL_MODS.dashboard && readDashboardState(next) === null) return null;
   if (
     !sameTarget(pane.mod, next, pane) &&
     targetMatches(doc, pane.mod, next).some((match) => match.tab !== tab || match.candidate.id !== pane.id)
@@ -75,7 +77,12 @@ export function propsWrite(doc: JsonObject, tab: string, root: Node, pane: PaneR
 export function stillThere(panes: readonly PaneRef[], expected: LayoutPane): PaneRef | undefined {
   const matches = panes.filter((pane) => pane.id === expected.id);
   const pane = matches.length === 1 ? matches[0] : undefined;
-  if (pane === undefined || pane.mod !== expected.mod) return undefined;
+  if (pane === undefined) return undefined;
+  const remote = expected.mod === null && expected.address !== null ? remoteTerminalOf(pane) : null;
+  if (remote !== null) {
+    return remote.terminal === localOf(expected.address ?? "") ? pane : undefined;
+  }
+  if (pane.mod !== expected.mod) return undefined;
   if (pane.terminal !== (expected.address === null ? null : localOf(expected.address))) return undefined;
   const mod = pane.mod;
   if (mod === null) return pane;

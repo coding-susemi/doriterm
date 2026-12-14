@@ -105,6 +105,14 @@ describe("agent kinds", () => {
       },
       "omo",
     ],
+    [
+      {
+        app: "senpi",
+        foreground: undefined,
+        argv: ["node", "/x/node_modules/@code-yeongyu/senpi/dist/cli.js"],
+      },
+      "omo",
+    ],
     [{ app: undefined, foreground: { name: "agent", argv: [] }, argv: [] }, "cursor"],
     [{ app: undefined, foreground: undefined, argv: ["zsh"] }, null],
   ] as const)("%p runs %p", (running, kind) => {

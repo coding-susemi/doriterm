@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { HcRpcError, type JsonObject, type JsonValue } from "@doriface/protocol";
-import { LayoutDoc, modBlock, panesOf, tabsOf, terminalBlock } from "@doriface/protocol/layout";
+import { LayoutDoc, modBlock, panesOf, remoteTerminalBlock, tabsOf, terminalBlock } from "@doriface/protocol/layout";
 import { PANEL_MODS } from "@doriface/protocol/panels";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
@@ -52,7 +52,7 @@ function harness(initial: JsonObject) {
     selectedTabs,
     saved,
     panes,
-    panel: (focusedId?: string, activeId = "tab") => {
+    panel: (focusedId?: string, activeId = "tab", extra: readonly MachineLayout[] = []) => {
       const layout: MachineLayout = {
         machine: null,
         machineId: null,
@@ -61,7 +61,7 @@ function harness(initial: JsonObject) {
         readOnly: null,
         edit: (change) => doc.edit(change),
       };
-      const tabs = buildTabs([layout], []);
+      const tabs = buildTabs([layout, ...extra], []);
       const active = tabs.find(({ id }) => id === activeId) ?? null;
       const focused = active?.panes.find(({ id }) => id === focusedId) ?? active?.panes[0] ?? null;
       const deps: PanelDeps = {
@@ -359,3 +359,57 @@ for (const beside of [false, true]) {
     expect(ui.focus).toEqual([]);
   });
 }
+
+test("openBeside anchored on a #3695 borrowed pane preserves concurrent borrowed-pane drag and unknown props on CAS retry", async () => {
+  const borrowed = remoteTerminalBlock("borrowed-1", { machine: "core-box", terminal: "t3" });
+  const unknownSibling = modBlock("unknown-1", "custom.future", { keep: true, nested: [1, 2] });
+  const concurrentBorrowed = remoteTerminalBlock("borrowed-2", { machine: "core-box", terminal: "t9" });
+  const boxLayout: MachineLayout = {
+    machine: "box",
+    machineId: "m-box",
+    coreId: "core-box",
+    doc: null,
+    loaded: true,
+    readOnly: null,
+    edit: async () => false,
+  };
+  const ui = harness(docWith(borrowed, unknownSibling));
+  await ui.doc.refresh();
+  const { actions } = ui.panel("borrowed-1", "tab", [boxLayout]);
+  const hold = ui.holdSet();
+  const opening = actions.openPanel(
+    dashboard,
+    "Dashboard",
+    { ...binding("A"), follow: true, scroll: 42 },
+    { beside: true },
+  );
+  await hold.entered;
+  try {
+    ui.remote(docWith(borrowed, unknownSibling, concurrentBorrowed));
+  } finally {
+    hold.release();
+  }
+  expect(await opening).toBe(true);
+  expect(ui.writes).toEqual([1, 2]);
+  const savedPanes = ui.panes();
+  expect(savedPanes.find(({ id }) => id === "borrowed-1")?.props).toEqual({ machine: "core-box", terminal: "t3" });
+  expect(savedPanes.find(({ id }) => id === "borrowed-2")?.props).toEqual({ machine: "core-box", terminal: "t9" });
+  expect(savedPanes.find(({ id }) => id === "unknown-1")?.props).toEqual({ keep: true, nested: [1, 2] });
+  expect(savedPanes.find(({ mod }) => mod === dashboard)?.props).toEqual(binding("A"));
+});
+
+test("openPanel and setPanelProps reject malformed DashboardStateV1 and never hijack another sessionId", async () => {
+  const ui = harness(docWith(dashboardA));
+  await ui.doc.refresh();
+  const { actions, key } = ui.panel();
+
+  expect(await actions.openPanel(dashboard, "Bad", { v: 1, sourceCoreId: "core", sourceId: "source" })).toBe(false);
+  expect(await actions.openPanel(dashboard, "V2", { ...binding("B"), v: 2 })).toBe(false);
+  expect(await actions.setPanelProps(key, "dashboard-a", { sessionId: "" })).toBe(false);
+  expect(ui.writes).toEqual([]);
+
+  expect(await actions.openPanel(dashboard, "B", { ...binding("B"), extraNoise: "drop-me" })).toBe(true);
+  const dashboards = ui.panes().filter(({ mod }) => mod === dashboard);
+  expect(dashboards).toHaveLength(2);
+  expect(dashboards.map((pane) => pane.props)).toEqual([binding("A"), binding("B")]);
+});

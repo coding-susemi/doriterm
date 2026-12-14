@@ -45,6 +45,7 @@ describe("agentKind", () => {
       ["kimi-code", "kimi"],
       ["kimicodecli", "kimi"],
       ["oh-my-pi", "omp"],
+      ["senpi", "omo"],
       ["agy", "antigravity"],
       ["qodercli", "qoder"],
       ["kiro-cli", "kiro"],

@@ -17,6 +17,7 @@ import {
 import {
   paneAddress,
   PANEL_MODS,
+  readDashboardState,
   readUiDoc,
   withEndpoint,
   withHold,
@@ -153,6 +154,7 @@ export function usePanels({ active, tabs, layoutOf, show, focused }: PanelDeps):
       const feature = PANE_FEATURES.get(mod);
       if (feature !== undefined) trackFeatureUsed(feature);
       const props = requestedProps === undefined ? undefined : persistedProps(mod, requestedProps);
+      if (mod === PANEL_MODS.dashboard && readDashboardState(props) === null) return Promise.resolve(false);
       if (options?.beside === true) {
         const opened = openBeside(mod, props);
         if (opened !== null) return opened;
