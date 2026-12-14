@@ -5,6 +5,7 @@ import { afterEach, expect, spyOn, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { signalProcess } from "@doriface/host/testing/run-cores";
 import type { FullConfig } from "@playwright/test";
 import { E2E_LAYOUT_ENV, E2E_LAYOUT_LEFT, E2E_LAYOUT_STOPPED } from "./config.ts";
 import leftoverHosts from "./leftover-hosts.ts";
@@ -81,10 +82,10 @@ function savedLayoutHost(pid: number, run: string): void {
 }
 
 /**
- * A layout host that stops on SIGTERM as e2e/host.ts does: it starts a process of its own, records it as one it left
+ * A layout host that stops on SIGTERM or the Windows stop file as e2e/host.ts does: it records a process it left
  * (the #251 leftover check) and exits. Returns its pid, and the pid of the process it left once it has gone.
  */
-async function leavingHost(): Promise<{ readonly pid: number; readonly left: () => number }> {
+async function leavingHost(): Promise<{ readonly pid: number; readonly left: () => number; stop(): Promise<void> }> {
   const ready = join(store(), "ready");
   const leaked = join(store(), "leaked");
   const child = Bun.spawn(
@@ -94,13 +95,19 @@ async function leavingHost(): Promise<{ readonly pid: number; readonly left: () 
       [
         'const { spawn } = require("node:child_process");',
         'const { writeFileSync } = require("node:fs");',
-        'process.on("SIGTERM", () => {',
+        'process.once("SIGTERM", () => {',
         '  const left = spawn("bun", ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore" });',
         "  writeFileSync(process.env.LEAKED, String(left.pid));",
         '  writeFileSync(process.env.LEFT_FILE, JSON.stringify([{ pid: left.pid, command: "hc-core left behind" }]));',
         "  writeFileSync(process.env.STOPPED_FILE, JSON.stringify({ pid: process.pid }));",
         "  process.exit(0);",
         "});",
+        'if (process.platform === "win32") {',
+        '  const { watch, existsSync } = require("node:fs");',
+        '  watch(require("node:path").dirname(process.env.STOP_FILE), () => {',
+        '    if (existsSync(process.env.STOP_FILE)) process.emit("SIGTERM");',
+        "  });",
+        "}",
         'writeFileSync(process.env.READY_LOG, "ready");',
         "setInterval(() => {}, 1000);",
       ].join("\n"),
@@ -111,6 +118,7 @@ async function leavingHost(): Promise<{ readonly pid: number; readonly left: () 
         LEFT_FILE: E2E_LAYOUT_LEFT,
         READY_LOG: ready,
         LEAKED: leaked,
+        STOP_FILE: `${E2E_LAYOUT_ENV}.stop`,
         STOPPED_FILE: E2E_LAYOUT_STOPPED,
       },
       stdout: "ignore",
@@ -121,10 +129,18 @@ async function leavingHost(): Promise<{ readonly pid: number; readonly left: () 
     // oxlint-disable-next-line no-await-in-loop -- the fixture is inert until its handlers are in; nothing else waits
     await Bun.sleep(20);
   }
-  if (!existsSync(ready)) throw new Error(`the leaving host was not ready within ${READY_WITHIN_MS} ms`);
+  const stop = async (): Promise<void> => {
+    child.kill("SIGKILL");
+    await child.exited;
+  };
+  if (!existsSync(ready)) {
+    await stop();
+    throw new Error(`the leaving host was not ready within ${READY_WITHIN_MS} ms`);
+  }
   return {
     pid: child.pid,
     left: () => Number(readFileSync(leaked, "utf8")),
+    stop,
   };
 }
 
@@ -147,6 +163,7 @@ afterEach(() => {
   rmSync(E2E_LAYOUT_ENV, { force: true });
   rmSync(E2E_LAYOUT_LEFT, { force: true });
   rmSync(E2E_LAYOUT_STOPPED, { force: true });
+  rmSync(`${E2E_LAYOUT_ENV}.stop`, { force: true });
 });
 
 test("a run that never started the layout host leaves it alone, however slow it is to stop", async () => {
@@ -204,6 +221,7 @@ test("a layout host that leaves a process behind still fails the run, naming it 
     expect(message).toContain("hc processes left by the layout host");
     expect(message).toContain(`pid ${leftover}: `);
   } finally {
-    if (leftover > 0) process.kill(leftover, "SIGKILL");
+    await host.stop();
+    if (leftover > 0) signalProcess(leftover, "SIGKILL");
   }
 }, 120_000);
