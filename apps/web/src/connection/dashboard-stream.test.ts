@@ -548,6 +548,10 @@ describe("Todo 10 local Noise dashboard bootstrap and stream client", () => {
     }
     expect(client.state.snapshot?.todo.target?.content).toBe("link1-snap");
 
+    const partialHangul = encoder.encode('{"t":"update","partial":"한');
+    const cutMidUtf8 = partialHangul.subarray(0, partialHangul.length - 1);
+    for (const handler of dataHandlers) handler(cutMidUtf8);
+
     client.attach(link2.link, "noise-loopback");
     client.subscribe(target);
     expect(link1Closed).toBe(true);

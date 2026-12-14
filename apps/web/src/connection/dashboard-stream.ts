@@ -67,10 +67,10 @@ function coalesceInboundFrame(queue: DataFrame[], incoming: DataFrame): number {
 
 export class DashboardStreamClient {
   readonly #encoder = new TextEncoder();
-  readonly #decoder = new TextDecoder("utf-8", { fatal: true });
   readonly #listeners = new Set<() => void>();
   readonly #queue: DataFrame[] = [];
   readonly #maxQueue: number;
+  #decoder = new TextDecoder("utf-8", { fatal: true });
   #link: DashboardTransportLink | null = null;
   #unsubData: (() => void) | null = null;
   #unsubClose: (() => void) | null = null;
@@ -200,6 +200,7 @@ export class DashboardStreamClient {
     this.#link = null;
     this.#unsubData = null;
     this.#unsubClose = null;
+    this.#decoder = new TextDecoder("utf-8", { fatal: true });
     this.#buffer = "";
     this.#queue.length = 0;
     this.#awaitingSnapshot = false;
@@ -216,9 +217,7 @@ export class DashboardStreamClient {
     try {
       this.#buffer += this.#decoder.decode(bytes, { stream: true });
     } catch (error) {
-      const link = this.#link;
       this.#detach();
-      link?.close();
       this.#updateState({
         phase: "error",
         lastError: error instanceof Error ? error.message : "invalid UTF-8 on dashboard stream",
@@ -233,9 +232,7 @@ export class DashboardStreamClient {
       end = this.#buffer.indexOf("\n");
     }
     if (this.#encoder.encode(this.#buffer).byteLength >= MAX_DASHBOARD_HOST_LINE_BYTES) {
-      const link = this.#link;
       this.#detach();
-      link?.close();
       this.#updateState({ phase: "error", lastError: "dashboard frame exceeded line limit" });
     }
   }
