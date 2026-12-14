@@ -118,10 +118,11 @@ async function serve(
     );
   }
   // What every `hc connect` the host's own writers start reaches, and how long its hello may go unanswered.
+  const childEnv: Record<string, string | undefined> = { ...(options.env ?? process.env) };
   const core = {
     hc: options.hc,
     session: options.session,
-    env: options.env,
+    env: childEnv,
     handshakeTimeoutMs: options.hcHandshakeTimeoutMs,
   };
   const watches = coreWatches(core, { ...options, dayUsage: hostTelemetry?.events.usage }, started);
@@ -179,7 +180,7 @@ async function serve(
       return new HcPipe({
         hc: options.hc,
         session: options.session,
-        env: options.env,
+        env: childEnv,
         log: options.log,
         maxOutputBytes: pipeOptions?.maxOutputBytes,
       });
@@ -264,6 +265,7 @@ async function serve(
     }),
   });
   const boundPort = server.port ?? port;
+  childEnv["DORIFACE_HOST_URL"] = `http://${formatHost(hostname)}:${boundPort}`;
   const base = `ws://${formatHost(hostname)}:${boundPort}`;
   let stopping: Promise<void> | undefined;
   return {

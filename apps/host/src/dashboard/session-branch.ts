@@ -10,6 +10,7 @@ export interface SessionBranchRead {
   readonly error?: string;
 }
 
+export const LATEST_LEAF_ID = "latest";
 const MAX_BRANCH_STEPS = 50_000;
 
 export function parseJsonlSessionEntries(bytes: Uint8Array): {
@@ -64,7 +65,7 @@ export function readSessionBranch(bytes: Uint8Array, selectedLeafId: string): Se
 
   const chain: SessionEntry[] = [];
   const seen = new Set<string>();
-  let current = byId.get(selectedLeafId);
+  let current = selectedLeafId === LATEST_LEAF_ID ? entries.at(-1) : byId.get(selectedLeafId);
   if (current === undefined) {
     return {
       ok: false,

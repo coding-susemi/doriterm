@@ -97,7 +97,7 @@ function collectWatchDirs(target: DashboardProjectionTarget): readonly string[] 
   const addParent = (relPath: string | undefined, isDir: boolean): void => {
     if (relPath === undefined) return;
     const candidate = isDir ? relPath : dirname(relPath);
-    const { canonicalPath } = target.registry.resolveWithin(target.sourceId, candidate === "." ? "" : candidate);
+    const { canonicalPath } = target.registry.resolveWithin(target.sourceId, candidate);
     if (existsSync(canonicalPath)) dirs.add(canonicalPath);
   };
   for (const rel of [target.sessionRelPath, target.collabRelPath, target.advisorRelPath]) addParent(rel, false);

@@ -1,7 +1,7 @@
 import { PANEL_MODS } from "@doriface/protocol/panels";
 import { describe, expect, test } from "bun:test";
 import type { LayoutPane } from "./layout-model.ts";
-import { layout, noop, pane, spaces, tab } from "./shell-actions.fixture.ts";
+import { layout, noop, pane, spaces, tab, terminal } from "./shell-actions.fixture.ts";
 import { desktopActions, neighbour, phoneActions, shouldSelect, takesTextSizeKey } from "./use-app-actions.ts";
 
 /** What the tab.close key closed with `focused` focused in a tab of `panes`: the tab, a terminal's pane, or a panel. */
@@ -144,5 +144,49 @@ describe("app.dashboard action wiring", () => {
     );
     expect(phoneHandler("app.dashboard")).toBe(true);
     expect(phoneNavigated).toBe(1);
+  });
+
+  test("app.dashboard resolves focused terminal omo_session label instead of terminal address", () => {
+    const opened: unknown[] = [];
+    const omoTerm = {
+      ...terminal("t88"),
+      labels: { agent: "senpi", omo_session: "ses-omo-real-42" },
+    };
+    const handler = desktopActions(
+      {
+        terminals: [omoTerm],
+        layout: {
+          ...layout,
+          focused: { id: "p1", address: "t88", mod: null, props: null },
+          openPanel: (_mod, _name, props, options) => {
+            opened.push({ props, options });
+            return Promise.resolve(true);
+          },
+        },
+        ...spaces(),
+        onNew: noop,
+        onNewSpace: noop,
+        onSplit: noop,
+        onCloseTab: noop,
+        onClosePane: noop,
+        onRenameTab: noop,
+        onToggleSidebar: noop,
+        onFocusSidebar: noop,
+        onFilterSidebar: noop,
+        onSession: () => true,
+        onDictate: () => true,
+        onOpenFile: () => true,
+        onOpenFiles: () => true,
+        onOpenBrowser: () => true,
+      },
+      noop,
+    );
+    expect(handler("app.dashboard")).toBe(true);
+    expect(opened).toEqual([
+      {
+        props: { v: 1, sourceCoreId: "local", sourceId: "omo", sessionId: "ses-omo-real-42" },
+        options: { beside: true },
+      },
+    ]);
   });
 });

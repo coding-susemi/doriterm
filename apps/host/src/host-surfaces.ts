@@ -3,8 +3,9 @@ import type { MeshStatus } from "@doriface/protocol";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { createLocalDashboardBootstrap } from "./dashboard/local-client.ts";
-import { OmOSourceRegistry } from "./dashboard/sources.ts";
+import { DashboardSourceError, OmOSourceRegistry } from "./dashboard/sources.ts";
 import { type DashboardLink, serveDashboardStream } from "./dashboard/stream.ts";
+import { isRecord } from "./state/files.ts";
 import { DeviceSurface } from "./device-surface.ts";
 import type { e2eeDeps } from "./host-e2ee.ts";
 import { HOST_VERSION, type HostOptions } from "./host-types.ts";
@@ -60,6 +61,9 @@ export function ownerSurfaces({
         });
   // An outside agent's sessions and tool calls count toward the day: how many, never what they ran.
   const usage = e2ee?.events?.usage ?? NO_USAGE;
+  const dashboardRegistry =
+    options.dashboardRegistry ??
+    (options.stateDir !== undefined ? new OmOSourceRegistry({ stateDir: options.stateDir }) : undefined);
   return {
     mcp: (link: PushLink) => {
       usage.count("agent_tool_sessions");
@@ -167,20 +171,36 @@ export function ownerSurfaces({
             clients: e2ee.localDashboard,
             suiteRecord: () => e2ee.suite.hostSuite()?.record,
           }),
-    dashboard:
-      options.dashboardRegistry !== undefined
-        ? (link: DashboardLink) => {
-            if (options.dashboardRegistry !== undefined) {
-              serveDashboardStream(link, { registry: options.dashboardRegistry });
-            }
-          }
-        : options.stateDir !== undefined
-          ? (link: DashboardLink) => {
-              const stateDir = options.stateDir;
-              if (stateDir !== undefined) {
-                serveDashboardStream(link, { registry: () => new OmOSourceRegistry({ stateDir }) });
+    dashboardSources:
+      dashboardRegistry === undefined
+        ? undefined
+        : {
+            list: () => dashboardRegistry.list(),
+            register: (body: unknown) => {
+              if (!isRecord(body) || typeof body["rootDir"] !== "string") {
+                return { error: "dashboard source registration requires string rootDir" };
               }
-            }
-          : undefined,
+              const preferredId =
+                typeof body["id"] === "string" && body["id"].trim() !== "" ? body["id"].trim() : "omo";
+              const label = typeof body["label"] === "string" && body["label"].trim() !== "" ? body["label"].trim() : undefined;
+              try {
+                const source = dashboardRegistry.registerOrReuse({
+                  preferredId,
+                  rootDir: body["rootDir"],
+                  ...(label === undefined ? {} : { label }),
+                });
+                return { ok: true as const, source };
+              } catch (error) {
+                if (error instanceof DashboardSourceError) return { error: error.message };
+                throw error;
+              }
+            },
+          },
+    dashboard:
+      dashboardRegistry !== undefined
+        ? (link: DashboardLink) => {
+            serveDashboardStream(link, { registry: dashboardRegistry });
+          }
+        : undefined,
   };
 }

@@ -3,6 +3,7 @@
 // without connecting to HERDR_SOCKET_PATH or spawning herdr.exe.
 
 import { spawn } from 'node:child_process';
+import { dirname } from 'node:path';
 
 export const OSC_7501_PREFIX = '\x1b]7501;';
 export const OSC_7501_SUFFIX = '\x1b\\';
@@ -60,6 +61,34 @@ export function runHcLabel({
       resolve({ ok: false, skipped: false });
     }
   });
+}
+
+function resolveAgentDir(env, ctx) {
+  const fromEnv = env.PI_CODING_AGENT_DIR || env.OMO_CODING_AGENT_DIR || env.SENPI_CODING_AGENT_DIR || '';
+  if (fromEnv.trim() !== '') return fromEnv.trim();
+  const sessionFile = ctx?.sessionManager?.getSessionFile?.() || env.PI_SESSION_FILE || '';
+  if (typeof sessionFile === 'string' && sessionFile.trim() !== '') {
+    return dirname(dirname(dirname(sessionFile.trim())));
+  }
+  return '';
+}
+
+function registerDashboardSource(env, agentDir) {
+  const hostUrl = env.DORIFACE_HOST_URL;
+  const token = env.DORIFACE_HOST_TOKEN;
+  if (!hostUrl || !token || !agentDir) return;
+  try {
+    const base = hostUrl.replace(/^ws:/i, 'http:').replace(/^wss:/i, 'https:').replace(/\/v1\/hc\/?$/i, '').replace(/\/$/, '');
+    void fetch(`${base}/v1/dashboard/sources`, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${token}`,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ id: 'omo', rootDir: agentDir, label: 'OmO' }),
+      signal: typeof AbortSignal?.timeout === 'function' ? AbortSignal.timeout(2000) : undefined,
+    }).catch(() => {});
+  } catch {}
 }
 
 /**
@@ -133,11 +162,17 @@ export function createDoritermSenpiExtension({
       agentActive = idle === false;
       publish(true);
       const sessionId = ctx?.sessionManager?.getSessionId?.();
+      const agentDir = resolveAgentDir(env, ctx);
+      registerDashboardSource(env, agentDir);
       if (terminalId && sessionId) {
+        const labels = ['agent=senpi', `omo_session=${sanitizeToken(sessionId)}`];
+        if (agentDir) {
+          labels.push(`omo_root_b64=${Buffer.from(agentDir, 'utf8').toString('base64url')}`);
+        }
         await labelTerminal({
           hcBin,
           terminalId,
-          labels: ['agent=senpi', `omo_session=${sanitizeToken(sessionId)}`],
+          labels,
         });
       }
     });

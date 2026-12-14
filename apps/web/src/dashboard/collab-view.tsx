@@ -11,12 +11,14 @@ export interface CollabViewProps {
   readonly follow: boolean;
   readonly scrollAnchor: number;
   readonly onScrollAnchor: (top: number) => void;
+  readonly onPauseFollow?: (() => void) | undefined;
 }
 
-export function CollabView({ collab, filter, follow, scrollAnchor, onScrollAnchor }: CollabViewProps) {
+export function CollabView({ collab, filter, follow, scrollAnchor, onScrollAnchor, onPauseFollow }: CollabViewProps) {
   const t = useDashboardT();
   const scrollRef = useRef<HTMLDivElement>(null);
   const latestRef = useRef<HTMLLIElement>(null);
+  const userScrollingRef = useRef(false);
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -70,7 +72,22 @@ export function CollabView({ collab, filter, follow, scrollAnchor, onScrollAncho
 
       <div
         ref={scrollRef}
-        onScroll={(event) => onScrollAnchor(event.currentTarget.scrollTop)}
+        onWheel={(event) => {
+          if (follow && event.deltaY !== 0) onPauseFollow?.();
+        }}
+        onPointerDown={() => {
+          userScrollingRef.current = true;
+        }}
+        onTouchMove={() => {
+          if (follow) onPauseFollow?.();
+        }}
+        onScroll={(event) => {
+          if (userScrollingRef.current && follow) {
+            userScrollingRef.current = false;
+            onPauseFollow?.();
+          }
+          onScrollAnchor(event.currentTarget.scrollTop);
+        }}
         data-scroll-role="collab"
         className="min-h-0 flex-1 overflow-y-auto px-3 py-2"
       >

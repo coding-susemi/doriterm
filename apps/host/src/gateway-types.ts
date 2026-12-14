@@ -11,7 +11,12 @@ import type { LiveSessions } from "./e2ee/sessions.ts";
 import type { SpeculativeHello } from "./e2ee/speculative-hello.ts";
 import type { Link } from "./link.ts";
 import type { McpSurface } from "./mcp-surface.ts";
-import type { MeshJoinRoute, MeshRevokeRoute, PairRoute } from "./owner-routes.ts";
+import type {
+  DashboardSourcesRoute,
+  MeshJoinRoute,
+  MeshRevokeRoute,
+  PairRoute,
+} from "./owner-routes.ts";
 import type { PushLink } from "./push/push-stream.ts";
 import type { RunTokens } from "./resume/run-tokens.ts";
 import type { HostTelemetrySurface } from "./telemetry/host-telemetry.ts";
@@ -60,6 +65,7 @@ export interface GatewayOptions {
   /** Serves the read-only `stream: "dashboard"` projections under the client's key (`K-3`). */
   readonly dashboard?: ((link: DashboardLink, key: string) => void) | undefined;
   readonly dashboardBootstrap?: DashboardBootstrapRoute | undefined;
+  readonly dashboardSources?: DashboardSourcesRoute | undefined;
   /**
    * This computer's own pairing offer, for the app that runs the host: `POST /v1/pair` opens one and `GET /v1/pair`
    * reports it, behind the same token as `/v1/hc` and never on the LAN listener. Without it both routes are absent.

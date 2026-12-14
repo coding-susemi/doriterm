@@ -88,7 +88,11 @@ test("doriterm.dashboard is registered before unknown, renders DashboardPane wit
     }),
   );
   expect(markup).toContain("data-dashboard-pane");
-  expect(markup).toContain("ses-1");
+  expect(markup).not.toContain("ses-1");
+  expect(markup).not.toContain("세션:");
+  expect(markup).not.toContain("터미널 포커스");
+  expect(markup).not.toContain("터미널 열기");
+  expect(markup).not.toContain('type="search"');
 
   expect(paneKindOf(PANEL_MODS.dashboard, null).id).toBe("unknown");
   expect(paneKindOf(PANEL_MODS.dashboard, { v: 1, sourceCoreId: "core-1", sourceId: "omo" }).id).toBe("unknown");

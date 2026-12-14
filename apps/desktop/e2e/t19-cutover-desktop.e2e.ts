@@ -183,9 +183,9 @@ test("unpacked Doriterm.exe opens Korean native doriterm.dashboard alongside liv
   await expect(dash).toHaveAttribute("data-ratios", "28:28:30");
   await expect(dash.getByRole("heading", { name: "대시보드" })).toBeVisible();
   await expect(dash.getByRole("button", { name: "활성 항목 자동 따라가기" })).toContainText("따라가기 켜짐");
-  await expect(dash.getByRole("searchbox", { name: "대시보드 필터" })).toBeVisible();
-  await expect(dash.getByRole("button", { name: "터미널 포커스" })).toBeVisible();
-  await expect(dash.getByRole("button", { name: "터미널 열기" })).toBeVisible();
+  await expect(dash.getByRole("searchbox")).toHaveCount(0);
+  await expect(dash.getByRole("button", { name: "터미널 포커스" })).toHaveCount(0);
+  await expect(dash.getByRole("button", { name: "터미널 열기" })).toHaveCount(0);
   await expect(dash.getByRole("region", { name: "할 일" })).toBeVisible();
   await expect(dash.getByRole("region", { name: "협업" })).toBeVisible();
   await expect(dash.getByRole("region", { name: "워커" })).toBeVisible();

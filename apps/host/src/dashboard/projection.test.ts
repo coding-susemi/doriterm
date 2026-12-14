@@ -25,6 +25,7 @@ import {
   type DashboardClock,
   projectDashboardSnapshot,
   RECONCILE_MS,
+  resolveDashboardTarget,
   type TimerHandle,
 } from "./projection.ts";
 import { DashboardSourceError, OmOSourceRegistry } from "./sources.ts";
@@ -430,5 +431,98 @@ describe("Todo 8 bounded read-only host projections", () => {
     expect(watcher.stats().watcherCount).toBe(0);
     expect(dirTriggers.size).toBe(0);
     expect(readdirSync(omoRoot, { recursive: true })).toEqual(beforeTree);
+  });
+
+  test("resolveDashboardTarget resolves sessionId + selectedLeafId=latest inside registered root and rejects K-2 symlink escapes", () => {
+    const parent = tempDir("omo-resolve-");
+    const omoRoot = join(parent, "omo-root");
+    const outside = join(parent, "outside");
+    mkdirSync(join(omoRoot, "sessions", "--proj--"), { recursive: true });
+    mkdirSync(outside, { recursive: true });
+    writeFileSync(join(outside, "2026-12-14_ses-evil.jsonl"), '{"type":"session","id":"ses-evil"}\n', "utf8");
+    symlinkSync(
+      outside,
+      join(omoRoot, "sessions", "evil-link"),
+      process.platform === "win32" ? "junction" : "dir",
+    );
+
+    const sessionFile = join(omoRoot, "sessions", "--proj--", "2026-12-14_ses-live-1.jsonl");
+    writeFileSync(
+      sessionFile,
+      [
+        JSON.stringify({ type: "session", version: 3, id: "ses-live-1" }),
+        JSON.stringify({
+          type: "custom",
+          id: "e1",
+          parentId: null,
+          customType: "senpi.todo-state",
+          data: { schema: "v2", phases: [{ name: "P1", tasks: [{ content: "Live task", status: "in_progress" }] }] },
+        }),
+      ].join("\n") + "\n",
+      "utf8",
+    );
+
+    const registry = new OmOSourceRegistry();
+    registry.register({ id: "omo", rootDir: omoRoot });
+
+    const target = resolveDashboardTarget(registry, { sourceId: "omo", sessionId: "ses-live-1" });
+    expect(target.sessionRelPath).toBe("sessions/--proj--/2026-12-14_ses-live-1.jsonl");
+    expect(target.selectedLeafId).toBe("latest");
+
+    const snap = projectDashboardSnapshot(target);
+    expect(snap.sessionId).toBe("ses-live-1");
+    expect(snap.todo.target?.content).toBe("Live task");
+
+    expect(() => resolveDashboardTarget(registry, { sourceId: "omo", sessionId: "ses-evil" })).toThrow(
+      DashboardSourceError,
+    );
+  });
+
+  test("createDashboardProjectionWatcher watches root-level coordination-activity.jsonl without INVALID_PATH", () => {
+    const omoRoot = tempDir("omo-root-collab-");
+    mkdirSync(join(omoRoot, "sessions"), { recursive: true });
+    writeFileSync(
+      join(omoRoot, "sessions", "2026-12-15_ses-root.jsonl"),
+      [
+        JSON.stringify({ type: "session", version: 3, id: "ses-root" }),
+        JSON.stringify({ type: "custom", id: "e1", parentId: null, customType: "senpi.todo-state", data: { schema: "v2", phases: [] } }),
+      ].join("\n") + "\n",
+      "utf8",
+    );
+    writeFileSync(
+      join(omoRoot, "coordination-activity.jsonl"),
+      JSON.stringify({
+        v: 1,
+        id: "c1",
+        kind: "ask",
+        ts: "2026-12-15T00:00:00.000Z",
+        from: "worker-1",
+        to: null,
+        session: "ses-root",
+        entryId: "e1",
+        leafId: "e1",
+        summary: "root collab",
+        ok: true,
+      }) + "\n",
+      "utf8",
+    );
+
+    const registry = new OmOSourceRegistry();
+    registry.register({ id: "omo", rootDir: omoRoot });
+    const target = resolveDashboardTarget(registry, { sourceId: "omo", sessionId: "ses-root" });
+    expect(target.collabRelPath).toBe("coordination-activity.jsonl");
+
+    const watchedDirs: string[] = [];
+    const watcher = createDashboardProjectionWatcher({
+      target,
+      watchDir: (dir) => {
+        watchedDirs.push(dir);
+        return { close: () => {} };
+      },
+    });
+    const snap = watcher.start();
+    watcher.stop();
+    expect(snap.collab.cards.length).toBe(1);
+    expect(watchedDirs.length).toBeGreaterThanOrEqual(2);
   });
 });

@@ -4,6 +4,7 @@ import {
   type DashboardClock,
   type DashboardProjectionTarget,
   type DashboardProjectionWatcher,
+  resolveDashboardTarget,
   type WatchDirFactory,
 } from "./projection.ts";
 import { DashboardSourceError, type OmOSourceRegistry } from "./sources.ts";
@@ -38,18 +39,7 @@ export interface ServeDashboardOptions {
 }
 
 function buildTarget(registry: OmOSourceRegistry, sub: DashboardSubscribeLine): DashboardProjectionTarget {
-  return {
-    registry,
-    sourceId: sub.sourceId,
-    sessionRelPath: sub.sessionRelPath,
-    selectedLeafId: sub.selectedLeafId,
-    dagRelPaths: sub.dagRelPaths,
-    dagDirRelPath: sub.dagDirRelPath,
-    workerRelPaths: sub.workerRelPaths,
-    workersDirRelPath: sub.workersDirRelPath,
-    collabRelPath: sub.collabRelPath,
-    advisorRelPath: sub.advisorRelPath,
-  };
+  return resolveDashboardTarget(registry, sub);
 }
 
 function coalesceQueuedSnapshot(queue: DashboardHostLine[], incoming: DashboardHostLine): number {

@@ -431,23 +431,37 @@ describe("Todo 11 DashboardPane responsive UI, Follow persistence, focus safety,
     expect(doc.activeElement).toBe(terminalSentinel);
     expect(container.findAll((n) => n.focusCalls > 0)).toHaveLength(0);
 
+    expect(container.textContent).not.toContain("세션:");
+    expect(container.textContent).not.toContain("sess-ui");
+    expect(container.findAll((n) => n.tagName === "INPUT")).toHaveLength(0);
+
     const buttons = container.findAll((n) => n.tagName === "BUTTON");
-    const focusBtn = buttons.find((b) => b.textContent.includes("터미널 포커스"));
-    const openBtn = buttons.find((b) => b.textContent.includes("터미널 열기"));
+    expect(buttons.find((b) => b.textContent.includes("터미널 포커스"))).toBeUndefined();
+    expect(buttons.find((b) => b.textContent.includes("터미널 열기"))).toBeUndefined();
     const followBtn = buttons.find((b) => b.textContent.includes("따라가기 켜짐"));
-    expect(focusBtn).toBeDefined();
-    expect(openBtn).toBeDefined();
     expect(followBtn).toBeDefined();
 
+    const todoScroller = container.findAll((n) => n.getAttribute("data-scroll-role") === "todo")[0];
+    expect(todoScroller).toBeDefined();
     await act(async () => {
-      focusBtn?.click();
-      openBtn?.click();
+      todoScroller?.dispatchEvent({ type: "wheel", deltaY: 120, bubbles: true });
     });
-    expect(shown).toEqual(["t1"]);
-    expect(shownBeside).toEqual([{ address: "t1", tab: "tab-1", pane: "pane-dash" }]);
+    expect(container.findAll((n) => n.getAttribute("data-follow") === "off")).toHaveLength(1);
 
+    const resumeBtn = container
+      .findAll((n) => n.tagName === "BUTTON")
+      .find((b) => b.textContent.includes("따라가기 꺼짐"));
+    expect(resumeBtn).toBeDefined();
     await act(async () => {
-      followBtn?.click();
+      resumeBtn?.click();
+    });
+    expect(container.findAll((n) => n.getAttribute("data-follow") === "on")).toHaveLength(1);
+
+    const followOnBtn = container
+      .findAll((n) => n.tagName === "BUTTON")
+      .find((b) => b.textContent.includes("따라가기 켜짐"));
+    await act(async () => {
+      followOnBtn?.click();
     });
     expect(container.findAll((n) => n.getAttribute("data-follow") === "off")).toHaveLength(1);
 
@@ -478,23 +492,7 @@ describe("Todo 11 DashboardPane responsive UI, Follow persistence, focus safety,
     expect(paneEl?.getAttribute("data-follow")).toBe("off");
     expect(paneEl?.getAttribute("data-layout")).toBe("phone-tabs");
     expect(container.textContent).toContain("Follow OFF");
-
-    const enFocusBtn = container
-      .findAll((n) => n.tagName === "BUTTON")
-      .find((b) => b.textContent.includes("Focus terminal"));
-    await act(async () => {
-      enFocusBtn?.click();
-    });
-    expect(shown).toEqual(["t1"]);
-    expect(shownBeside).toHaveLength(1);
-    const alerts = container.findAll((n) => n.getAttribute("role") === "alert");
-    expect(alerts.some((a) => a.textContent.includes("Cannot focus terminal"))).toBe(true);
-
-    await act(async () => {
-      setWebLocalePreference("ko");
-    });
-    const koAlerts = container.findAll((n) => n.getAttribute("role") === "alert");
-    expect(koAlerts.some((a) => a.textContent.includes("터미널을 포커스할 수 없습니다"))).toBe(true);
-    expect(koAlerts.some((a) => a.textContent.includes("Cannot focus terminal"))).toBe(false);
+    expect(container.textContent).not.toContain("Focus terminal");
+    expect(container.textContent).not.toContain("Open terminal");
   });
 });

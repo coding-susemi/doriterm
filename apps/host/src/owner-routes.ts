@@ -3,6 +3,7 @@ import { JoinRefused } from "@doriface/mesh/join";
 import { type Context, type Hono, type Next } from "hono";
 import { checkBearer } from "./auth.ts";
 import type { DashboardBootstrapRoute } from "./dashboard/local-client.ts";
+import type { RegisteredSource } from "./dashboard/sources.ts";
 import { AmbiguousDeviceError, type DeviceSurface, UnknownDeviceError } from "./device-surface.ts";
 import type { McpSurface } from "./mcp-surface.ts";
 import type { RevokeReply } from "./mesh/command-replies.ts";
@@ -75,6 +76,11 @@ export function machineInviteOf(
   return name === undefined ? { link } : { link, name };
 }
 
+export interface DashboardSourcesRoute {
+  list(): readonly RegisteredSource[];
+  register(body: unknown): { readonly ok: true; readonly source: RegisteredSource } | { readonly error: string };
+}
+
 export interface OwnerRoutes {
   readonly token: string;
   readonly pair?: PairRoute | undefined;
@@ -84,6 +90,7 @@ export interface OwnerRoutes {
   readonly mcpSurface?: McpSurface | undefined;
   readonly telemetrySurface?: HostTelemetrySurface | undefined;
   readonly dashboardBootstrap?: DashboardBootstrapRoute | undefined;
+  readonly dashboardSources?: DashboardSourcesRoute | undefined;
 }
 
 const isConsentValue = (value: unknown): value is "unset" | "accepted" | "declined" =>
@@ -118,10 +125,10 @@ function parseTelemetryUpdate(body: unknown): HostTelemetryUpdate | { readonly e
  */
 export function mountOwnerRoutes(
   app: Hono,
-  { token, pair, meshJoin, meshRevoke, devices, mcpSurface, telemetrySurface, dashboardBootstrap }: OwnerRoutes,
+  { token, pair, meshJoin, meshRevoke, devices, mcpSurface, telemetrySurface, dashboardBootstrap, dashboardSources }: OwnerRoutes,
 ): void {
   if (
-    [pair, meshJoin, meshRevoke, devices, mcpSurface, telemetrySurface, dashboardBootstrap].every(
+    [pair, meshJoin, meshRevoke, devices, mcpSurface, telemetrySurface, dashboardBootstrap, dashboardSources].every(
       (route) => route === undefined,
     )
   ) {
@@ -221,6 +228,13 @@ export function mountOwnerRoutes(
   if (dashboardBootstrap !== undefined) {
     app.post("/v1/dashboard/bootstrap", pairGate, async (c) => {
       const reply = dashboardBootstrap.bootstrap(await c.req.json().catch(() => undefined));
+      return "error" in reply ? c.json({ error: reply.error }, 400) : c.json(reply);
+    });
+  }
+  if (dashboardSources !== undefined) {
+    app.get("/v1/dashboard/sources", pairGate, (c) => c.json({ sources: dashboardSources.list() }));
+    app.post("/v1/dashboard/sources", pairGate, async (c) => {
+      const reply = dashboardSources.register(await c.req.json().catch(() => undefined));
       return "error" in reply ? c.json({ error: reply.error }, 400) : c.json(reply);
     });
   }

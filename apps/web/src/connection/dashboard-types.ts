@@ -179,8 +179,9 @@ export interface DashboardSnapshot {
 
 export interface DashboardSubscribeTarget {
   readonly sourceId: string;
-  readonly sessionRelPath: string;
-  readonly selectedLeafId: string;
+  readonly sessionId?: string | undefined;
+  readonly sessionRelPath?: string | undefined;
+  readonly selectedLeafId?: string | undefined;
   readonly dagRelPaths?: readonly string[] | undefined;
   readonly dagDirRelPath?: string | undefined;
   readonly workerRelPaths?: readonly string[] | undefined;

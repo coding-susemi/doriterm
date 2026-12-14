@@ -44,6 +44,7 @@ import { sidebarFilter } from "./sidebar-filter-field.tsx";
 import { SkipLinks } from "./skip-links.tsx";
 import { Titled } from "./tab-live.tsx";
 import { useShown } from "./use-shown.ts";
+import { useOmoDashboard } from "./use-omo-dashboard.ts";
 import { tabEntry } from "./tab-entry.ts";
 import { useAppActions, type SessionVerb } from "./use-app-actions.ts";
 import { useArrivalReady, workspaceSettled } from "./use-arrival-ready.ts";
@@ -151,6 +152,7 @@ export function DesktopShell(props: DesktopShellProps) {
   const moveRightKeys = useActionKeys("tab.move:right");
   const focusSidebar = useFocusSidebar(shown, () => setSidebar(true));
   const focusedAddress = layout.focused?.address ?? null;
+  useOmoDashboard(layout, terminals);
   const voice = useDictation();
   const sends = usePaneSends();
   const mic = useRef<HTMLButtonElement>(null);

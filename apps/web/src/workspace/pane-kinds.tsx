@@ -29,6 +29,7 @@ import { shownAddress } from "../browser/browser-bridge.ts";
 import type { PaneGrant } from "../browser/use-agent-grant.ts";
 import type { BrowserEndpoint, DashboardStateV1 } from "@doriface/protocol/panels";
 import { DashboardPane } from "../dashboard/dashboard-pane.tsx";
+import { useDashboardStream } from "../dashboard/use-dashboard-stream.ts";
 import { workspaceT } from "../i18n/catalogs/workspace.ts";
 import { CHANGES_MOD } from "../changes/changes-kind.ts";
 import { DiffPane } from "../changes/diff-pane.tsx";
@@ -234,6 +235,26 @@ const sessions: PaneKind = {
   ),
 };
 
+function ConnectedDashboardPane(props: {
+  readonly binding: DashboardStateV1;
+  readonly actions: PanelActions;
+  readonly tab: string;
+  readonly pane: string;
+  readonly heading: boolean;
+}) {
+  const stream = useDashboardStream(props.binding);
+  return (
+    <DashboardPane
+      binding={props.binding}
+      stream={stream}
+      actions={props.actions}
+      tab={props.tab}
+      pane={props.pane}
+      heading={props.heading}
+    />
+  );
+}
+
 const dashboard: PaneKind = {
   id: "dashboard",
   icon: LayoutDashboard,
@@ -254,7 +275,7 @@ const dashboard: PaneKind = {
             on: machineOn,
           };
     return (
-      <DashboardPane binding={binding} actions={ctx.actions} tab={ctx.tab} pane={ctx.pane} heading={!ctx.titled} />
+      <ConnectedDashboardPane binding={binding} actions={ctx.actions} tab={ctx.tab} pane={ctx.pane} heading={!ctx.titled} />
     );
   },
 };

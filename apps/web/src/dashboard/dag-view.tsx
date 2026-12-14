@@ -11,6 +11,7 @@ export interface DagViewProps {
   readonly follow: boolean;
   readonly scrollAnchor: number;
   readonly onScrollAnchor: (top: number) => void;
+  readonly onPauseFollow?: (() => void) | undefined;
 }
 
 function nodeTone(state: string): "working" | "blocked" | "done" | "neutral" {
@@ -20,10 +21,11 @@ function nodeTone(state: string): "working" | "blocked" | "done" | "neutral" {
   return "neutral";
 }
 
-export function DagView({ dag, filter, follow, scrollAnchor, onScrollAnchor }: DagViewProps) {
+export function DagView({ dag, filter, follow, scrollAnchor, onScrollAnchor, onPauseFollow }: DagViewProps) {
   const t = useDashboardT();
   const scrollRef = useRef<HTMLDivElement>(null);
   const runningRef = useRef<HTMLDivElement>(null);
+  const userScrollingRef = useRef(false);
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -67,7 +69,22 @@ export function DagView({ dag, filter, follow, scrollAnchor, onScrollAnchor }: D
 
       <div
         ref={scrollRef}
-        onScroll={(event) => onScrollAnchor(event.currentTarget.scrollTop)}
+        onWheel={(event) => {
+          if (follow && event.deltaY !== 0) onPauseFollow?.();
+        }}
+        onPointerDown={() => {
+          userScrollingRef.current = true;
+        }}
+        onTouchMove={() => {
+          if (follow) onPauseFollow?.();
+        }}
+        onScroll={(event) => {
+          if (userScrollingRef.current && follow) {
+            userScrollingRef.current = false;
+            onPauseFollow?.();
+          }
+          onScrollAnchor(event.currentTarget.scrollTop);
+        }}
         data-scroll-role="dag"
         className="min-h-0 flex-1 overflow-y-auto px-3 py-2"
       >

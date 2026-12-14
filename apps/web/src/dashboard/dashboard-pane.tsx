@@ -1,18 +1,16 @@
 import type { Terminal } from "@doriface/protocol";
 import type { DashboardStateV1 } from "@doriface/protocol/panels";
 import { cn, Notice } from "@doriface/ui";
-import { use, useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import type { DashboardSnapshot } from "../connection/dashboard-types.ts";
 import type {
   DashboardStreamClient,
   DashboardStreamPhase,
   DashboardStreamState,
 } from "../connection/dashboard-stream.ts";
-import { type DashboardKey, useDashboardT } from "../i18n/catalogs/dashboard.ts";
-import { NO_TERMINALS } from "../roster/terminals-state.ts";
+import { useDashboardT } from "../i18n/catalogs/dashboard.ts";
 import type { StorageLike } from "../storage/guarded.ts";
 import type { PanelActions } from "../workspace/pane-kinds.tsx";
-import { LiveTerminalsContext } from "../workspace/use-shown.ts";
 import { CollabView } from "./collab-view.tsx";
 import { DagView } from "./dag-view.tsx";
 import {
@@ -20,9 +18,7 @@ import {
   type DashboardDevicePrefs,
   type DashboardRole,
   loadDashboardDevicePrefs,
-  normalizeNfcQuery,
   saveDashboardDevicePrefs,
-  validateOwnedTerminal,
 } from "./dashboard-state.ts";
 import { DashboardToolbar, useCompactDashboardViewport } from "./dashboard-toolbar.tsx";
 import { TodoView } from "./todo-view.tsx";
@@ -50,11 +46,6 @@ export function DashboardPane({
   snapshot: snapshotProp,
   stream,
   streamState: streamStateProp,
-  actions,
-  tab,
-  pane,
-  terminalAddress = null,
-  liveTerminals: liveTerminalsProp,
   viewportWidth,
   storage,
   heading = true,
@@ -67,20 +58,12 @@ export function DashboardPane({
     () => stream?.getSnapshot() ?? streamStateProp ?? null,
     () => stream?.getSnapshot() ?? streamStateProp ?? null,
   );
-  const live = use(LiveTerminalsContext);
-  const contextTerminals = useSyncExternalStore(
-    live?.subscribe ?? nothing,
-    () => (live?.state ?? NO_TERMINALS).terminals,
-    () => (live?.state ?? NO_TERMINALS).terminals,
-  );
-  const liveTerminals = liveTerminalsProp ?? contextTerminals;
 
   const activeStream = subscribedStream ?? streamStateProp ?? null;
   const snapshot = snapshotProp !== undefined ? snapshotProp : (activeStream?.snapshot ?? null);
   const streamPhase: DashboardStreamPhase = activeStream?.phase ?? (snapshot !== null ? "open" : "idle");
 
   const [prefs, setPrefs] = useState<DashboardDevicePrefs>(() => loadDashboardDevicePrefs(binding, storage));
-  const [actionErrorKey, setActionErrorKey] = useState<DashboardKey | null>(null);
 
   useEffect(() => {
     setPrefs(loadDashboardDevicePrefs(binding, storage));
@@ -101,10 +84,9 @@ export function DashboardPane({
     updatePrefs((prev) => ({ ...prev, follow: !prev.follow }));
   };
 
-  const handleFilterChange = (value: string) => {
-    const normalized = normalizeNfcQuery(value);
-    updatePrefs((prev) => ({ ...prev, filter: normalized }));
-  };
+  const handlePauseFollow = useCallback(() => {
+    updatePrefs((prev) => (prev.follow ? { ...prev, follow: false } : prev));
+  }, [updatePrefs]);
 
   const handleRoleSelect = (role: DashboardRole) => {
     updatePrefs((prev) => ({ ...prev, activeRole: role }));
@@ -119,69 +101,52 @@ export function DashboardPane({
     [updatePrefs],
   );
 
-  const handleTerminalAction = (mode: "focus" | "open") => {
-    setActionErrorKey(null);
-    if (actions === undefined) {
-      setActionErrorKey("error.actionsUnavailable");
-      return;
-    }
-    const validation = validateOwnedTerminal(terminalAddress, {
-      liveTerminals,
-      expectedMachine: binding.on,
-    });
-    if (!validation.ok) {
-      setActionErrorKey(validation.reasonKey);
-      return;
-    }
-    if (mode === "focus" || tab === undefined || pane === undefined) {
-      actions.show(validation.address);
-      return;
-    }
-    actions.showBeside(validation.address, tab, pane);
-  };
-
   const renderRoleView = (role: DashboardRole) => {
     switch (role) {
       case "todo":
         return (
           <TodoView
             todo={snapshot?.todo ?? null}
-            filter={prefs.filter}
+            filter=""
             follow={prefs.follow}
             completedExpanded={prefs.completedExpanded}
             onToggleCompleted={() => updatePrefs((prev) => ({ ...prev, completedExpanded: !prev.completedExpanded }))}
             scrollAnchor={prefs.scrollAnchors.todo}
             onScrollAnchor={(top) => handleScrollAnchor("todo", top)}
+            onPauseFollow={handlePauseFollow}
           />
         );
       case "collab":
         return (
           <CollabView
             collab={snapshot?.collab ?? null}
-            filter={prefs.filter}
+            filter=""
             follow={prefs.follow}
             scrollAnchor={prefs.scrollAnchors.collab}
             onScrollAnchor={(top) => handleScrollAnchor("collab", top)}
+            onPauseFollow={handlePauseFollow}
           />
         );
       case "workers":
         return (
           <WorkersView
             workers={snapshot?.workers ?? null}
-            filter={prefs.filter}
+            filter=""
             follow={prefs.follow}
             scrollAnchor={prefs.scrollAnchors.workers}
             onScrollAnchor={(top) => handleScrollAnchor("workers", top)}
+            onPauseFollow={handlePauseFollow}
           />
         );
       case "dag":
         return (
           <DagView
             dag={snapshot?.dag ?? null}
-            filter={prefs.filter}
+            filter=""
             follow={prefs.follow}
             scrollAnchor={prefs.scrollAnchors.dag}
             onScrollAnchor={(top) => handleScrollAnchor("dag", top)}
+            onPauseFollow={handlePauseFollow}
           />
         );
     }
@@ -199,20 +164,13 @@ export function DashboardPane({
       <DashboardToolbar
         heading={heading}
         streamPhase={streamPhase}
-        sessionId={binding.sessionId}
-        filter={prefs.filter}
         follow={prefs.follow}
-        onFilterChange={handleFilterChange}
         onToggleFollow={handleToggleFollow}
-        onFocusTerminal={() => handleTerminalAction("focus")}
-        onOpenTerminal={() => handleTerminalAction("open")}
       />
 
       {snapshot?.bindingError !== undefined ? (
         <Notice tone="warning" title={t("error.binding", { detail: snapshot.bindingError })} />
       ) : null}
-
-      {actionErrorKey !== null ? <Notice tone="error" title={t(actionErrorKey)} /> : null}
 
       {isCompact ? (
         <div className="flex min-h-0 flex-1 flex-col gap-2">

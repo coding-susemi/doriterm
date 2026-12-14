@@ -158,24 +158,43 @@ function steppedSpace(spaceKeys: readonly string[], active: string | null, step:
   return key === active ? null : key;
 }
 
+function resolveOmoSessionId(layout: Layout, terminals: readonly Terminal[]): string | null {
+  const focusedAddr = layout.focused?.address ?? null;
+  if (focusedAddr !== null) {
+    const focusedTerm = terminals.find((entry) => entry.address === focusedAddr && entry.state === "live");
+    const focusedSession = focusedTerm?.labels["omo_session"]?.trim();
+    if (focusedSession) return focusedSession;
+  }
+  for (const entry of terminals) {
+    if (entry.state !== "live") continue;
+    const omoSession = entry.labels["omo_session"]?.trim();
+    if (omoSession) return omoSession;
+  }
+  return null;
+}
+
 function openDefaultDashboard(layout: Layout, terminals: readonly Terminal[]): boolean {
+  const omoSession = resolveOmoSessionId(layout, terminals);
   for (const tab of layout.tabs) {
     for (const pane of tab.panes) {
       if (pane.mod !== PANEL_MODS.dashboard) continue;
       const existing = readDashboardState(pane.props);
       if (existing !== null) {
-        void layout.openPanel(PANEL_MODS.dashboard, workspaceT("newTabMenu.dashboardTab"), existing, { beside: true });
+        const nextProps: DashboardStateV1 =
+          omoSession !== null && existing.sessionId !== omoSession
+            ? { ...existing, sessionId: omoSession }
+            : existing;
+        void layout.openPanel(PANEL_MODS.dashboard, workspaceT("newTabMenu.dashboardTab"), nextProps, { beside: true });
         return true;
       }
     }
   }
   const machine = layout.active?.machine ?? null;
   const sourceCoreId = layout.layoutOf(machine)?.coreId ?? layout.layoutOf(null)?.coreId ?? "local";
-  const focusedAddr = layout.focused?.address ?? terminals.find((entry) => entry.state === "live")?.address ?? null;
   const binding: DashboardStateV1 =
     machine === null
-      ? { v: 1, sourceCoreId, sourceId: "omo", sessionId: focusedAddr ?? "default" }
-      : { v: 1, sourceCoreId, sourceId: "omo", sessionId: focusedAddr ?? "default", on: machine };
+      ? { v: 1, sourceCoreId, sourceId: "omo", sessionId: omoSession ?? "default" }
+      : { v: 1, sourceCoreId, sourceId: "omo", sessionId: omoSession ?? "default", on: machine };
   void layout.openPanel(PANEL_MODS.dashboard, workspaceT("newTabMenu.dashboardTab"), binding, { beside: true });
   return true;
 }

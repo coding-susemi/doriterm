@@ -17,6 +17,7 @@ export interface TodoViewProps {
   readonly onToggleCompleted: () => void;
   readonly scrollAnchor: number;
   readonly onScrollAnchor: (top: number) => void;
+  readonly onPauseFollow?: (() => void) | undefined;
 }
 
 function isClosedPhase(phase: DashboardTodoPhase): boolean {
@@ -46,10 +47,12 @@ export function TodoView({
   onToggleCompleted,
   scrollAnchor,
   onScrollAnchor,
+  onPauseFollow,
 }: TodoViewProps) {
   const t = useDashboardT();
   const scrollRef = useRef<HTMLDivElement>(null);
   const targetRef = useRef<HTMLLIElement>(null);
+  const userScrollingRef = useRef(false);
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -129,7 +132,22 @@ export function TodoView({
 
       <div
         ref={scrollRef}
-        onScroll={(event) => onScrollAnchor(event.currentTarget.scrollTop)}
+        onWheel={(event) => {
+          if (follow && event.deltaY !== 0) onPauseFollow?.();
+        }}
+        onPointerDown={() => {
+          userScrollingRef.current = true;
+        }}
+        onTouchMove={() => {
+          if (follow) onPauseFollow?.();
+        }}
+        onScroll={(event) => {
+          if (userScrollingRef.current && follow) {
+            userScrollingRef.current = false;
+            onPauseFollow?.();
+          }
+          onScrollAnchor(event.currentTarget.scrollTop);
+        }}
         data-scroll-role="todo"
         className="min-h-0 flex-1 overflow-y-auto px-3 py-2"
       >

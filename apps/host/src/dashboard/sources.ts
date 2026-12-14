@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { closeSync, existsSync, lstatSync, openSync, readSync, realpathSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join, normalize, relative, resolve, sep } from "node:path";
 import { isRecord, readJson, writePrivateJson } from "../state/files.ts";
@@ -220,6 +221,29 @@ export class OmOSourceRegistry {
     this.#sources.set(input.id, entry);
     if (persist) this.#persist();
     return entry;
+  }
+
+  registerOrReuse(input: { readonly preferredId: string; readonly rootDir: string; readonly label?: string }): RegisteredSource {
+    if (input.preferredId.trim() === "" || input.rootDir.trim() === "") {
+      throw new DashboardSourceError("INVALID_ROOT", "refused: source id and rootDir must be non-empty");
+    }
+    const resolved = resolve(input.rootDir);
+    if (!existsSync(resolved) || !statSync(resolved).isDirectory()) {
+      throw new DashboardSourceError("INVALID_ROOT", `refused: OmO root does not exist or is not a directory (${input.rootDir})`, {
+        sourceId: input.preferredId,
+        path: input.rootDir,
+      });
+    }
+    const canonical = realpathNative(resolved);
+    for (const existing of this.#sources.values()) {
+      if (normalizeComparePath(existing.canonicalRoot) === normalizeComparePath(canonical)) return existing;
+    }
+    const existingPreferred = this.#sources.get(input.preferredId);
+    const id =
+      existingPreferred === undefined
+        ? input.preferredId
+        : `${input.preferredId}-${createHash("sha256").update(canonical).digest("hex").slice(0, 8)}`;
+    return this.register({ id, rootDir: resolved, ...(input.label === undefined ? {} : { label: input.label }) });
   }
 
   unregister(sourceId: string): boolean {

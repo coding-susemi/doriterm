@@ -188,7 +188,7 @@ function waitForClientState(client: DashboardStreamClient, check: () => boolean,
 
 describe("Todo 10 local Noise dashboard bootstrap and stream client", () => {
   test("local-only profile bootstraps over Bearer loopback and streams Noise /v1/e2ee without /v1/push", async () => {
-    const stateDir = makeTempDir("dh-t10-state-");
+    const stateDir = join(makeTempDir("dh-t10-state-"), "state");
     const omoRoot = makeTempDir("dh-t10-omo-");
     mkdirSync(join(omoRoot, "sessions"), { recursive: true });
     mkdirSync(join(omoRoot, "workers"), { recursive: true });
@@ -580,5 +580,136 @@ describe("Todo 10 local Noise dashboard bootstrap and stream client", () => {
     expect(client.state.phase).toBe("resyncing");
     expect(link2.sentLines).toHaveLength(2);
     expect(JSON.parse(link2.sentLines[1] ?? "")).toMatchObject({ t: "subscribe", sourceId: "omo-1" });
+  });
+
+  test("loopback /v1/dashboard/sources registers OmO root behind Bearer auth and streams live sessionId=latest updates", async () => {
+    const rootDir = makeTempDir("dh-t10-src-");
+    const stateDir = join(makeTempDir("dh-t10-src-state-"), "state");
+
+    mkdirSync(join(rootDir, "sessions", "--repo--"), { recursive: true });
+    const sessionPath = join(rootDir, "sessions", "--repo--", "2026-12-14_ses-stream-live.jsonl");
+    writeFileSync(
+      sessionPath,
+      [
+        JSON.stringify({ type: "session", version: 3, id: "ses-stream-live" }),
+        JSON.stringify({
+          type: "custom",
+          id: "e1",
+          parentId: null,
+          customType: "senpi.todo-state",
+          data: { schema: "v2", phases: [{ name: "Phase 1", tasks: [{ content: "Step one", status: "in_progress" }] }] },
+        }),
+      ].join("\n") + "\n",
+      "utf8",
+    );
+
+    const registry = new OmOSourceRegistry({ stateDir });
+    const identity = generateHostIdentity();
+    const devices = new DeviceStore(stateDir);
+    const pairing = new PairingStore(stateDir);
+    const localDashboard = new LocalDashboardClients({
+      onRevoked: () => {
+        sessions.closeRevoked();
+      },
+    });
+    const sessions = new LiveSessions(devices, () => {}, undefined, undefined, undefined, localDashboard);
+    const token = "loopback-sources-test-token-123456";
+    let triggerWatch: (() => void) | undefined;
+    const gateway = createGateway({
+      token,
+      hostVersion: "0.1.60",
+      hcVersion: "0.1.22",
+      log: () => {},
+      openPipe: () => {
+        throw new Error("hc pipe must not open");
+      },
+      dashboardBootstrap: createLocalDashboardBootstrap({ identity, clients: localDashboard }),
+      dashboardSources: {
+        list: () => registry.list(),
+        register: (body: unknown) => {
+          if (typeof body !== "object" || body === null || typeof Reflect.get(body, "rootDir") !== "string") {
+            return { error: "missing rootDir" };
+          }
+          const source = registry.registerOrReuse({
+            preferredId: typeof Reflect.get(body, "id") === "string" ? String(Reflect.get(body, "id")) : "omo",
+            rootDir: String(Reflect.get(body, "rootDir")),
+          });
+          return { ok: true as const, source };
+        },
+      },
+      dashboard: (link) =>
+        serveDashboardStream(link, {
+          registry,
+          coalesceMs: 10,
+          reconcileMs: 60_000,
+          watchDir: (_dir, onChange) => {
+            triggerWatch = onChange;
+            return { close: () => {} };
+          },
+        }),
+      e2ee: {
+        identity,
+        devices,
+        pairing,
+        lanUrls: [],
+        sessions,
+        policy: {
+          plan: "open",
+          limits: { machines: Number.POSITIVE_INFINITY, devices: Number.POSITIVE_INFINITY, sessions: Number.POSITIVE_INFINITY },
+          withoutFeatures: [],
+        },
+        live: { count: (replacing) => sessions.count(replacing) },
+        localDashboard,
+        log: () => {},
+      },
+    });
+    const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: gateway.app.fetch, websocket: gateway.websocket });
+    stoppers.push(async () => {
+      await gateway.closeAll();
+      await server.stop(true);
+    });
+
+    const unauth = await fetch(`http://127.0.0.1:${server.port}/v1/dashboard/sources`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ id: "omo", rootDir }),
+    });
+    expect(unauth.status).toBe(401);
+
+    const reg = await fetch(`http://127.0.0.1:${server.port}/v1/dashboard/sources`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+      body: JSON.stringify({ id: "omo", rootDir }),
+    });
+    expect(reg.status).toBe(200);
+
+    const { deps } = makeDeps();
+    const settings: ConnectionSettings = {
+      ...DEFAULT_SETTINGS,
+      mode: "loopback",
+      loopbackUrl: `ws://127.0.0.1:${server.port}/v1/hc`,
+      token,
+    };
+    const client = new DashboardStreamClient();
+    await client.connect(settings, { sourceId: "omo", sessionId: "ses-stream-live", selectedLeafId: "latest" }, { deps });
+    stoppers.push(() => client.close());
+
+    await waitForClientState(client, () => client.state.seq === 1);
+    expect(client.state.snapshot?.todo.target?.content).toBe("Step one");
+
+    writeFileSync(
+      sessionPath,
+      `${JSON.stringify({
+        type: "custom",
+        id: "e2",
+        parentId: "e1",
+        customType: "senpi.todo-state",
+        data: { schema: "v2", phases: [{ name: "Phase 1", tasks: [{ content: "Step two", status: "in_progress" }] }] },
+      })}\n`,
+      { encoding: "utf8", flag: "a" },
+    );
+    triggerWatch?.();
+    await waitForClientState(client, () => client.state.seq === 2);
+    expect(client.state.snapshot?.todo.target?.content).toBe("Step two");
   });
 });

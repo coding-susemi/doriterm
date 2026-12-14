@@ -61,6 +61,13 @@ export function loopbackDashboardEndpoints(loopbackUrl: string): LoopbackDashboa
   };
 }
 
+export function loopbackDashboardSourcesUrl(loopbackUrl: string): string {
+  const checked = loopbackOnly(loopbackUrl, "hc");
+  const parsed = new URL(checked);
+  const httpProtocol = parsed.protocol === "wss:" ? "https:" : "http:";
+  return `${httpProtocol}//${parsed.host}/v1/dashboard/sources`;
+}
+
 export async function bootstrapLocalDashboard(
   settings: Pick<ConnectionSettings, "loopbackUrl" | "token" | "keySlot">,
   options: {

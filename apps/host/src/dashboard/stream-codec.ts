@@ -15,8 +15,9 @@ export interface DashboardLink {
 export interface DashboardSubscribeLine {
   readonly t: "subscribe";
   readonly sourceId: string;
-  readonly sessionRelPath: string;
-  readonly selectedLeafId: string;
+  readonly sessionId?: string | undefined;
+  readonly sessionRelPath?: string | undefined;
+  readonly selectedLeafId?: string | undefined;
   readonly dagRelPaths?: readonly string[] | undefined;
   readonly dagDirRelPath?: string | undefined;
   readonly workerRelPaths?: readonly string[] | undefined;
@@ -58,16 +59,18 @@ export function parseDashboardClientLine(text: string): DashboardClientLine {
   switch (raw["t"]) {
     case "subscribe": {
       const sourceId = optStr(raw, "sourceId");
+      const sessionId = optStr(raw, "sessionId");
       const sessionRelPath = optStr(raw, "sessionRelPath");
       const selectedLeafId = optStr(raw, "selectedLeafId");
-      if (sourceId === undefined || sessionRelPath === undefined || selectedLeafId === undefined) {
-        throw new Error("subscribe requires sourceId, sessionRelPath, and selectedLeafId");
+      if (sourceId === undefined || (sessionRelPath === undefined && sessionId === undefined)) {
+        throw new Error("subscribe requires sourceId and sessionRelPath or sessionId");
       }
       return {
         t: "subscribe",
         sourceId,
-        sessionRelPath,
-        selectedLeafId,
+        ...(sessionId === undefined ? {} : { sessionId }),
+        ...(sessionRelPath === undefined ? {} : { sessionRelPath }),
+        ...(selectedLeafId === undefined ? {} : { selectedLeafId }),
         dagRelPaths: optStrArr(raw, "dagRelPaths"),
         dagDirRelPath: optStr(raw, "dagDirRelPath"),
         workerRelPaths: optStrArr(raw, "workerRelPaths"),

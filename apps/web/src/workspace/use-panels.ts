@@ -15,14 +15,15 @@ import {
   type PaneRef,
 } from "@doriface/protocol/layout";
 import {
+  type BrowserEndpoint,
+  type DashboardStateV1,
   paneAddress,
   PANEL_MODS,
   readDashboardState,
   readUiDoc,
+  type UiDoc,
   withEndpoint,
   withHold,
-  type BrowserEndpoint,
-  type UiDoc,
 } from "@doriface/protocol/panels";
 import { useCallback, useRef } from "react";
 import { BROWSER_MOD } from "../browser/browser-kind.ts";
@@ -30,6 +31,7 @@ import { tabKey } from "../layout/view.ts";
 import { type TelemetryFeature, trackFeatureUsed } from "../telemetry/track.ts";
 import { VIEWER_MODS } from "../viewer/viewer-kind.ts";
 import { shownIn } from "./adoption.ts";
+import { omoSessionKey, syncDashboardDocEdit } from "./dashboard-sync.ts";
 import { localOf, type LayoutPane, type LayoutTab } from "./layout-model.ts";
 import {
   besideWrite,
@@ -76,6 +78,7 @@ export interface Panels {
   readonly answerGrant: (key: string, pane: string, grantKey: string, endpoint: BrowserEndpoint) => Promise<unknown>;
   /** Removes the agent's hold on a pane: the person took it back. */
   readonly takeBack: (key: string, pane: string) => Promise<unknown>;
+  readonly syncDashboardBeside?: (binding: DashboardStateV1) => Promise<unknown>;
 }
 
 /** The panes whose opening counts as a feature put to use (`omo.feature`): the browser and the file viewers. */
@@ -100,6 +103,7 @@ function dashboardBindingKey(props: JsonObject | undefined): string | null {
 
 export function usePanels({ active, tabs, layoutOf, show, focused }: PanelDeps): Panels {
   const dashboardCloseEpochs = useRef(new Map<string, number>());
+  const closedOmoSessions = useRef(new Set<string>());
   const openBeside = useCallback(
     (mod: string, props: JsonObject | undefined): Promise<unknown> | null => {
       if (active === null || focused === null) return null;
@@ -166,7 +170,9 @@ export function usePanels({ active, tabs, layoutOf, show, focused }: PanelDeps):
       const feature = PANE_FEATURES.get(mod);
       if (feature !== undefined) trackFeatureUsed(feature);
       const props = requestedProps === undefined ? undefined : persistedProps(mod, requestedProps);
-      if (mod === PANEL_MODS.dashboard && readDashboardState(props) === null) return Promise.resolve(false);
+      const dashboardState = mod === PANEL_MODS.dashboard ? readDashboardState(props) : null;
+      if (mod === PANEL_MODS.dashboard && dashboardState === null) return Promise.resolve(false);
+      if (dashboardState !== null) closedOmoSessions.current.delete(omoSessionKey(dashboardState));
       if (options?.beside === true) {
         const opened = openBeside(mod, props);
         if (opened !== null) return opened;
@@ -252,10 +258,14 @@ export function usePanels({ active, tabs, layoutOf, show, focused }: PanelDeps):
     (key: string, pane: string): Promise<unknown> => {
       const targetTab = tabs.find((each) => each.key === key);
       const targetPane = targetTab?.panes.find((each) => each.id === pane);
+      const dashboardState = targetPane?.mod === PANEL_MODS.dashboard ? readDashboardState(targetPane.props) : null;
       const bindingKey =
         targetPane?.mod === PANEL_MODS.dashboard ? dashboardBindingKey(targetPane.props ?? undefined) : null;
       if (bindingKey !== null) {
         dashboardCloseEpochs.current.set(bindingKey, (dashboardCloseEpochs.current.get(bindingKey) ?? 0) + 1);
+      }
+      if (dashboardState !== null) {
+        closedOmoSessions.current.add(omoSessionKey(dashboardState));
       }
       return editPanelTab(key, pane, (doc, tab, root) =>
         onlyPane(root) ? removeTab(doc, tab) : editTab(doc, tab, (live) => removePane(live, pane)),
@@ -291,5 +301,50 @@ export function usePanels({ active, tabs, layoutOf, show, focused }: PanelDeps):
     [editHold],
   );
 
-  return { openPanel, closePanel, setPanelProps, answerGrant, takeBack };
+  const syncDashboardBeside = useCallback(
+    (binding: DashboardStateV1): Promise<unknown> => {
+      const sessionKey = omoSessionKey(binding);
+      if (closedOmoSessions.current.has(sessionKey)) return Promise.resolve(false);
+      if (active === null || focused === null || focused.address === null) return Promise.resolve(false);
+      const layout = layoutOf(active.machine);
+      if (layout === undefined || layout.readOnly !== null) return Promise.resolve(false);
+      const existingInActive = active.panes.find((pane) => pane.mod === PANEL_MODS.dashboard);
+      if (existingInActive !== undefined) {
+        if (sameTarget(PANEL_MODS.dashboard, binding, existingInActive)) return Promise.resolve(false);
+        return setPanelProps(active.key, existingInActive.id, binding);
+      }
+      const paneId = freshId("p");
+      const container = freshId("s");
+      const copy = active.transient ? written(active) : { id: "", pane: "", root: { children: [], id: "", type: "row" as const } };
+      const space = { id: freshId("spc"), folder: "" };
+      const source = localOf(focused.address);
+      let terminalAt: PaneAt | null = null;
+      return layout
+        .edit((doc) => {
+          terminalAt = null;
+          if (closedOmoSessions.current.has(sessionKey)) return null;
+          const result = syncDashboardDocEdit(doc, {
+            active,
+            focused,
+            source,
+            binding,
+            paneId,
+            container,
+            copy,
+            space,
+          });
+          terminalAt = result.terminalAt;
+          return result.doc;
+        })
+        .then((placed) => {
+          if (placed === true && terminalAt !== null) {
+            show(tabKey(layout.machineId, terminalAt.tab), terminalAt.pane);
+          }
+          return placed;
+        });
+    },
+    [active, focused, layoutOf, setPanelProps, show],
+  );
+
+  return { openPanel, closePanel, setPanelProps, answerGrant, takeBack, syncDashboardBeside };
 }

@@ -97,4 +97,20 @@ describe("OmOSourceRegistry", () => {
     registry.register({ id: "internal", rootDir: omoRoot });
     expect(registry.readText("internal", "alias-sessions/ok.jsonl")).toBe("ok\n");
   });
+
+  test("registerOrReuse reuses identical canonical roots and disambiguates distinct roots without overwriting", () => {
+    const rootA = tempDir("omo-reuse-a-");
+    const rootB = tempDir("omo-reuse-b-");
+    const stateDir = tempDir("omo-reuse-state-");
+    const registry = new OmOSourceRegistry({ stateDir });
+
+    const first = registry.registerOrReuse({ preferredId: "omo", rootDir: rootA, label: "OmO A" });
+    const again = registry.registerOrReuse({ preferredId: "omo", rootDir: rootA, label: "OmO A again" });
+    const second = registry.registerOrReuse({ preferredId: "omo", rootDir: rootB, label: "OmO B" });
+
+    expect(first.id).toBe("omo");
+    expect(again).toEqual(first);
+    expect(second.id).toMatch(/^omo-[a-f0-9]{8}$/);
+    expect(registry.list()).toHaveLength(2);
+  });
 });

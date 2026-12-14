@@ -1,8 +1,8 @@
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, statSync } from "node:fs";
 import { discoverBinding } from "./binding.ts";
 import { type CollabProjection, projectCollabBytes, readCollabProjection } from "./collab.ts";
 import { type DagProjection, projectDagCheckpoints, readDagProjection } from "./dag.ts";
-import { readSessionBranch } from "./session-branch.ts";
+import { LATEST_LEAF_ID, readSessionBranch } from "./session-branch.ts";
 import { DashboardSourceError, type OmOSourceRegistry } from "./sources.ts";
 import { projectTodoBranch, type TodoProjection } from "./todo.ts";
 import {
@@ -169,6 +169,117 @@ export function projectDashboardSnapshot(
     revision: options.revision ?? 1,
     capturedAt: options.now ?? Date.now(),
     ...(bindingError === undefined ? {} : { bindingError }),
+  };
+}
+
+function optionalFileRelPath(registry: OmOSourceRegistry, sourceId: string, relPath: string): string | undefined {
+  try {
+    const { canonicalPath, relativePath } = registry.resolveWithin(sourceId, relPath);
+    return existsSync(canonicalPath) && statSync(canonicalPath).isFile() ? relativePath : undefined;
+  } catch (error) {
+    if (error instanceof DashboardSourceError && error.code === "EACCES") throw error;
+    return undefined;
+  }
+}
+
+function optionalDirRelPath(registry: OmOSourceRegistry, sourceId: string, relPath: string): string | undefined {
+  try {
+    const { canonicalPath, relativePath } = registry.resolveWithin(sourceId, relPath);
+    return existsSync(canonicalPath) && statSync(canonicalPath).isDirectory() ? relativePath : undefined;
+  } catch (error) {
+    if (error instanceof DashboardSourceError && error.code === "EACCES") throw error;
+    return undefined;
+  }
+}
+
+function findSessionRelPath(registry: OmOSourceRegistry, sourceId: string, sessionId: string): string {
+  const { canonicalPath: sessionsRoot } = registry.resolveWithin(sourceId, "sessions");
+  if (!existsSync(sessionsRoot) || !statSync(sessionsRoot).isDirectory()) {
+    throw new DashboardSourceError("ENOENT", `sessions directory missing inside OmO root (${sourceId})`, {
+      sourceId,
+      path: "sessions",
+    });
+  }
+  const suffix = `_${sessionId}.jsonl`;
+  const exact = `${sessionId}.jsonl`;
+  const candidates: { readonly rel: string; readonly mtimeMs: number }[] = [];
+  const visitDir = (relDir: string, depth: number): void => {
+    const { canonicalPath } = registry.resolveWithin(sourceId, relDir);
+    for (const entry of readdirSync(canonicalPath, { withFileTypes: true })) {
+      const rel = `${relDir}/${entry.name}`;
+      if (entry.isDirectory()) {
+        if (depth < 2) visitDir(rel, depth + 1);
+        continue;
+      }
+      if (!entry.name.endsWith(".jsonl")) continue;
+      if (entry.name !== exact && !entry.name.endsWith(suffix)) continue;
+      const checked = registry.resolveWithin(sourceId, rel);
+      const stat = statSync(checked.canonicalPath);
+      if (stat.isFile()) candidates.push({ rel: checked.relativePath, mtimeMs: stat.mtimeMs });
+    }
+  };
+  visitDir("sessions", 0);
+  if (candidates.length === 0) {
+    throw new DashboardSourceError("ENOENT", `session file for ${sessionId} not found inside OmO root (${sourceId})`, {
+      sourceId,
+      path: `sessions/*/${exact}`,
+    });
+  }
+  candidates.sort((a, b) => b.mtimeMs - a.mtimeMs || b.rel.localeCompare(a.rel));
+  const best = candidates[0];
+  if (best === undefined) {
+    throw new DashboardSourceError("ENOENT", `session file for ${sessionId} not found`, { sourceId });
+  }
+  return best.rel;
+}
+
+export interface ResolveDashboardTargetInput {
+  readonly sourceId: string;
+  readonly sessionId?: string | undefined;
+  readonly sessionRelPath?: string | undefined;
+  readonly selectedLeafId?: string | undefined;
+  readonly dagRelPaths?: readonly string[] | undefined;
+  readonly dagDirRelPath?: string | undefined;
+  readonly workerRelPaths?: readonly string[] | undefined;
+  readonly workersDirRelPath?: string | undefined;
+  readonly collabRelPath?: string | undefined;
+  readonly advisorRelPath?: string | undefined;
+}
+
+export function resolveDashboardTarget(
+  registry: OmOSourceRegistry,
+  input: ResolveDashboardTargetInput,
+): DashboardProjectionTarget {
+  registry.requireSource(input.sourceId);
+  const sessionRelPath =
+    input.sessionRelPath !== undefined && input.sessionRelPath !== ""
+      ? input.sessionRelPath
+      : input.sessionId !== undefined && input.sessionId !== ""
+        ? findSessionRelPath(registry, input.sourceId, input.sessionId)
+        : (() => {
+            throw new DashboardSourceError("INVALID_PATH", "subscribe requires sessionRelPath or sessionId", {
+              sourceId: input.sourceId,
+            });
+          })();
+  const selectedLeafId =
+    input.selectedLeafId !== undefined && input.selectedLeafId !== "" ? input.selectedLeafId : LATEST_LEAF_ID;
+  const dagDirRelPath = input.dagDirRelPath ?? optionalDirRelPath(registry, input.sourceId, "dag");
+  const workersDirRelPath = input.workersDirRelPath ?? optionalDirRelPath(registry, input.sourceId, "workers");
+  const collabRelPath =
+    input.collabRelPath ?? optionalFileRelPath(registry, input.sourceId, "coordination-activity.jsonl");
+  const advisorRelPath =
+    input.advisorRelPath ?? optionalFileRelPath(registry, input.sourceId, "oracle-advisor/events.jsonl");
+  return {
+    registry,
+    sourceId: input.sourceId,
+    sessionRelPath,
+    selectedLeafId,
+    dagRelPaths: input.dagRelPaths,
+    dagDirRelPath,
+    workerRelPaths: input.workerRelPaths,
+    workersDirRelPath,
+    collabRelPath,
+    advisorRelPath,
   };
 }
 
