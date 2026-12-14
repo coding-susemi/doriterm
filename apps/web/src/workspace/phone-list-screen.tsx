@@ -21,8 +21,11 @@ import { TerminalsLoadError } from "./terminals-load-error.tsx";
 import { restorable } from "../sessions/restorable.ts";
 import { useMachinesContext } from "./use-machines.ts";
 
-/** The lists this screen draws; Devices and Sessions are panes, drawn in the phone's pane frame (phone-pane-screen.tsx). */
-const PHONE_TITLE: Readonly<Partial<Record<PhoneSection, string>>> = { agents: "Agents", spaces: "Spaces" };
+function phoneTitle(section: PhoneSection, tWorkspace: ReturnType<typeof useWorkspaceT>): string | undefined {
+  if (section === "agents") return tWorkspace("phoneHeader.agents");
+  if (section === "spaces") return tWorkspace("phoneTabBar.spaces");
+  return undefined;
+}
 
 export interface PhoneListScreenProps {
   readonly connection: HcConnection;
@@ -81,7 +84,7 @@ export function PhoneListScreen(props: PhoneListScreenProps) {
         data-phone-top
         className="flex h-[calc(3.75rem+var(--safe-top))] shrink-0 items-center gap-2 bg-sidebar pt-(--safe-top) pr-4 pl-[var(--titlebar-inset-start,1rem)]"
       >
-        <h1 className="flex-1 text-2xl font-bold tracking-tight text-foreground">{PHONE_TITLE[section]}</h1>
+        <h1 className="flex-1 text-2xl font-bold tracking-tight text-foreground">{phoneTitle(section, tWorkspace)}</h1>
         {section === "agents" && restorableCount > 0 ? (
           <Button variant="secondary" className="h-11 rounded-full" onClick={() => onSection("sessions")}>
             <History aria-hidden className="size-4" />

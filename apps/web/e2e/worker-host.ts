@@ -1,6 +1,7 @@
 // Each Playwright worker runs its own e2e host (host.ts): its own port, hc session, core and added machine, so specs
 // that count the core's terminals never see another worker's. The playwright runner is Node, so this uses child_process.
 import { type ChildProcess, spawn } from "node:child_process";
+import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname } from "node:path";
 import { E2E_LAYOUT_PORT, E2E_SLOT, E2E_WEB_PORT, hostEnvOf, hostPortOf } from "./config.ts";
@@ -131,8 +132,19 @@ export async function startWorkerHost(): Promise<() => Promise<void>> {
     } catch (error) {
       failures.push(error instanceof Error ? error.message : String(error));
     }
-    child.kill("SIGTERM");
-    await exited;
+    if (process.platform === "win32") {
+      try {
+        writeFileSync(`${hostEnvOf(port)}.stop`, "");
+      } catch {
+        child.kill("SIGTERM");
+      }
+      const timer = setTimeout(() => child.kill("SIGTERM"), 15_000);
+      await exited;
+      clearTimeout(timer);
+    } else {
+      child.kill("SIGTERM");
+      await exited;
+    }
     const left = await coresLeftUnder(dir);
     record({ kind: "cores", where: WHERE, left });
     if (left.length > 0) failures.push(`hc processes left by the e2e host (${WHERE}):\n  ${left.join("\n  ")}`);

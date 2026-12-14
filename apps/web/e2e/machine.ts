@@ -1,10 +1,11 @@
 // A second hc core added to the e2e core with `hc machine add --via`. Its dial reads a switch file, so a spec can turn
 // the machine off (the dial fails) or make it ask for a login (the dial prints ssh's refusal) with the page open.
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { E2E_MACHINE_DIR } from "./config.ts";
 import { startMachineHost } from "./machine-host.ts";
+import { ENV_BIN, hcSocketForSession, SH_BIN } from "./shell-env.ts";
 
 export const MACHINE_NAME = "build-box";
 /** Holds `off` or `login`, or `slow` for a dial that answers late; absent means the machine answers. */
@@ -15,10 +16,10 @@ export const MACHINE_ENV = join(E2E_MACHINE_DIR, "env.json");
 export const MACHINE_LINE_PID = join(E2E_MACHINE_DIR, "line.pid");
 /** One line per `slow` dial, written before it sleeps: its pid, so a spec can tell a dial is still on its way. */
 export const MACHINE_DIALING = join(E2E_MACHINE_DIR, "dialing");
-const MACHINE_CONNECT = fileURLToPath(new URL("./machine-connect.ts", import.meta.url));
+const MACHINE_VIA = fileURLToPath(new URL("./machine-via.ts", import.meta.url));
 
 const agent = (state: string, msg: string, line: string): string[] => [
-  "sh",
+  SH_BIN,
   "-c",
   `printf '\\033]7501;state=${state}:msg=${btoa(msg)}\\033\\\\'; printf '%s\\n' '${line}'; exec sleep 3600`,
 ];
@@ -45,7 +46,7 @@ export const DEMO_MACHINE: MachineSpec = {
       args: ["--name", "plan", "--label", "space=infra"],
       argv: agent("working", "terraform plan", "Refreshing state"),
     },
-    { args: ["--name", "logs", "--label", "space=infra"], argv: ["env", "PS1=$ ", "sh"] },
+    { args: ["--name", "logs", "--label", "space=infra"], argv: [ENV_BIN, "PS1=$ ", SH_BIN] },
   ],
 };
 
@@ -54,20 +55,9 @@ export const DEMO_MACHINE: MachineSpec = {
  * the switch for a moment before its line starts, as a dial on a loaded runner is, and records its pid in `dialing` first.
  */
 export function viaCommand(own: Readonly<Record<string, string>>, spec: MachineSpec): string {
-  const env = Object.entries(own)
-    .map(([key, value]) => `${key}="${value}"`)
-    .join(" ");
-  const refusals = [
-    // The machine's stop removes its dir first so new dials are refused before they try the socket.
-    `[ -d "${spec.dir}" ] || { echo "${spec.name} is stopped" >&2; exit 1; }`,
-    `m=$(cat "${join(spec.dir, "switch")}" 2>/dev/null)`,
-    `[ "$m" = off ] && { echo "${spec.name} is switched off" >&2; exit 1; }`,
-    `[ "$m" = login ] && { echo "Permission denied (publickey,password)." >&2; exit 255; }`,
-    // A held dial checks again once it wakes: the machine may have stopped while it slept (#2158).
-    `[ "$m" = slow ] && { echo $$ >> "${join(spec.dir, "dialing")}"; sleep 10; [ -d "${spec.dir}" ] || { echo "${spec.name} is stopped" >&2; exit 1; }; }`,
-  ];
-  // Ignore the appended hc connect command: an admitted dial can be paused here until after stop (#2525).
-  return `sh -c '${refusals.join("; ")}; echo $$ >> "${MACHINE_LINE_PID}"; exec env ${env} bun "${MACHINE_CONNECT}"' sh`;
+  const bunBin = process.env["BUN_BIN"] ?? (typeof Bun !== "undefined" ? process.execPath : "bun");
+  const socketPath = own["HC_SOCKET"] ?? "";
+  return `"${bunBin}" "${MACHINE_VIA}" "${spec.dir}" "${spec.name}" "${socketPath}" "${MACHINE_LINE_PID}"`;
 }
 
 /** Starts each seed with `hc run --bg` in `cwd`. */
@@ -202,8 +192,8 @@ export async function addMachine(
     HC_SESSION: session,
     XDG_STATE_HOME: join(root, "state"),
     XDG_RUNTIME_DIR: join(root, "run"),
-    HC_SOCKET: join(root, "c.sock"),
-    PATH: `${dirname(hc)}:${env["PATH"] ?? "/usr/bin:/bin"}`,
+    HC_SOCKET: hcSocketForSession(session, root),
+    PATH: `${dirname(hc)}${delimiter}${env["PATH"] ?? "/usr/bin:/bin"}`,
   };
   const coreDir = join(own.XDG_STATE_HOME, "herdr-core", session);
   mkdirSync(coreDir, { recursive: true });

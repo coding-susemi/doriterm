@@ -2,6 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { MACHINE_NAME } from "./machine.ts";
 import { hcOn } from "./machine-switch.ts";
+import { ENV_BIN, SH_BIN } from "./shell-env.ts";
 
 /**
  * The argv of a stand-in agent a spec types into: it prints a `$ ` prompt and runs each line it is sent, so a typed
@@ -10,13 +11,13 @@ import { hcOn } from "./machine-switch.ts";
  * shell is back in the foreground (an agent exited to the shell, herdr-core #166): a report typed into a plain `sh`
  * would be gone again on hc's next foreground check, while an agent's status stays until it reports another (#2133).
  */
-export const AGENT_SHELL = ["sh", "-c", `while printf '$ ' && IFS= read -r line; do eval "$line"; done`] as const;
+export const AGENT_SHELL = [SH_BIN, "-c", `while printf '$ ' && IFS= read -r line; do eval "$line"; done`] as const;
 
 /**
  * AGENT_SHELL that first reports `state=idle` over OSC 7501: a prompt that is an Agents row. The Agents list lists only
  * terminals running an agent, never a bare shell (#3408), so a spec that opens its terminal from that list starts this.
  */
-export const IDLE_SHELL = ["sh", "-c", `printf '\\033]7501;state=idle\\033\\\\'; ${AGENT_SHELL[2]}`] as const;
+export const IDLE_SHELL = [SH_BIN, "-c", `printf '\\033]7501;state=idle\\033\\\\'; ${AGENT_SHELL[2]}`] as const;
 
 /** A program that reports `state` over OSC 7501 and then waits, started straight on one core. */
 export function startAgent(
@@ -30,7 +31,7 @@ export function startAgent(
   // without its command args and clear the status as if the agent had returned to an interactive prompt (#2710).
   const report = `printf '\\033]7501;state=${state}\\033\\\\'; sleep 600; :`;
   const from = parent === undefined ? [] : ["--parent", parent];
-  return run(core, [...from, "--name", name, "--label", `space=${space}`], ["sh", "-c", report]);
+  return run(core, [...from, "--name", name, "--label", `space=${space}`], [SH_BIN, "-c", report]);
 }
 
 /** `hc run --bg` with these options and program on one core, and the address it answers with. */
@@ -41,7 +42,7 @@ function run(core: "host" | "machine", options: readonly string[], argv: readonl
   return String(started.address);
 }
 
-const PLAIN_SHELL = ["env", "PS1=$ ", "sh"] as const;
+const PLAIN_SHELL = [ENV_BIN, "PS1=$ ", SH_BIN] as const;
 
 /** A plain shell with a neutral prompt, started straight on one core. It is no Agents row (#3408). */
 export function startShell(core: "host" | "machine", name: string): string {

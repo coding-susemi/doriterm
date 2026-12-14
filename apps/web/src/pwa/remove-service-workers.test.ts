@@ -34,4 +34,18 @@ describe("removeServiceWorkers", () => {
   test("does nothing where the APIs are missing", async () => {
     expect(await removeServiceWorkers({})).toEqual({ workers: 0, caches: 0 });
   });
+
+  test("treats an unsupported document origin as having no registrations", async () => {
+    const error = new Error("The document is in an invalid state.");
+    error.name = "InvalidStateError";
+    expect(
+      await removeServiceWorkers({
+        serviceWorker: {
+          getRegistrations: async () => {
+            throw error;
+          },
+        },
+      }),
+    ).toEqual({ workers: 0, caches: 0 });
+  });
 });

@@ -1,9 +1,10 @@
 // A doriface-host beside the second core, as a mesh member runs one beside its own: it writes that machine's facts
 // (the agent skill status) on that core and answers what clients ask there, with its own HOME so no real agent skill
 // directory is touched.
-import { mkdirSync } from "node:fs";
+import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { E2E_TOKEN } from "./config.ts";
+import { createShortWinHostStateDir } from "./shell-env.ts";
 
 const LISTENING_WITHIN_MS = 30_000;
 
@@ -52,14 +53,24 @@ export async function startMachineHost(
 ): Promise<() => Promise<void>> {
   const home = join(root, "home");
   mkdirSync(home, { recursive: true });
+  const hostStateDir = createShortWinHostStateDir(`m-${session.slice(-6)}`);
   const cli = join(import.meta.dir, "../../host/src/cli.ts");
   const host = Bun.spawn(
     ["bun", cli, "--listen", "127.0.0.1:0", "--hc", hc, "--session", session, "--token", E2E_TOKEN, "--no-relay"],
-    { env: { ...env, HOME: home }, stdout: "ignore", stderr: "pipe" },
+    {
+      env: {
+        ...env,
+        HOME: home,
+        ...(hostStateDir === undefined ? {} : { DORIFACE_HOST_STATE_DIR: hostStateDir }),
+      },
+      stdout: "ignore",
+      stderr: "pipe",
+    },
   );
   const stop = async (): Promise<void> => {
     host.kill("SIGTERM");
     await host.exited;
+    if (hostStateDir !== undefined) rmSync(hostStateDir, { recursive: true, force: true });
   };
   try {
     const url = await listeningUrl(host.stderr);

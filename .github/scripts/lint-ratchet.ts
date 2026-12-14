@@ -100,6 +100,30 @@ const BASELINE = ".github/scripts/lint-ratchet.baseline.json";
 const run = (root: string, command: string, args: readonly string[]) =>
   NodeChildProcess.spawnSync(command, args, { cwd: root, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
 
+/**
+ * The characters a batch's file list may spend, leaving room for the flags and the executable's own path under the
+ * Windows limit of 32,767 characters (the tighter of the platforms this gate runs on).
+ */
+export const ARGV_BUDGET = 24_000;
+
+/** `files` in batches whose joined paths fit ARGV_BUDGET, so every batch's command line stays spawnable. */
+export const argvBatches = (files: readonly string[]): string[][] => {
+  const batches: string[][] = [];
+  let batch: string[] = [];
+  let used = 0;
+  for (const file of files) {
+    if (batch.length > 0 && used + file.length + 3 > ARGV_BUDGET) {
+      batches.push(batch);
+      batch = [];
+      used = 0;
+    }
+    batch.push(file);
+    used += file.length + 3;
+  }
+  if (batch.length > 0) batches.push(batch);
+  return batches;
+};
+
 // A diagnostic with no rule code is a parse error: that file's findings cannot be counted. A file
 // oxlint was given but did not lint (`skipped`) cannot be counted either.
 type Lint = { readonly counts: Counts; readonly unparsed: readonly string[]; readonly skipped: number };
@@ -112,9 +136,9 @@ export const lint = (root: string): Lint => {
     .filter((file) => NodeFS.existsSync(NodePath.join(root, file)));
   const diagnostics: Diagnostic[] = [];
   let skipped = 0;
-  // Batches keep each argv under the OS limit.
-  for (let start = 0; start < files.length; start += 2000) {
-    const batch = files.slice(start, start + 2000);
+  // A batch must keep its argv under the OS limit, and that limit is the platform's: Windows caps a command line at
+  // 32,767 characters, where 2000 long paths reach 74,000 and spawn fails with ENAMETOOLONG (status null).
+  for (const batch of argvBatches(files)) {
     // --no-ignore: no .eslintignore entry, --ignore-path or --ignore-pattern may hide a file and drop
     // its counts silently. The ratchet's only exclusions are its own file filter above.
     const result = run(root, NodePath.join(root, "node_modules/.bin/oxlint"), [

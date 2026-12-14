@@ -4,7 +4,7 @@
 // host this run started is stopped here too, and any hc process it had to stop fails the run (#251); a stop this run
 // could not confirm is reported as infrastructure, never as a failed test (#1412).
 import { execFileSync } from "node:child_process";
-import { type FSWatcher, existsSync, readFileSync, rmSync, watch } from "node:fs";
+import { type FSWatcher, existsSync, readFileSync, rmSync, watch, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { sweepRunDir } from "@doriface/host/testing/run-dir";
 import type { FullConfig } from "@playwright/test";
@@ -27,10 +27,19 @@ async function stopHost(file: string): Promise<string> {
   const { hc, env, pid } = readSavedEnv(file);
   const session = env["HC_SESSION"] ?? "?";
   if (pid !== undefined && alive(pid)) {
-    process.kill(pid, "SIGTERM");
+    if (process.platform === "win32") {
+      try {
+        writeFileSync(`${file}.stop`, "");
+      } catch {
+        process.kill(pid, "SIGTERM");
+      }
+    } else {
+      process.kill(pid, "SIGTERM");
+    }
     const deadline = Date.now() + STOP_WITHIN_MS;
     // oxlint-disable-next-line no-await-in-loop -- waits for the host's own shutdown, which stops its cores
     while (alive(pid) && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 200));
+    if (alive(pid)) process.kill(pid, "SIGTERM");
   }
   if (existsSync(file)) {
     // The host is gone without its shutdown: stop its core directly, as host.ts would have.
@@ -139,7 +148,15 @@ export async function stopLayoutHost(
   const withinMs = options.withinMs ?? LAYOUT_STOP_WITHIN_MS;
   const pid = host.pid;
   if (pid !== undefined && alive(pid)) {
-    process.kill(pid, "SIGTERM");
+    if (process.platform === "win32") {
+      try {
+        writeFileSync(`${envFile}.stop`, "");
+      } catch {
+        process.kill(pid, "SIGTERM");
+      }
+    } else {
+      process.kill(pid, "SIGTERM");
+    }
     if (!(await exited(pid, options.stoppedFile ?? E2E_LAYOUT_STOPPED, withinMs))) {
       return {
         left: [],

@@ -2454,3 +2454,46 @@ export const KOREAN_SPACE_WEBKIT_ORDERS: readonly RecordedTyping[] = [
     bytes: "20 ed 95 9c 0d",
   },
 ];
+
+/**
+ * Models of the #3788 boundary, not device recordings: the previous syllable has already reached the program, then the
+ * period comes in either browser's order and a new syllable starts after it. The late `요` of the WebKit order must not
+ * survive as a syllable of its own (#3789).
+ */
+export function afterPeriodSteps(order: "Chromium" | "WebKit"): RecordedStep[] {
+  const steps: RecordedStep[] = [];
+  const update = (data: string): void => {
+    steps.push(
+      { kind: "compositionupdate", data },
+      { kind: "edit", inputType: "insertCompositionText", data, composing: true, from: 0, to: 1 },
+    );
+  };
+  const syllable = (keys: string, jamo: string, edits: string[], finish = true): void => {
+    for (const [index, data] of edits.entries()) {
+      const key = jamo.charAt(index);
+      const code = `Key${keys.charAt(index)}`;
+      steps.push({ kind: "keydown", key, code, keyCode: 229, composing: index > 0 });
+      if (index === 0) steps.push({ kind: "compositionstart" });
+      update(data);
+      const ended = finish && index === edits.length - 1;
+      if (ended) steps.push({ kind: "compositionend", data });
+      steps.push({ kind: "keyup", key, code, keyCode: keys.charCodeAt(index), composing: !ended });
+    }
+  };
+  syllable("QKS", "ㅂㅏㄴ", ["ㅂ", "바", "반"]);
+  syllable("RK", "ㄱㅏ", ["ㄱ", "가"]);
+  syllable("DNJ", "ㅇㅜㅓ", ["ㅇ", "우", "워"]);
+  syllable("DY", "ㅇㅛ", ["ㅇ", "요"], false);
+  const period = { key: ".", code: "Period" };
+  if (order === "Chromium") {
+    steps.push({ kind: "keydown", ...period, keyCode: 229, composing: true });
+    update("요.");
+    steps.push({ kind: "compositionend", data: "요." });
+  } else {
+    steps.push({ kind: "compositionend", data: "요" });
+    steps.push({ kind: "keydown", ...period, keyCode: 229, composing: false });
+    steps.push({ kind: "edit", inputType: "insertText", data: ".", composing: false, from: 0, to: 0 });
+  }
+  steps.push({ kind: "keyup", ...period, keyCode: 190, composing: false });
+  return steps;
+}

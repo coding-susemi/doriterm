@@ -1,6 +1,7 @@
 // Names, titles, paths and messages at their longest, in Korean and unbroken, for the layout spec's host.
 import { E2E_LAYOUT_MACHINE_DIR } from "./config.ts";
 import type { MachineSpec, Seed } from "./machine.ts";
+import { SH_BIN } from "./shell-env.ts";
 
 export const LAYOUT_CORE = "개발팀 공용 빌드 서버 · 아주 긴 호스트 이름을 가진 워크스테이션 studio-workstation-long";
 /** hc caps machine names at 32 characters of a-z 0-9 - _ . */
@@ -15,7 +16,7 @@ const b64 = (text: string): string => Buffer.from(text).toString("base64");
 function program(title: string, state?: string, msg?: string): string[] {
   const osc = state === undefined ? "" : `printf '\\033]7501;state=${state}:msg=${b64(msg ?? "")}\\033\\\\'; `;
   const titled = title === "" ? "" : `printf '\\033]2;%s\\007' '${title}'; `;
-  return ["sh", "-c", `${titled}${osc}printf '%s\\n' '$ '; exec sleep 3600`];
+  return [SH_BIN, "-c", `${titled}${osc}printf '%s\\n' '$ '; exec sleep 3600`];
 }
 
 const space = (name: string): string[] => ["--label", `space=${name}`];

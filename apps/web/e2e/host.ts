@@ -1,9 +1,9 @@
 // Starts doriface-host in loopback dev mode on a scratch hc session; stops the core and deletes its state on exit.
 // `bun e2e/host.ts layout` starts the layout spec's host instead: long names, titles and paths on another port.
 import { recordLeft, stopRunProcesses } from "@doriface/host/testing/run-cores";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, watch, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import {
   E2E_HOST_ENV,
   E2E_HOST_PORT,
@@ -21,7 +21,7 @@ import { watchParentDeath } from "./parent-death.ts";
 import { seedMeshDoc } from "./mesh-doc.ts";
 import { writeSavedEnv } from "./saved-env.ts";
 import { seed } from "./seed.ts";
-import { shellEnv } from "./shell-env.ts";
+import { createShortWinHostStateDir, hcSocketForSession, shellEnv, withGitToolPath } from "./shell-env.ts";
 
 const layout = process.argv[2] === "layout";
 const port = layout ? E2E_LAYOUT_PORT : E2E_HOST_PORT;
@@ -37,11 +37,13 @@ const own = {
   XDG_RUNTIME_DIR: join(dir, "run"),
   // hc's config and templates (`herdr-core/templates`) of this run alone, never the account's: a spec adds templates here.
   XDG_CONFIG_HOME: join(dir, "config"),
-  HC_SOCKET: join(dir, "c.sock"),
+  HC_SOCKET: hcSocketForSession(session, dir),
 };
+const hostStateDir = createShortWinHostStateDir(layout ? "l" : String(port));
 const env = {
-  ...process.env,
+  ...withGitToolPath(process.env),
   ...own,
+  ...(hostStateDir === undefined ? {} : { DORIFACE_HOST_STATE_DIR: hostStateDir }),
   // A plain shell and a neutral core name keep captures free of this machine's identity.
   ...shellEnv(dir),
 };
@@ -59,6 +61,8 @@ writeFileSync(
 // The pid lets the run's leftover check stop a host that outlived its worker. The main host's file is saved again with
 // `ready` once setup has finished: a worker waits for that, so the core it first sees already holds every seed (#226).
 const savedEnv = layout ? E2E_LAYOUT_ENV : E2E_HOST_ENV;
+const stopFile = `${savedEnv}.stop`;
+rmSync(stopFile, { force: true });
 if (layout) {
   rmSync(E2E_LAYOUT_LEFT, { force: true });
   rmSync(E2E_LAYOUT_STOPPED, { force: true });
@@ -101,6 +105,10 @@ async function stopCore(): Promise<void> {
  * teardown (leftover-hosts.ts), which stops this host first and fails the run on any (#251).
  */
 async function stopLeftovers(): Promise<void> {
+  if (process.platform !== "linux" && process.platform !== "darwin") {
+    writeFileSync(E2E_LAYOUT_LEFT, "[]");
+    return;
+  }
   await recordLeft(dir);
   const left = await stopRunProcesses({ mark: crypto.randomUUID(), dir });
   writeFileSync(E2E_LAYOUT_LEFT, JSON.stringify(left.map(({ pid, command }) => ({ pid, command }))));
@@ -128,11 +136,24 @@ async function shutdown(code = 0): Promise<void> {
     writeFileSync(E2E_LAYOUT_STOPPED, JSON.stringify({ pid: process.pid }));
   }
   rmSync(savedEnv, { force: true });
+  rmSync(stopFile, { force: true });
   rmSync(dir, { recursive: true, force: true });
+  if (hostStateDir !== undefined) rmSync(hostStateDir, { recursive: true, force: true });
   process.exit(code);
 }
 process.once("SIGTERM", () => void shutdown());
 process.once("SIGINT", () => void shutdown());
+if (process.platform === "win32") {
+  const stopOnFile = () => {
+    if (existsSync(stopFile)) void shutdown();
+  };
+  try {
+    watch(dirname(stopFile), stopOnFile).unref();
+  } catch {
+    // Fallback timer below still observes the stop file.
+  }
+  setInterval(stopOnFile, 100).unref();
+}
 // A killed run sends this host nothing: Playwright SIGKILLs what it started, so the core and the ports it holds would
 // outlive the run and block the next one (#693). Watching the parent's identity, rather than waiting for a signal,
 // lets it stop itself. Not ppid === 1: under a subreaper or a container init the host reparents to something else.

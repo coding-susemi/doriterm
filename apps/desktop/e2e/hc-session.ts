@@ -36,7 +36,7 @@ export function scratchHcSession(hc = process.env["HC_BIN"]): {
     HC_SESSION: name,
     XDG_STATE_HOME: join(dir, "state"),
     XDG_RUNTIME_DIR: join(dir, "run"),
-    HC_SOCKET: join(dir, "c.sock"),
+    HC_SOCKET: process.platform === "win32" ? `\\\\.\\pipe\\doriface-e2e-${name}` : join(dir, "c.sock"),
   };
   // A neutral core name, so the status bar does not show this machine's name in screenshots.
   const coreDir = join(env.XDG_STATE_HOME, "herdr-core", name);

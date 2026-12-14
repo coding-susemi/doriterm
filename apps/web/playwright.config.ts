@@ -75,7 +75,8 @@ export default defineConfig({
     {
       // Only layout.e2e.ts reads this host, and a file's tests run in one worker, so the workers can share it.
       // A capture needs no second machine, and adding one inside a container fails: the capture command sets this.
-      command: `${process.env["E2E_SKIP_MACHINE"] === "1" ? "E2E_SKIP_MACHINE=1 " : ""}bun e2e/host.ts layout`,
+      command: "bun e2e/host.ts layout",
+      env: process.env["E2E_SKIP_MACHINE"] === "1" ? { E2E_SKIP_MACHINE: "1" } : {},
       url: `http://127.0.0.1:${E2E_LAYOUT_PORT}/healthz`,
       reuseExistingServer: false,
       gracefulShutdown: { signal: "SIGTERM", timeout: 10_000 },
@@ -85,7 +86,11 @@ export default defineConfig({
       // The restore specs stand up their own restore route, so this build offers passkey restore (passkey.ts).
       // --bypass-lock: Vite 8.4 refuses a second build or preview of the same project while one runs, but each run builds
       // into its own WEB_OUT and serves its own port, so two runs in one checkout share nothing (#37, e2e-two-runs.ts).
-      command: `${process.env["E2E_WEB_MODE"] === "development" ? "NODE_ENV=development " : ""}VITE_PASSKEY_RESTORE=1 bunx --bun vite build --bypass-lock --outDir ${WEB_OUT} --emptyOutDir && bunx --bun vite preview --bypass-lock --outDir ${WEB_OUT} --host 127.0.0.1 --port ${E2E_WEB_PORT} --strictPort`,
+      command: `bunx --bun vite build --bypass-lock --outDir ${WEB_OUT} --emptyOutDir && bunx --bun vite preview --bypass-lock --outDir ${WEB_OUT} --host 127.0.0.1 --port ${E2E_WEB_PORT} --strictPort`,
+      env: {
+        VITE_PASSKEY_RESTORE: "1",
+        ...(process.env["E2E_WEB_MODE"] === "development" ? { NODE_ENV: "development" } : {}),
+      },
       url: `http://127.0.0.1:${E2E_WEB_PORT}`,
       reuseExistingServer: false,
       timeout: 120_000,

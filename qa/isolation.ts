@@ -148,6 +148,17 @@ const USER_DATA_FLAG = "--user-data-dir";
 
 /** Electron, a packaged Doriterm binary, or anything run from the desktop app. */
 export function isDesktopCommand(command: readonly string[]): boolean {
+  const isBuildOrRunner = command.some((argument) => {
+    const normalized = argument.replaceAll("\\", "/").toLowerCase();
+    return (
+      normalized === "test:e2e" ||
+      normalized === "build" ||
+      normalized === "build:web" ||
+      normalized === "build:host" ||
+      normalized.split("/").includes("playwright")
+    );
+  });
+  if (isBuildOrRunner) return false;
   return command.some((argument) => {
     const normalized = argument.replaceAll("\\", "/").toLowerCase();
     const segments = normalized.split("/");

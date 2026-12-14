@@ -2,6 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 import { expect, openNewTerminal, test } from "./fixtures.ts";
 import {
   type RecordedStep,
+  afterPeriodSteps,
   KOREAN_RACE_ORDERS,
   KOREAN_SPACE_RECORDINGS,
   KOREAN_SPACE_WEBKIT_ORDERS,
@@ -30,46 +31,6 @@ for (const recording of [...KOREAN_SPACE_RECORDINGS, ...KOREAN_SPACE_WEBKIT_ORDE
   });
 }
 
-// Models of the #3788 boundary, not device recordings. Follow the two orders above for the ending key,
-// then the late insertText order from #2640. Here the previous syllable has already reached the program.
-function afterPeriod(order: "Chromium" | "WebKit"): RecordedStep[] {
-  const steps: RecordedStep[] = [];
-  function update(data: string) {
-    steps.push(
-      { kind: "compositionupdate", data },
-      { kind: "edit", inputType: "insertCompositionText", data, composing: true, from: 0, to: 1 },
-    );
-  }
-  function syllable(keys: string, jamo: string, edits: string[], finish = true) {
-    for (const [index, data] of edits.entries()) {
-      const key = jamo.charAt(index);
-      const code = "Key" + keys.charAt(index);
-      steps.push({ kind: "keydown", key, code, keyCode: 229, composing: index > 0 });
-      if (index === 0) steps.push({ kind: "compositionstart" });
-      update(data);
-      const ended = finish && index === edits.length - 1;
-      if (ended) steps.push({ kind: "compositionend", data });
-      steps.push({ kind: "keyup", key, code, keyCode: keys.charCodeAt(index), composing: !ended });
-    }
-  }
-  syllable("QKS", "ㅂㅏㄴ", ["ㅂ", "바", "반"]);
-  syllable("RK", "ㄱㅏ", ["ㄱ", "가"]);
-  syllable("DNJ", "ㅇㅜㅓ", ["ㅇ", "우", "워"]);
-  syllable("DY", "ㅇㅛ", ["ㅇ", "요"], false);
-  const period = { key: ".", code: "Period" };
-  if (order === "Chromium") {
-    steps.push({ kind: "keydown", ...period, keyCode: 229, composing: true });
-    update("요.");
-    steps.push({ kind: "compositionend", data: "요." });
-  } else {
-    steps.push({ kind: "compositionend", data: "요" });
-    steps.push({ kind: "keydown", ...period, keyCode: 229, composing: false });
-    steps.push({ kind: "edit", inputType: "insertText", data: ".", composing: false, from: 0, to: 0 });
-  }
-  steps.push({ kind: "keyup", ...period, keyCode: 190, composing: false });
-  return steps;
-}
-
 async function readLine(page: Page, steps: RecordedStep[]): Promise<string> {
   const terminal = await openReader(page);
   await replay(terminal.getByRole("textbox"), steps);
@@ -86,7 +47,7 @@ for (const [order, late, expected] of [
 ] as const) {
   test(`${order} order: a late ${late} after the period gives ${expected} (#3788)`, async ({ page }) => {
     const line = await readLine(page, [
-      ...afterPeriod(order),
+      ...afterPeriodSteps(order),
       { kind: "keydown", key: "ㄱ", code: "KeyR", keyCode: 229, composing: false },
       { kind: "compositionstart" },
       { kind: "compositionupdate", data: "ㄱ" },
@@ -104,7 +65,7 @@ for (const [order, late, expected] of [
 }
 
 test("a new composition, paste and dead key after a period all reach the terminal (#3788)", async ({ page }) => {
-  const steps = afterPeriod("Chromium");
+  const steps = afterPeriodSteps("Chromium");
   for (const data of ["요", "かな", "你好"]) {
     steps.push(
       { kind: "compositionstart" },
@@ -126,7 +87,7 @@ test("a new composition, paste and dead key after a period all reach the termina
 
 test("an input-only paste may repeat the syllable and period verbatim (#3788)", async ({ page }) => {
   const line = await readLine(page, [
-    ...afterPeriod("WebKit"),
+    ...afterPeriodSteps("WebKit"),
     { kind: "edit", inputType: "insertFromPaste", data: "요.", composing: false, from: 0, to: 0 },
   ]);
   expect(line).toBe("반가워요.요.");

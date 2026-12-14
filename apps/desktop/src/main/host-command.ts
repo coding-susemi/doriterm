@@ -30,13 +30,16 @@ const isExecutable = (path: string): boolean => {
 /** Packaged builds ship a compiled doriface-host; a checkout runs the workspace source with bun. */
 export function hostCommand(context: HostContext): HostCommand {
   const override = context.env["DORIFACE_HOST_BIN"];
-  if (override !== undefined && override !== "") return { file: override, args: [] };
+  const bun = context.env["BUN_BIN"];
+  const bunBin = bun === undefined || bun === "" ? "bun" : bun;
+  if (override !== undefined && override !== "") {
+    return override.endsWith(".ts") ? { file: bunBin, args: [override] } : { file: override, args: [] };
+  }
   if (context.packaged) {
     return { file: join(context.resourcesPath, "bin", executable("doriface-host", context.platform)), args: [] };
   }
-  const bun = context.env["BUN_BIN"];
   return {
-    file: bun === undefined || bun === "" ? "bun" : bun,
+    file: bunBin,
     args: [join(context.appPath, "..", "host", "src", "cli.ts")],
   };
 }

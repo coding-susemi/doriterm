@@ -87,6 +87,11 @@ describe("isolateDesktopCommand", () => {
     const command = ["bun", "run", "typecheck"];
     expect(isolateDesktopCommand(command, isolation)).toEqual(command);
   });
+
+  test("leaves Playwright test:e2e runner commands alone while DORIFACE_QA_USER_DATA stays exported", () => {
+    const command = ["bun", "run", "--cwd", "apps/desktop", "test:e2e", "e2e/ko-menu.e2e.ts"];
+    expect(isolateDesktopCommand(command, isolation)).toEqual(command);
+  });
 });
 
 describe("hardenStateDirAcl", () => {
