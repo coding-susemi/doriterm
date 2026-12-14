@@ -1,8 +1,22 @@
 import { describe, expect, test } from "bun:test";
+import { prologueFor } from "./identity.ts";
+import { SessionKind } from "./kinds.ts";
 import { CloseCode } from "./link.ts";
+import { Handshake } from "./noise/handshake.ts";
+import { secureLink } from "./secure-link.ts";
 import type { SecureLink } from "./secured-link.ts";
-import type { MemoryEnd } from "./testing/memory-link.ts";
-import { codePairing, collect, connect, flush, settledError } from "./testing/secure-link-fixture.ts";
+import { rawStaticKey } from "./static-key.ts";
+import { memoryLinkPair, type MemoryEnd } from "./testing/memory-link.ts";
+import {
+  acceptAll,
+  codePairing,
+  collect,
+  connect,
+  device,
+  flush,
+  host,
+  settledError,
+} from "./testing/secure-link-fixture.ts";
 
 const HELLO = new TextEncoder().encode('{"jsonrpc":"2.0","id":0,"method":"hello","params":{"framed":true}}\n');
 const ANSWER = new TextEncoder().encode('{"jsonrpc":"2.0","id":0,"result":{"framed":true}}\n');
@@ -67,5 +81,33 @@ describe("an early answer before key confirmation (#1271)", () => {
     const paired = connect({ answerEarly, pairing: codePairing("laptop") });
     await Promise.all([paired.initiator, paired.responder]);
     expect(asked).toEqual([]);
+  });
+
+  test("stream: 'dashboard' rejects forged early bytes and pairing on responder with 4400", async () => {
+    const encoder = new TextEncoder();
+    const [clientEnd, serverEnd] = memoryLinkPair();
+    const closedCode = Promise.withResolvers<number | undefined>();
+    clientEnd.onClose((err) => closedCode.resolve(err && "code" in err ? (err.code as number) : undefined));
+    const responder = secureLink(serverEnd, {
+      role: "responder",
+      hostId: host.hostId,
+      staticKey: rawStaticKey(host.noise),
+      authorize: acceptAll,
+      lanUrls: [],
+    });
+    const hs = new Handshake({
+      pattern: "IK",
+      role: "initiator",
+      prologue: prologueFor(host.hostId, SessionKind.Session),
+      staticKey: rawStaticKey(device),
+      remoteStatic: host.noise.publicKey,
+    });
+    const msg1 = await hs.writeMessage(encoder.encode('{"v":1,"stream":"dashboard"}\nFORGED_EARLY'));
+    const frame = new Uint8Array(1 + msg1.byteLength);
+    frame[0] = SessionKind.Session;
+    frame.set(msg1, 1);
+    clientEnd.send(frame);
+    expect((await settledError(responder)).code).toBe(CloseCode.CryptoFailure);
+    expect(await closedCode.promise).toBe(CloseCode.CryptoFailure);
   });
 });

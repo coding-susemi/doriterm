@@ -14,7 +14,7 @@ import type { WSEvents } from "hono/ws";
 import { attachAfterRun } from "./attach-after-run.ts";
 import { checkHandshake } from "./auth.ts";
 import { bridge } from "./bridge.ts";
-import { acceptE2ee, type E2eeTransport } from "./e2ee/accept.ts";
+import { acceptE2ee, type E2eeTransport, serveDashboard } from "./e2ee/accept.ts";
 import { meshPeer } from "./e2ee/authorize.ts";
 import { firstLineRefusal, gateHello } from "./e2ee/first-line.ts";
 import { type E2eeWire, plaintextLink, WsByteLink } from "./e2ee/links.ts";
@@ -158,6 +158,15 @@ export function createGateway(options: GatewayOptions): Gateway {
     }
     if (secure.stream === "mcp") return serveMcp(secure);
     if (secure.stream === "attached") return serveAttached(secure);
+    if (secure.stream === "dashboard") {
+      serveDashboard(secure, {
+        sessions: e2ee.sessions,
+        policy: e2ee.policy,
+        mesh: e2ee.mesh,
+        serve: options.dashboard,
+      });
+      return;
+    }
     // A pairing session is not gated by authorize's session limit, yet the new device keeps it as its workspace.
     const room =
       secure.kind === SessionKind.Session ? undefined : requireWithin(e2ee.policy, "sessions", e2ee.sessions.count());

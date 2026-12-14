@@ -16,6 +16,7 @@ import {
 import { HELLO_REQUEST_LINE } from "@doriface/client";
 import type { SessionClass } from "@doriface/relay-client";
 import { type PlanPolicy, requireFeature, requireWithin } from "@doriface/policy";
+import type { DashboardLink } from "../dashboard/stream-codec.ts";
 import type { AuthorizeIndex } from "../mesh/authorize-index.ts";
 import type { DeviceStore } from "../state/devices.ts";
 import type { McpSwitch } from "../state/mcp-switch.ts";
@@ -304,3 +305,31 @@ function meshIndex(deps: E2eeDeps): { readonly index: AuthorizeIndex | undefined
 const REFUSED_CLAIM: Admission = { ok: false, code: CloseCode.UnknownDevice, reason: "no pairing claim" };
 
 export const REVOKED = { code: CloseCode.UnknownDevice, reason: "device revoked" } as const;
+
+export interface DashboardSessionController {
+  admitLimited(session: SecureLink, policy: PlanPolicy): boolean;
+  guardDashboard(session: SecureLink): DashboardLink;
+}
+
+/**
+ * Admits an authenticated `stream: "dashboard"` session under the plan's session cap, registers it for revocation,
+ * wraps it with `guardDashboard` (per-chunk `closeRevoked()` 4401 checks), and delegates to the dashboard handler.
+ */
+export function serveDashboard(
+  secure: SecureLink,
+  deps: {
+    readonly sessions: DashboardSessionController;
+    readonly policy: PlanPolicy;
+    readonly mesh?: MeshStore | undefined;
+    readonly serve?: ((link: DashboardLink, key: string) => void) | undefined;
+  },
+): void {
+  if (!deps.sessions.admitLimited(secure, deps.policy)) return;
+  if (deps.serve === undefined) {
+    secure.close(1011, "this host serves no dashboard stream");
+    return;
+  }
+  const key = base64urlEncode(secure.remoteStatic);
+  deps.mesh?.recordClientSession(key);
+  deps.serve(deps.sessions.guardDashboard(secure), key);
+}

@@ -1,6 +1,7 @@
 import { base64urlEncode, CloseCode, type SecureLink, SessionKind } from "@doriface/crypto";
 import { type PlanPolicy, requireWithin } from "@doriface/policy";
 import type { Link } from "../link.ts";
+import type { DashboardLink } from "../dashboard/stream-codec.ts";
 import type { PushLink } from "../push/push-stream.ts";
 import type { AuthorizeIndex } from "../mesh/authorize-index.ts";
 import type { DeviceStore } from "../state/devices.ts";
@@ -159,6 +160,21 @@ export class LiveSessions {
 
   guardMcp(session: SecureLink): PushLink {
     return this.guardPush(session);
+  }
+
+  /**
+   * Per-chunk revocation guard for `stream: "dashboard"` (`K-3`): checks authorization via `closeRevoked()` (4401)
+   * on EVERY incoming request and BEFORE EVERY outgoing frame, forwarding `availableWindow` for non-blocking slow-consumer drops.
+   */
+  guardDashboard(session: SecureLink): DashboardLink {
+    const allowed = this.#check(session);
+    return {
+      send: (bytes) => (allowed() ? session.send(bytes) : undefined),
+      onData: (handler) => session.onData((bytes) => (allowed() ? handler(bytes) : undefined)),
+      onClose: (handler) => session.onClose(handler),
+      close: (code, reason) => session.close(code, reason),
+      availableWindow: () => session.availableWindow?.(),
+    };
   }
 
   /**

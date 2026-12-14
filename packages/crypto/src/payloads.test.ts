@@ -8,6 +8,7 @@ import {
   fitLanUrls,
   MAX_EARLY_BYTES,
   PayloadError,
+  takesEarly,
 } from "./payloads.ts";
 
 const text = (bytes: Uint8Array): string => new TextDecoder().decode(bytes);
@@ -86,6 +87,19 @@ describe("handshake payloads: one JSON line, then raw stream bytes", () => {
     expect(() => encodeSessionHello(bytes("early"), "mcp")).toThrow("no early bytes");
     expect(() => decodeHello("IK", bytes('{"v":1,"stream":"mcp"}\nearly'))).toThrow("no early bytes");
     expect(() => decodeHello("IKpsk2", bytes('{"v":1,"name":"browser","stream":"mcp"}\n'))).toThrow(PayloadError);
+  });
+
+  test("dashboard is a session stream with takesEarly === false and is never a pairing stream", () => {
+    expect(takesEarly("dashboard")).toBe(false);
+    expect(text(encodeSessionHello(undefined, "dashboard"))).toBe('{"v":1,"stream":"dashboard"}\n');
+    expect(decodeHello("IK", bytes('{"v":1,"stream":"dashboard"}\n'))).toEqual({
+      kind: "session",
+      early: new Uint8Array(0),
+      stream: "dashboard",
+    });
+    expect(() => encodeSessionHello(bytes("early"), "dashboard")).toThrow("no early bytes");
+    expect(() => decodeHello("IK", bytes('{"v":1,"stream":"dashboard"}\nearly'))).toThrow("no early bytes");
+    expect(() => decodeHello("IKpsk2", bytes('{"v":1,"name":"browser","stream":"dashboard"}\n'))).toThrow(PayloadError);
   });
 
   test.each([

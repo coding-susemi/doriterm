@@ -62,10 +62,10 @@ function splitLine(payload: Uint8Array): {
  * machine member's line to a machine attached to this host's core over ssh or a via command: one name line, then the
  * machine's `hc connect` bytes.
  */
-export type Stream = "hc" | "mesh" | "push" | "roster" | "mcp" | "attached" | "restore-owner";
+export type Stream = "hc" | "mesh" | "push" | "roster" | "mcp" | "attached" | "restore-owner" | "dashboard";
 
-/** The mesh and push streams start with their own lines, so their message 1 carries no early bytes. */
-const takesEarly = (stream: Stream | undefined): boolean => stream === undefined || stream === "hc";
+/** The mesh, push, and dashboard streams start with their own lines, so their message 1 carries no early bytes. */
+export const takesEarly = (stream: Stream | undefined): boolean => stream === undefined || stream === "hc";
 
 const streamField = (stream: Stream | undefined): { readonly stream?: Stream } =>
   stream === undefined ? {} : { stream };
@@ -131,7 +131,8 @@ function streamOf(value: unknown, pairing: boolean): Stream | undefined {
       value === "roster" ||
       value === "mcp" ||
       value === "attached" ||
-      value === "restore-owner") &&
+      value === "restore-owner" ||
+      value === "dashboard") &&
       !pairing)
   )
     return value;

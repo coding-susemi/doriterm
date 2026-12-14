@@ -65,9 +65,8 @@ export function sessionPeer(
       reason: mesh?.kind === "client" ? "a client does not dial the mesh" : "not a mesh member",
     };
   }
-  if (stream === "push" || stream === "roster" || stream === "mcp") {
-    // A machine member's keys never open a push stream: a machine has no browser to notify. A client's notices are
-    // served by the paired entry it keeps for exactly that purpose, which is what devicePeer answers for.
+  if (stream === "push" || stream === "roster" || stream === "mcp" || stream === "dashboard") {
+    // A machine member's keys never open a push or dashboard stream: only human device/client peers are admitted.
     if (mesh?.kind === "member") return { kind: "refused", reason: `a mesh member has no ${stream} stream` };
     if (mesh?.kind === "refused") return mesh;
     if (mesh?.kind === "client") return mesh;

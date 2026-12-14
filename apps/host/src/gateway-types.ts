@@ -2,6 +2,7 @@ import type { SecureLink } from "@doriface/crypto";
 import type { WebSocketHandler } from "bun";
 import type { Hono } from "hono";
 import type { BunWebSocketData } from "hono/bun";
+import type { DashboardLink } from "./dashboard/stream-codec.ts";
 import type { DeviceSurface } from "./device-surface.ts";
 import type { E2eeDeps, E2eeTransport } from "./e2ee/accept.ts";
 import type { E2eeWire } from "./e2ee/links.ts";
@@ -55,6 +56,8 @@ export interface GatewayOptions {
   readonly push?: ((link: PushLink, owner: string) => void) | undefined;
   /** Serves the discovery-only MCP stream under the client's key. */
   readonly mcp?: ((link: PushLink, key: string) => void) | undefined;
+  /** Serves the read-only `stream: "dashboard"` projections under the client's key (`K-3`). */
+  readonly dashboard?: ((link: DashboardLink, key: string) => void) | undefined;
   /**
    * This computer's own pairing offer, for the app that runs the host: `POST /v1/pair` opens one and `GET /v1/pair`
    * reports it, behind the same token as `/v1/hc` and never on the LAN listener. Without it both routes are absent.

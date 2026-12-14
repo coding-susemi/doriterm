@@ -2,6 +2,8 @@ import { DEFAULT_RELAY_URL } from "@doriface/crypto";
 import type { MeshStatus } from "@doriface/protocol";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
+import { OmOSourceRegistry } from "./dashboard/sources.ts";
+import { type DashboardLink, serveDashboardStream } from "./dashboard/stream.ts";
 import { DeviceSurface } from "./device-surface.ts";
 import type { e2eeDeps } from "./host-e2ee.ts";
 import { HOST_VERSION, type HostOptions } from "./host-types.ts";
@@ -156,5 +158,20 @@ export function ownerSurfaces({
             events: e2ee.events,
           }),
     telemetrySurface: telemetry,
+    dashboard:
+      options.dashboardRegistry !== undefined
+        ? (link: DashboardLink) => {
+            if (options.dashboardRegistry !== undefined) {
+              serveDashboardStream(link, { registry: options.dashboardRegistry });
+            }
+          }
+        : options.stateDir !== undefined
+          ? (link: DashboardLink) => {
+              const stateDir = options.stateDir;
+              if (stateDir !== undefined) {
+                serveDashboardStream(link, { registry: () => new OmOSourceRegistry({ stateDir }) });
+              }
+            }
+          : undefined,
   };
 }

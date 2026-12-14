@@ -100,6 +100,7 @@ export {
   MAX_EARLY_BYTES,
   PayloadError,
   RECORD_BATCH_VERSION,
+  takesEarly,
   type HandshakePayloadOptions,
   type Hello,
   type ReplyPayload,

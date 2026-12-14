@@ -2,6 +2,7 @@ import release from "../../desktop/package.json" with { type: "json" };
 import type { MeshStatus } from "@doriface/protocol";
 import type { PlanPolicy } from "@doriface/policy";
 import type { CreateSocket, TrafficClass } from "@doriface/relay-client";
+import type { OmOSourceRegistry } from "./dashboard/sources.ts";
 import type { ListenAddress } from "./listen.ts";
 import type { MeshHooks } from "./mesh/host-hooks.ts";
 import type { AgentSkill } from "./skill/skill-host.ts";
@@ -84,6 +85,8 @@ export interface HostOptions {
    * come back after a core restart or a reboot. Needs `stateDir`; never on Windows or as root. On unless false.
    */
   readonly resume?: boolean | undefined;
+  /** Optional explicit OmO source registry for `stream: "dashboard"` (`K-2`/`K-3`). */
+  readonly dashboardRegistry?: OmOSourceRegistry | undefined;
 }
 
 export interface E2eeEndpoint {
