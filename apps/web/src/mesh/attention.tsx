@@ -1,7 +1,9 @@
+import type { Locale } from "@doriface/i18n";
+import { devicesKeysT, useDevicesKeysT } from "../i18n/catalogs/devices-keys.ts";
 import type { MeshPendingJoin, MeshRemovedStatus, MeshStatus, MeshStuckReason } from "@doriface/protocol";
-import { Button, Fingerprint, Notice, SettingRow, cn } from "@doriface/ui";
+import { Button, Fingerprint, Notice, SettingRow, cn, useLocale } from "@doriface/ui";
 import { rowValueClass } from "../settings/settings-layout.tsx";
-import { formatAge } from "../workspace/model.ts";
+import { meshDuration } from "./duration.ts";
 import { type Disagreement, type PendingAnswer, approvalConsequence, pendingAnswer } from "./groups.ts";
 import { logFullText } from "./log-capacity.ts";
 import { LogFillingBanner } from "./log-filling.tsx";
@@ -21,13 +23,14 @@ export interface ExpiredJoinRowProps {
 
 /** A join whose offer ended: it takes no answer, so the row has none to give. */
 export function ExpiredJoinRow({ join, holder, now }: ExpiredJoinRowProps) {
+  const t = useDevicesKeysT();
   return (
     <SettingRow
-      title={`${join.name} asked to join`}
-      description={`through ${holder}; its offer ended ${formatAge(Date.parse(join.expiresAt), now)} ago`}
+      title={t("mesh.askedJoin", { name: join.name })}
+      description={t("mesh.ended", { holder, age: meshDuration(t, Date.parse(join.expiresAt), now) })}
       control={
         <span data-row-value className={rowValueClass} data-mesh-answer="expired">
-          Expired
+          {t("mesh.expired")}
         </span>
       }
     />
@@ -45,16 +48,21 @@ export interface PendingRowProps {
 }
 
 /** What a join that takes no answer says: the host's word on the last one, never more than the host said (#2936). */
-export function settledText(state: Exclude<PendingAnswer, "open" | "expired">, name: string, holder: string): string {
+export function settledText(
+  state: Exclude<PendingAnswer, "open" | "expired">,
+  name: string,
+  holder: string,
+  locale?: Locale,
+): string {
   switch (state) {
     case "sending":
-      return `Sending the answer to ${holder}`;
+      return devicesKeysT("mesh.sending", { holder }, locale);
     case "approve":
-      return `Waiting for ${name} to confirm the code`;
+      return devicesKeysT("mesh.waiting", { name }, locale);
     case "deny":
-      return "Denied: the codes differed. Open a new invite.";
+      return devicesKeysT("mesh.codesDenied", undefined, locale);
     case "gone":
-      return `${holder} no longer holds this join: it expired or was answered elsewhere. Open a new invite.`;
+      return devicesKeysT("mesh.joinGone", { holder }, locale);
   }
 }
 
@@ -63,48 +71,48 @@ export const refusalText = (
   join: MeshPendingJoin,
   holder: string,
   answered: Answered | undefined,
+  locale?: Locale,
 ): string | undefined =>
   answered?.nonce === join.nonce && answered.outcome.kind === "refused"
-    ? `${holder} refused that answer: ${answered.outcome.reason}`
+    ? devicesKeysT("mesh.refusedAnswer", { holder, reason: answered.outcome.reason }, locale)
     : undefined;
 
 /** What a join asks to be, as the row's title names it. */
-const JOIN_KINDS: Readonly<Record<MeshPendingJoin["kind"], string>> = {
-  client: "browser",
-  machine: "machine",
-  agent: "AI agent",
-};
+const JOIN_KINDS = {
+  client: "mesh.kind.client",
+  machine: "mesh.kind.machine",
+  agent: "mesh.kind.agent",
+} as const satisfies Record<MeshPendingJoin["kind"], string>;
 
 export function PendingRow({ join, holder, now, answered, onAnswer }: PendingRowProps) {
+  const t = useDevicesKeysT();
+  const locale = useLocale();
   const { busy, failure, send } = useJoinAnswer(onAnswer);
   const left = Date.parse(join.expiresAt) - now;
   const state = pendingAnswer(join, now, answered);
-  const shownFailure = failure ?? refusalText(join, holder, answered);
-  const consequence = approvalConsequence(join.kind, join.name);
+  const shownFailure = failure ?? refusalText(join, holder, answered, locale);
+  const consequence = approvalConsequence(join.kind, join.name, locale);
   // The offer can end while the row is up, before the groups move it.
   if (state === "expired") return <ExpiredJoinRow join={join} holder={holder} now={now} />;
   return (
     <SettingRow
-      title={`Approve "${join.name}" (${JOIN_KINDS[join.kind]})?`}
+      title={t("mesh.approveJoin", { name: join.name, kind: t(JOIN_KINDS[join.kind]) })}
       description={
         <>
-          <span className="block">{`through ${holder}, offer open for ${formatAge(0, left)} more`}</span>
+          <span className="block">{t("mesh.openOffer", { holder, age: meshDuration(t, 0, left) })}</span>
           {join.code === undefined ? (
-            <span className="block">Update the inviting machine to compare a join code.</span>
+            <span className="block">{t("mesh.compareCode")}</span>
           ) : (
             <>
-              <span aria-label="Join code" className="my-3 block font-mono text-2xl tracking-widest tabular-nums">
+              <span aria-label={t("mesh.code")} className="my-3 block font-mono text-2xl tracking-widest tabular-nums">
                 {join.code}
               </span>
-              <span className="block">
-                Approve only if the joining screen shows the same code. Look at it, or ask by a call or in person, not
-                in the chat that carried the link.
-              </span>
+              <span className="block">{t("mesh.compareSafely")}</span>
             </>
           )}
           <details className="mt-2">
-            <summary>Details</summary>
-            <Fingerprint label={`${join.name}'s key`} value={join.fingerprint.replaceAll(" ", "")} />
+            <summary>{t("mesh.details")}</summary>
+            <Fingerprint label={t("mesh.joinKey", { name: join.name })} value={join.fingerprint.replaceAll(" ", "")} />
           </details>
           {shownFailure === undefined ? null : (
             <span className="mt-1 block text-status-blocked-text">{shownFailure}</span>
@@ -121,7 +129,7 @@ export function PendingRow({ join, holder, now, answered, onAnswer }: PendingRow
               disabled={busy !== undefined}
               onClick={() => send("deny")}
             >
-              The codes differ
+              {t("mesh.codesDiffer")}
             </Button>
             <Button
               variant="primary"
@@ -130,7 +138,7 @@ export function PendingRow({ join, holder, now, answered, onAnswer }: PendingRow
               disabled={busy !== undefined || join.code === undefined}
               onClick={() => send("approve")}
             >
-              Approve
+              {t("mesh.approve")}
             </Button>
           </div>
         ) : (
@@ -140,7 +148,7 @@ export function PendingRow({ join, holder, now, answered, onAnswer }: PendingRow
             className={cn("inline-flex min-h-(--control) items-center", rowValueClass)}
             data-mesh-answer={state}
           >
-            {settledText(state, join.name, holder)}
+            {settledText(state, join.name, holder, locale)}
           </span>
         )
       }
@@ -149,6 +157,7 @@ export function PendingRow({ join, holder, now, answered, onAnswer }: PendingRow
 }
 
 export function RemovedRows({ removal }: { readonly removal: MeshRemovedStatus }) {
+  const t = useDevicesKeysT();
   const who = removal.members.map((entry) => entry.name).join(", ");
   return (
     <>
@@ -157,19 +166,16 @@ export function RemovedRows({ removal }: { readonly removal: MeshRemovedStatus }
           key={entry.hostId}
           inline
           title={entry.name}
-          description={`removed by a backdated revoke from ${removal.revokedKey.name}'s key that this mesh cannot decide`}
+          description={t("mesh.removed", { name: removal.revokedKey.name })}
           control={null}
         />
       ))}
       <SettingRow
-        title="Re-found the mesh"
+        title={t("mesh.refound")}
         description={
           <>
-            <span className="block text-pretty">
-              {`The mesh failed closed: no key of ${removal.revokedKey.name}'s gets in, and ${who} cannot rejoin this mesh. ` +
-                `On ${who}, leave and found a new mesh, or rotate its keys.`}
-            </span>
-            <Command command={REFOUND_COMMAND} label="Copy the re-found command" />
+            <span className="block text-pretty">{t("mesh.failedClosed", { name: removal.revokedKey.name, who })}</span>
+            <Command command={REFOUND_COMMAND} label={t("mesh.copyRefound")} />
           </>
         }
         control={null}
@@ -178,30 +184,36 @@ export function RemovedRows({ removal }: { readonly removal: MeshRemovedStatus }
   );
 }
 
-const dayOf = (iso: string): string => new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+const dayOf = (iso: string, locale?: Locale): string =>
+  new Date(iso).toLocaleDateString(locale === "ko" ? "ko-KR" : undefined, { month: "short", day: "numeric" });
 
-function stuckText(reason: MeshStuckReason, nameOf: NameOf): string {
+function stuckText(reason: MeshStuckReason, nameOf: NameOf, locale: Locale): string {
+  const t = (key: Parameters<typeof devicesKeysT>[0], params?: Parameters<typeof devicesKeysT>[1]) =>
+    devicesKeysT(key, params, locale);
   switch (reason.kind) {
     case "name_taken":
-      return `"${reason.name}" and its fallback names are taken on this host's core (${nameOf(reason.member)}).`;
+      return t("mesh.nameTaken", { name: reason.name, member: nameOf(reason.member) });
     case "invalid_name":
-      return `herdr refused the name "${reason.name}": ${reason.message}`;
+      return t("mesh.invalidName", { name: reason.name, reason: reason.message });
     case "copied_core":
-      return `Another machine here answers with ${nameOf(reason.member)}'s core.`;
+      return t("mesh.copiedCore", { member: nameOf(reason.member) });
     case "line_idle":
-      return `The line to ${nameOf(reason.member)} has been up for 60 s without connecting.`;
+      return t("mesh.idleLine", { member: nameOf(reason.member) });
     case "possibly_revoked":
-      return "This host may have been revoked.";
+      return t("mesh.possiblyRevoked");
     case "read_only":
-      return `This host was revoked${reason.by.length === 0 ? "" : ` by ${reason.by.map(nameOf).join(", ")}`} and only reads the mesh until ${dayOf(reason.until)}.`;
+      return t(reason.by.length === 0 ? "mesh.readOnly" : "mesh.readOnlyBy", {
+        names: reason.by.map(nameOf).join(", "),
+        date: dayOf(reason.until, locale),
+      });
     case "removed_undecidable":
-      return "This host was removed by a revoke this mesh cannot decide.";
+      return t("mesh.removedUndecidable");
     case "log_full":
-      return logFullText(reason.records);
+      return logFullText(reason.records, locale);
     case "counter_behind":
-      return `Its record counter is behind (file ${reason.file}, mesh ${reason.mesh}); it syncs before it signs.`;
+      return t("mesh.counterBehind", { file: reason.file, mesh: reason.mesh });
     case "unknown":
-      return "The host gives a reason this app does not know yet. Update the app to see it.";
+      return t("mesh.unknownReason");
   }
 }
 
@@ -213,23 +225,25 @@ export interface BannersProps {
 
 /** The status document is advisory: a disagreement with what this device sees comes first, then problems, then news. */
 export function MeshBanners({ status, disagreement, nameOf }: BannersProps) {
+  const t = useDevicesKeysT();
+  const locale = useLocale();
   return (
     <>
       {disagreement === undefined ? null : (
         <div data-mesh-banner="disagreement">
-          <Notice tone="warning" title="The status document disagrees with machine.list">
-            {disagreement.otherHost ? "It was written for another host. " : ""}
-            {disagreement.names.length === 0 ? "" : `machine.list shows ${disagreement.names.join(", ")} differently. `}
-            Anyone connected to this host can rewrite the document, so trust what the machines list shows.
+          <Notice tone="warning" title={t("mesh.disagreement")}>
+            {disagreement.otherHost ? t("mesh.otherHost") : ""}
+            {disagreement.names.length === 0 ? "" : t("mesh.listDiffers", { names: disagreement.names.join(", ") })}
+            {t("mesh.trustList")}
           </Notice>
         </div>
       )}
       {status.stuck.length === 0 ? null : (
         <div data-mesh-banner="stuck">
-          <Notice tone="error" title="Mesh sync is stuck">
+          <Notice tone="error" title={t("mesh.syncStuck")}>
             {status.stuck.map((reason) => (
               <span key={`${reason.kind}-${"member" in reason ? reason.member : ""}`} className="block">
-                {stuckText(reason, nameOf)}
+                {stuckText(reason, nameOf, locale)}
               </span>
             ))}
           </Notice>
@@ -238,15 +252,15 @@ export function MeshBanners({ status, disagreement, nameOf }: BannersProps) {
       <LogFillingBanner status={status} />
       {status.budget.halvedUntil === null ? null : (
         <div data-mesh-banner="rate-limit">
-          <Notice tone="warning" title="The relay is limiting this address">
-            Other hosts behind the same address share its limit, so new lines open more slowly for now.
+          <Notice tone="warning" title={t("mesh.relayLimited")}>
+            {t("mesh.addressShared")}
           </Notice>
         </div>
       )}
       {status.notices.map((notice) => (
         <div key={notice.hostId} data-mesh-banner="notice" data-mesh-notice={notice.hostId}>
-          <Notice tone="info" title={`${notice.name} joined the mesh`}>
-            {`Admitted by ${nameOf(notice.admittedBy)} on ${dayOf(notice.seenAt)}. Its key is `}
+          <Notice tone="info" title={t("mesh.joined", { name: notice.name })}>
+            {t("mesh.admitted", { name: nameOf(notice.admittedBy), date: dayOf(notice.seenAt, locale) })}
             <span className="font-mono tabular-nums">{notice.fingerprint}</span>.
           </Notice>
         </div>

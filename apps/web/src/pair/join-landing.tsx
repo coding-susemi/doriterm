@@ -1,3 +1,4 @@
+import { useFlowsT } from "../i18n/catalogs/flows.ts";
 import { Button, Notice } from "@doriface/ui";
 import { useEffect, useState } from "react";
 import type { PairingOffer } from "./fragment.ts";
@@ -8,6 +9,7 @@ import { VerifyStep } from "./verify-step.tsx";
 
 export function JoinLanding() {
   const [offer, setOffer] = useState<PairingOffer>();
+  const t = useFlowsT();
   const [resuming, setResuming] = useState(false);
   const [error, setError] = useState<string>();
   useEffect(() => {
@@ -29,8 +31,8 @@ export function JoinLanding() {
   if (error !== undefined)
     return (
       <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-5 px-6 py-10">
-        <Notice title="Not joined">{error}</Notice>
-        <Button onClick={() => setError(undefined)}>Join again</Button>
+        <Notice title={t("flows.pair.notJoined")}>{error}</Notice>
+        <Button onClick={() => setError(undefined)}>{t("flows.pair.joinAgain")}</Button>
       </main>
     );
   if (resuming) return <MeshInvite />;

@@ -1,3 +1,5 @@
+import { getLocale, type Locale } from "@doriface/i18n";
+import { flowsT } from "../i18n/catalogs/flows.ts";
 import { JoinRefused, parseLine, type JoinAnchor } from "@doriface/mesh/join";
 import { deviceStore, type KeyValueStore } from "../storage/idb.ts";
 
@@ -13,12 +15,15 @@ export interface BrowserJoinAnchor extends JoinAnchor {
 
 export const JOIN_ANCHOR_KEY = "mesh.join-anchor";
 
-export async function loadJoinAnchor(storage: KeyValueStore = deviceStore): Promise<BrowserJoinAnchor | undefined> {
+export async function loadJoinAnchor(
+  storage: KeyValueStore = deviceStore,
+  locale: Locale = getLocale(),
+): Promise<BrowserJoinAnchor | undefined> {
   const saved = await storage.get(JOIN_ANCHOR_KEY);
   if (saved == null) return undefined;
   const unreadable = async (): Promise<never> => {
     await storage.put(JOIN_ANCHOR_KEY, null);
-    throw new JoinRefused("The saved join cannot be read. Ask for a new invite");
+    throw new JoinRefused(flowsT("flows.pair.savedJoinUnreadable", undefined, locale));
   };
   if (typeof saved !== "object") return unreadable();
   const field = (key: string): unknown => Reflect.get(saved, key);
@@ -56,7 +61,7 @@ export async function loadJoinAnchor(storage: KeyValueStore = deviceStore): Prom
   if (typeof hostId !== "string" || typeof noisePub !== "string") return unreadable();
   if (Date.now() >= expiresAt) {
     await storage.put(JOIN_ANCHOR_KEY, null);
-    throw new JoinRefused("Ask for a new invite");
+    throw new JoinRefused(flowsT("flows.pair.newInvite", undefined, locale));
   }
   return {
     offer: { ...offer, commit: offer.commit },

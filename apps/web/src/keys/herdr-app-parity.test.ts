@@ -51,6 +51,6 @@ describe("doriface's default keymap against herdr-app's shipped key files", () =
 
   test("docs/keymap-herdr-app.md is the table this comparison generates (bun apps/web/scripts/keymap-table.ts)", () => {
     const doc = readFileSync(new URL("../../../../docs/keymap-herdr-app.md", import.meta.url), "utf8");
-    expect(doc).toBe(herdrAppTable());
+    expect(doc.replaceAll("\r\n", "\n")).toBe(herdrAppTable());
   });
 });

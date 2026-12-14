@@ -1,4 +1,5 @@
 import { createContext, type ReactNode, use, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useWorkspaceT } from "../i18n/catalogs/workspace.ts";
 
 /** Where a tab dropped on a space lands: its place among that space's tabs, or why it cannot move there. */
 export type SpaceDrop =
@@ -63,13 +64,16 @@ export function spaceDropOf(state: SpaceDragState | null, key: string) {
 
 /** Under the space the tab is over: a hollow tab where it lands; on the icon rail a hollow square, its words read aloud only. */
 function SpaceDropSlot({ index }: { readonly index: number }) {
+  const tWorkspace = useWorkspaceT();
   return (
     <div
       data-space-drop-slot
       data-slot-index={index}
       className="motion-arrive mt-px mr-1 ml-7 flex min-h-(--row) items-center rounded-md border border-dashed border-ring bg-ring/10 px-2 text-xs text-muted-foreground in-data-rail:mx-auto in-data-rail:size-7 in-data-rail:min-h-0 in-data-rail:px-0"
     >
-      <span className="in-data-rail:sr-only">Move here as tab {index + 1}</span>
+      <span className="in-data-rail:sr-only">
+        {tWorkspace("spaceDrop.moveHereAsTab")} {index + 1}
+      </span>
     </div>
   );
 }
@@ -80,6 +84,7 @@ function SpaceDropSlot({ index }: { readonly index: number }) {
  * sidebar's clipping cannot cut.
  */
 function SpaceRefusedLine({ line }: { readonly line: string }) {
+  const tWorkspace = useWorkspaceT();
   const ref = useRef<HTMLParagraphElement>(null);
   const [beside, setBeside] = useState<{ readonly top: number; readonly left: number } | null>(null);
   useLayoutEffect(() => {
@@ -104,7 +109,7 @@ function SpaceRefusedLine({ line }: { readonly line: string }) {
           : "motion-arrive pointer-events-none fixed m-0 ml-1 flex h-(--row) -translate-y-1/2 items-center rounded-md border border-border bg-popover px-2 text-xs whitespace-nowrap text-muted-foreground shadow-overlay [--arrive-duration:var(--duration-standard)] [--arrive-from:none]"
       }
     >
-      Can't move here: {line}
+      {tWorkspace("spaceDrop.moveHereBlocked")} {line}
     </p>
   );
 }

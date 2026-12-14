@@ -1,3 +1,4 @@
+import { devicesKeysT as t } from "../i18n/catalogs/devices-keys.ts";
 import type { KeyValueStore } from "../storage/idb.ts";
 import { governKeys } from "../storage/key-authority.ts";
 import { legacyMembership } from "./mesh-record.ts";
@@ -67,7 +68,7 @@ export function slotKeys(storage: KeyValueStore, slot: string): KeyValueStore {
     put: async (key, value) => {
       const material = KEY_MATERIAL.has(key) || SCRATCH.has(key);
       if (value != null && material && !(await mayWrite(storage, slot, key, keys))) {
-        throw new SlotNotEnrolled("This mesh identity is not enrolled on this browser.");
+        throw new SlotNotEnrolled(t("mesh.notEnrolled"));
       }
       await keys.put(key, value);
     },

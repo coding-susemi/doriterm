@@ -1,3 +1,4 @@
+import { useFlowsT } from "../i18n/catalogs/flows.ts";
 import { Button, Field, Input, Notice } from "@doriface/ui";
 import { useState } from "react";
 import { connectionStore } from "../connection/store.ts";
@@ -18,13 +19,14 @@ export function PairStep({
   readonly offline?: boolean;
 }) {
   const [text, setText] = useState("");
+  const t = useFlowsT();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [lookups] = useState(() => new SlotLookups(connectionStore.settings.relayUrl));
   const apply = async (candidate: string): Promise<void> => {
     const link = candidate.indexOf("#");
     const code = normalizeCode(candidate);
-    if (link === -1 && code === null) return setError("Enter the 8 characters the host shows.");
+    if (link === -1 && code === null) return setError(t("flows.pair.pairCodeRequired"));
     setBusy(true);
     const parsed = link !== -1 ? parsePairingFragment(candidate.slice(link)) : await lookups.offer(code ?? "");
     setBusy(false);
@@ -40,16 +42,14 @@ export function PairStep({
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col justify-center gap-5 px-6 py-10">
       {offline ? (
-        <Notice tone="warning" title="You are offline">
-          Pairing needs a network: the code is looked up through the relay. Try again once it is back.
+        <Notice tone="warning" title={t("flows.pair.offline")}>
+          {t("flows.pair.pairNeedsNetwork")}
         </Notice>
       ) : null}
       <Steps current={1} />
       <div className="text-center">
-        <h1 className="text-2xl font-semibold text-balance text-foreground">Pair this device</h1>
-        <p className="mx-auto mt-1.5 max-w-measure text-base text-muted-foreground">
-          Open the invite link a member sent you, or type the code their computer shows.
-        </p>
+        <h1 className="text-2xl font-semibold text-balance text-foreground">{t("flows.pair.pairDeviceTitle")}</h1>
+        <p className="mx-auto mt-1.5 max-w-measure text-base text-muted-foreground">{t("flows.pair.pairInvite")}</p>
       </div>
       <form
         className="flex flex-col gap-5"
@@ -59,9 +59,9 @@ export function PairStep({
         }}
       >
         <Field
-          label="Pairing code"
+          label={t("flows.pair.pairCode")}
           htmlFor="pair-code"
-          hint="8 characters, letters and digits"
+          hint={t("flows.pair.pairCodeHint")}
           error={error ?? undefined}
         >
           <Input
@@ -82,11 +82,9 @@ export function PairStep({
             }}
           />
         </Field>
-        <p className="max-w-measure text-prose text-muted-foreground">
-          The code reaches your host through the relay, which only sees encrypted traffic.
-        </p>
+        <p className="max-w-measure text-prose text-muted-foreground">{t("flows.pair.pairEncrypted")}</p>
         <Button type="submit" variant="primary" size="lg" loading={busy} disabled={text.trim() === ""}>
-          Pair
+          {t("flows.pair.pair")}
         </Button>
       </form>
       <ScanButton onText={scanned} />

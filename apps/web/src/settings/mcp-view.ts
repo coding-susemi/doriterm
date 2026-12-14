@@ -1,3 +1,4 @@
+import { settingsExtraT } from "../i18n/catalogs/settings-extra.ts";
 import type { DesktopMcpAnswer, DesktopMcpClient } from "../desktop/mcp-bridge.ts";
 
 /** What Settings > MCP clients shows for this computer. */
@@ -14,9 +15,12 @@ export function mcpView(answer: DesktopMcpAnswer | null): McpView {
 }
 
 /** A client's name on its row and in the dialogs; a mesh client has no device name on this computer. */
-export const clientName = (client: DesktopMcpClient): string => client.name ?? "A mesh client";
+export const clientName = (client: DesktopMcpClient): string => client.name ?? settingsExtraT("mcp-view.a-mesh-client");
 
 /** What turning MCP off says it closes; a switch with nothing connected is turned off without asking. */
 export function turnOffLine(count: number): string {
-  return `${count} ${count === 1 ? "session closes" : "sessions close"}. Paired devices stay paired.`;
+  return settingsExtraT("mcp-view.paired-devices-stay-paired", {
+    count: count,
+    value2: count === 1 ? "session closes" : "sessions close",
+  });
 }

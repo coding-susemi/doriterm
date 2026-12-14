@@ -4,6 +4,7 @@ import { Link } from "@tanstack/react-router";
 import { reachableMachines } from "../devices/devices-model.ts";
 import { MonitorSmartphone, PanelLeftOpen, Plus, Search, Settings } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useWorkspaceT, workspaceT } from "../i18n/catalogs/workspace.ts";
 import { useAppearance } from "../appearance/appearance.ts";
 import { RegionBoundary } from "../crash/region-boundary.tsx";
 import { useActionKeys } from "../keys/use-action-keys.ts";
@@ -61,6 +62,7 @@ export function Sidebar({
   onExpand,
   drawer = false,
 }: SidebarProps) {
+  const tWorkspace = useWorkspaceT();
   const paletteKeys = useActionKeys("app.palette");
   const { showWordmark } = useAppearance();
   const filter = useSidebarFilter();
@@ -116,7 +118,7 @@ export function Sidebar({
   return (
     <aside
       ref={aside}
-      aria-label="Workspace"
+      aria-label={tWorkspace("sidebar.workspace")}
       data-rail={rail || undefined}
       style={style}
       onTransitionEnd={(event) => {
@@ -160,7 +162,7 @@ export function Sidebar({
               ) : null}
             </div>
             <IconButton
-              label="Command palette"
+              label={tWorkspace("palette.commandPalette")}
               {...(paletteKeys === undefined ? {} : { keys: paletteKeys })}
               icon={<Search />}
               onClick={onPalette}
@@ -171,8 +173,8 @@ export function Sidebar({
       {rail ? null : <SidebarFilterField />}
       <RegionBoundary
         region="sidebar"
-        title="The sidebar could not be drawn"
-        detail="Your terminals keep running and take input."
+        title={tWorkspace("sidebar.sidebarRenderFailed")}
+        detail={workspaceT("sidebar.terminalsKeepRunning")}
       >
         <RovingLists className="flex min-h-0 flex-1 flex-col">
           <SidebarLists terminals={terminals} active={active} onOpen={onOpen} rail={rail} query={query} />
@@ -183,28 +185,28 @@ export function Sidebar({
           <SidebarFooterItem
             rail
             icon={<PanelLeftOpen aria-hidden />}
-            label="Expand sidebar"
+            label={tWorkspace("sidebar.expandSidebar")}
             onClick={onExpand ?? (() => setSize({ rail: false }))}
           />
         ) : null}
         <SidebarFooterItem
           rail={rail}
           icon={<MonitorSmartphone aria-hidden />}
-          label="Devices"
+          label={tWorkspace("newTabMenu.devicesTab")}
           {...(machines.machinesListed ? { count: reachableMachines(machines.entries) } : {})}
           {...(machines.openDevices === undefined ? { disabled: true } : { onClick: machines.openDevices })}
         />
         <SidebarFooterItem
           rail={rail}
           icon={<Settings aria-hidden />}
-          label="Settings"
-          {...(update === null ? {} : { dot: "update ready" })}
+          label={tWorkspace("hostDownHelp.settings")}
+          {...(update === null ? {} : { dot: tWorkspace("sidebar.updateReady") })}
           render={<Link to="/settings" />}
         />
         <SidebarFooterItem
           rail={rail}
           icon={<Plus aria-hidden />}
-          label="Connect a device"
+          label={tWorkspace("connectDeviceDialog.connectDevice")}
           onClick={() => machines.openConnect()}
         />
       </SidebarFooter>

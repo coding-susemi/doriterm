@@ -1,3 +1,6 @@
+import { getLocale, type Locale } from "@doriface/i18n";
+import { keySupportReason } from "./keys-font.ts";
+import { settingsExtraT } from "../i18n/catalogs/settings-extra.ts";
 import { KEY_BY_NAME } from "./keys.ts";
 import type { TerminalConfig } from "./config.ts";
 import { checkValue } from "./values.ts";
@@ -29,7 +32,7 @@ function unquote(value: string): string {
  * (an empty value clears a repeatable list and resets any other key). Unknown and invalid lines are
  * reported and skipped; unsupported keys are kept so an export round-trips them.
  */
-export function parseGhosttyConfig(text: string): ParsedConfig {
+export function parseGhosttyConfig(text: string, locale: Locale = getLocale()): ParsedConfig {
   const lines: ParsedLine[] = [];
   const config = new Map<string, readonly string[]>();
   const touched = new Set<string>();
@@ -39,14 +42,26 @@ export function parseGhosttyConfig(text: string): ParsedConfig {
     const eq = trimmed.indexOf("=");
     const line = index + 1;
     if (eq === -1) {
-      lines.push({ line, key: trimmed, value: "", status: "invalid", reason: "expects key = value" });
+      lines.push({
+        line,
+        key: trimmed,
+        value: "",
+        status: "invalid",
+        reason: settingsExtraT("parse.expects-key-value", undefined, locale),
+      });
       return;
     }
     const key = trimmed.slice(0, eq).trim();
     const value = unquote(trimmed.slice(eq + 1).trim());
     const def = KEY_BY_NAME.get(key);
     if (def === undefined) {
-      lines.push({ line, key, value, status: "unknown", reason: "not a terminal setting Doriterm knows" });
+      lines.push({
+        line,
+        key,
+        value,
+        status: "unknown",
+        reason: settingsExtraT("parse.not-a-terminal-setting-doriterm-knows", undefined, locale),
+      });
       return;
     }
     if (value === "") {
@@ -54,18 +69,18 @@ export function parseGhosttyConfig(text: string): ParsedConfig {
       touched.add(key);
       lines.push(
         def.support.level === "unsupported"
-          ? { line, key, value, status: "unsupported", reason: def.support.reason }
+          ? { line, key, value, status: "unsupported", reason: keySupportReason(def, locale) }
           : {
               line,
               key,
               value,
               status: def.support.level === "live" ? "applies" : "new-terminals",
-              reason: "resets to the default",
+              reason: settingsExtraT("parse.resets-to-the-default", undefined, locale),
             },
       );
       return;
     }
-    const checked = checkValue(def.kind, value);
+    const checked = checkValue(def.kind, value, locale);
     if (!checked.ok) {
       lines.push({ line, key, value, status: "invalid", reason: checked.reason });
       return;
@@ -76,7 +91,7 @@ export function parseGhosttyConfig(text: string): ParsedConfig {
     const support = def.support;
     lines.push(
       support.level === "unsupported"
-        ? { line, key, value, status: "unsupported", reason: support.reason }
+        ? { line, key, value, status: "unsupported", reason: keySupportReason(def, locale) }
         : { line, key, value, status: support.level === "live" ? "applies" : "new-terminals" },
     );
   });

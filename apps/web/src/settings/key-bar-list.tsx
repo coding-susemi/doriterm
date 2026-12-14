@@ -1,3 +1,4 @@
+import { useSettingsExtraT } from "../i18n/catalogs/settings-extra.ts";
 import { IconButton, RowDropCaret, RowDropIndicator, rowPlacement, useListDrag, cn } from "@doriface/ui";
 import { GripVertical, Minus } from "lucide-react";
 import { useRef, useState, type KeyboardEvent } from "react";
@@ -23,6 +24,7 @@ export interface KeyBarListProps {
  * time (mockup P8); only Edit adds the remove buttons, so a key cannot leave the bar by a stray tap.
  */
 export function KeyBarList({ settings, host, readOnly, editing }: KeyBarListProps) {
+  const st = useSettingsExtraT();
   const list = useRef<HTMLUListElement | null>(null);
   const shown = specialEntries(settings, host);
   const ids = shown.map((entry) => entry.id);
@@ -48,17 +50,17 @@ export function KeyBarList({ settings, host, readOnly, editing }: KeyBarListProp
       if (picked === null) return;
       event.preventDefault();
       setPicked(null);
-      setSaid(`${name} put down at position ${index + 1} of ${shown.length}`);
+      setSaid(st("key-bar-list.put-down-at-position-of", { name: name, value2: index + 1, length: shown.length }));
       return;
     }
     if (event.key === " " || event.key === "Enter") {
       event.preventDefault();
       if (picked === null) {
         setPicked(id);
-        setSaid(`${name} picked up. Use the arrow keys to move it, Space to drop it.`);
+        setSaid(st("key-bar-list.picked-up-use-the-arrow-keys-to", { name: name }));
       } else if (picked === id) {
         setPicked(null);
-        setSaid(`${name} dropped at position ${index + 1} of ${shown.length}`);
+        setSaid(st("key-bar-list.dropped-at-position-of", { name: name, value2: index + 1, length: shown.length }));
       }
       return;
     }
@@ -69,9 +71,9 @@ export function KeyBarList({ settings, host, readOnly, editing }: KeyBarListProp
     if (to < 0 || to >= shown.length) return;
     event.preventDefault();
     reorder(id, to);
-    setSaid(`${name} moved to position ${to + 1} of ${shown.length}`);
+    setSaid(st("key-bar-list.moved-to-position-of", { name: name, value2: to + 1, length: shown.length }));
   };
-  const title = `In the bar · ${shown.length}`;
+  const title = st("key-bar-list.in-the-bar", { length: shown.length });
   return (
     // While a key is picked up this list owns Escape, so the screen's own close shortcut cannot fire under the move.
     <Subgroup label={title} title={title} data-captures-keys={picked === null ? undefined : ""}>
@@ -92,7 +94,7 @@ export function KeyBarList({ settings, host, readOnly, editing }: KeyBarListProp
               {editing ? (
                 <IconButton
                   data-drag-ignore
-                  label={`Remove ${entry.name}`}
+                  label={st("key-bar-list.remove", { name: entry.name })}
                   icon={<Minus />}
                   className="size-6 rounded-full bg-destructive text-background hover:bg-destructive/90"
                   disabled={readOnly}
@@ -111,7 +113,7 @@ export function KeyBarList({ settings, host, readOnly, editing }: KeyBarListProp
                   if (element === null) grips.current.delete(entry.id);
                   else grips.current.set(entry.id, element);
                 }}
-                aria-label={`Reorder ${entry.name}`}
+                aria-label={st("key-bar-list.reorder", { name: entry.name })}
                 aria-pressed={picked === entry.id}
                 disabled={readOnly}
                 onKeyDown={(event) => onGripKey(event, entry.id, index, entry.name)}
@@ -126,7 +128,7 @@ export function KeyBarList({ settings, host, readOnly, editing }: KeyBarListProp
         })}
         {shown.length === 0 ? (
           <li data-list-row className={cn(listRowClass, rowValueClass)}>
-            The bar has no keys. Add one below.
+            {st("key-bar-list.the-bar-has-no-keys-add-one")}
           </li>
         ) : null}
         {drag === null ? null : <RowDropIndicator drag={drag} />}

@@ -1,11 +1,12 @@
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CornerDownLeft, Delete, Eraser } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 import { cn } from "../lib/cn.ts";
+import { useUiT, type UiKey } from "../lib/i18n.ts";
 import { keepFocus } from "./extra-key-button.tsx";
 
 interface PadKey {
   readonly id: string;
-  readonly name: string;
+  readonly nameKey: UiKey;
   readonly icon: ReactNode;
 }
 
@@ -14,14 +15,14 @@ interface PadKey {
  * action pill's Return key, named apart so the two buttons never share a name.
  */
 const PAD: readonly (PadKey | null)[] = [
-  { id: "backspace", name: "Delete", icon: <Delete /> },
-  { id: "up", name: "Up arrow", icon: <ArrowUp /> },
-  { id: "clear", name: "Clear screen", icon: <Eraser /> },
-  { id: "left", name: "Left arrow", icon: <ArrowLeft /> },
-  { id: "enter", name: "Enter", icon: <CornerDownLeft /> },
-  { id: "right", name: "Right arrow", icon: <ArrowRight /> },
+  { id: "backspace", nameKey: "directionPad.delete", icon: <Delete /> },
+  { id: "up", nameKey: "directionPad.up", icon: <ArrowUp /> },
+  { id: "clear", nameKey: "directionPad.clear", icon: <Eraser /> },
+  { id: "left", nameKey: "directionPad.left", icon: <ArrowLeft /> },
+  { id: "enter", nameKey: "directionPad.enter", icon: <CornerDownLeft /> },
+  { id: "right", nameKey: "directionPad.right", icon: <ArrowRight /> },
   null,
-  { id: "down", name: "Down arrow", icon: <ArrowDown /> },
+  { id: "down", nameKey: "directionPad.down", icon: <ArrowDown /> },
   null,
 ];
 
@@ -41,10 +42,11 @@ export interface DirectionPadProps {
  * the key that opened it, with a tail pointing at that key (#2778). 48 pt keys, so every key is a thumb's target.
  */
 export function DirectionPad({ onKey, tail, className, style }: DirectionPadProps) {
+  const t = useUiT();
   return (
     <div
       role="group"
-      aria-label="Arrow keys"
+      aria-label={t("directionPad.aria")}
       // A press anywhere in the bubble, an empty cell or its padding as well as a key, keeps the keyboard up (#2871).
       onMouseDown={keepFocus}
       style={style}
@@ -61,7 +63,7 @@ export function DirectionPad({ onKey, tail, className, style }: DirectionPadProp
           <button
             key={key.id}
             type="button"
-            aria-label={key.name}
+            aria-label={t(key.nameKey)}
             onClick={() => onKey?.(key.id)}
             className={cn(
               "flex size-12 items-center justify-center rounded-xl bg-raised text-foreground outline-none active:bg-selected [&_svg:not([data-slot=spinner])]:size-5",

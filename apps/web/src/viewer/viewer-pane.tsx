@@ -10,6 +10,7 @@ import { type SystemOpen, useSystemOpen } from "./use-system-open.ts";
 import type { ViewerControl } from "./viewer-control.ts";
 import { ViewerHeader, ViewerMachine, type ViewerPlace } from "./viewer-header.tsx";
 import { fileName, formatSize, imageType, looksBinary, type ViewerKind } from "./viewer-kind.ts";
+import { panelsRuntimeT, usePanelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 type Shown =
   | { readonly phase: "reading" }
@@ -62,17 +63,18 @@ function SystemActions({
   readonly on: string | null;
   readonly system: SystemOpen | null;
 }) {
+  const t = usePanelsRuntimeT();
   if (system === null)
     return on === null ? null : (
-      <p className="text-sm text-muted-foreground">This file is on {on}. Open it in an app on that computer.</p>
+      <p className="text-sm text-muted-foreground">{panelsRuntimeT("viewer-pane.remote-file", { machine: on })}</p>
     );
   return (
     <div className="flex flex-wrap justify-center gap-2">
       <Button onClick={() => system.open(path, "open")}>
-        <ExternalLink aria-hidden /> Open in default app
+        <ExternalLink aria-hidden /> {t("viewer-pane.open-in-default-app")}
       </Button>
       <Button variant="ghost" onClick={() => system.open(path, "reveal")}>
-        <FolderOpen aria-hidden /> {system.mac ? "Show in Finder" : "Show in folder"}
+        <FolderOpen aria-hidden /> {system.mac ? t("viewer-pane.show-in-finder") : t("viewer-pane.show-in-folder")}
       </Button>
     </div>
   );
@@ -91,6 +93,7 @@ type BodyProps = {
 };
 
 function Body({ connection, on, kind, path, where, size, data, control, system }: BodyProps) {
+  const t = usePanelsRuntimeT();
   const blob = useBlobUrl(kind === "image" ? data : null, imageType(path));
   const readImage = useCallback(
     async (image: string): Promise<string | null> => {
@@ -116,8 +119,8 @@ function Body({ connection, on, kind, path, where, size, data, control, system }
           {header()}
           <EmptyState
             icon={<FileWarning aria-hidden />}
-            title={`Can't preview ${fileName(path)}`}
-            description="This file is binary and is not shown as text."
+            title={t("viewer-pane.can-t-preview-name", { name: fileName(path) })}
+            description={t("viewer-pane.this-file-is-binary-and-is-not-shown")}
             actions={<SystemActions path={path} on={on} system={system} />}
           />
         </>
@@ -144,6 +147,7 @@ export function ViewerPane({
   readonly on: string | null;
   readonly control: ViewerControl;
 }) {
+  const t = usePanelsRuntimeT();
   const [attempt, setAttempt] = useState(0);
   const shown = useFile(connection, path, on, attempt, control.state?.root === undefined);
   const effectiveOn = shown.phase === "done" ? shown.on : on;
@@ -152,7 +156,7 @@ export function ViewerPane({
   return (
     <ViewerMachine value={control.state?.root === undefined ? (effectiveOn ?? "local") : null}>
       <section
-        aria-label={`${fileName(path)} viewer`}
+        aria-label={t("viewer-pane.name-viewer", { name: fileName(path) })}
         data-slot="viewer"
         className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-card outline-none"
       >
@@ -167,7 +171,7 @@ export function ViewerPane({
         )}
         {shown.phase === "reading" ? (
           <p role="status" className="flex items-center gap-2 p-4 text-sm text-muted-foreground">
-            <Spinner /> Reading {fileName(path)}…
+            <Spinner /> {panelsRuntimeT("viewer-pane.reading", { name: fileName(path) })}
           </p>
         ) : shown.phase === "failed" ||
           shown.kind === "refused" ||
@@ -177,8 +181,8 @@ export function ViewerPane({
             icon={<FileWarning aria-hidden />}
             title={
               shown.phase === "done" && shown.kind === "too-large"
-                ? "Too large to preview"
-                : `Can't read ${fileName(path)}`
+                ? t("viewer-pane.too-large-to-preview")
+                : t("viewer-pane.can-t-read-name", { name: fileName(path) })
             }
             description={
               shown.phase === "failed"
@@ -191,7 +195,7 @@ export function ViewerPane({
               shown.phase === "done" && shown.kind === "too-large" ? (
                 <SystemActions path={path} on={effectiveOn} system={system} />
               ) : (
-                <Button onClick={() => setAttempt((n) => n + 1)}>Retry</Button>
+                <Button onClick={() => setAttempt((n) => n + 1)}>{t("viewer-pane.retry")}</Button>
               )
             }
           />

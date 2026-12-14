@@ -7,6 +7,7 @@ import { CHANGES_MOD } from "./changes-kind.ts";
 import { ChangesList } from "./changes-list.tsx";
 import { DiffCard } from "./diff-pane.tsx";
 import type { Panels } from "../workspace/use-panels.ts";
+import { usePanelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 /** What the Changes tab needs from the inspector (CONTRACT.md InspectorContext, narrowed to this tab). */
 export interface ChangesTabContext {
@@ -39,11 +40,8 @@ function useDraftWriter(setChanges: ChangesTabContext["setChanges"]): (draft: st
 }
 
 function UnknownFolder() {
-  return (
-    <p className="p-3 text-sm text-muted-foreground">
-      The focused pane's folder is not known yet, so its changes can't be read. Focus a terminal in a folder.
-    </p>
-  );
+  const t = usePanelsRuntimeT();
+  return <p className="p-3 text-sm text-muted-foreground">{t("changes-tab.the-focused-pane-s-folder-is-not-known")}</p>;
 }
 
 export function ChangesInspector(ctx: ChangesTabContext) {
@@ -75,14 +73,18 @@ export function ChangesInspector(ctx: ChangesTabContext) {
 
 /** Design screen 10: the phone's Changes destination, with the selected file's diff under its row. */
 export function ChangesPhone(ctx: ChangesTabContext & { readonly onBack: () => void }) {
+  const t = usePanelsRuntimeT();
   const onDraft = useDraftWriter(ctx.setChanges);
   useEffect(() => trackFeatureUsed("changes_view"), []);
   const { folder } = ctx;
   return (
-    <section aria-label="Changes" className="flex min-h-0 flex-1 flex-col bg-background pt-(--safe-top)">
+    <section
+      aria-label={t("changes-tab.changes")}
+      className="flex min-h-0 flex-1 flex-col bg-background pt-(--safe-top)"
+    >
       <header className="grid h-11 shrink-0 grid-cols-[44px_1fr_44px] items-center px-1">
-        <IconButton label="Back" size="md" onClick={ctx.onBack} icon={<ChevronLeft aria-hidden />} />
-        <h1 className="text-center text-lg font-semibold text-foreground">Changes</h1>
+        <IconButton label={t("changes-tab.back")} size="md" onClick={ctx.onBack} icon={<ChevronLeft aria-hidden />} />
+        <h1 className="text-center text-lg font-semibold text-foreground">{t("changes-tab.changes")}</h1>
         <span aria-hidden />
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4" data-slot="changes-phone-body">

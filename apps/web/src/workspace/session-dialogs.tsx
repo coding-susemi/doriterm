@@ -2,6 +2,7 @@ import type { HcConnection } from "@doriface/client";
 import type { MachineView, Terminal } from "@doriface/protocol";
 import { Button, Dialog, Notice } from "@doriface/ui";
 import { useEffect, useRef, useState } from "react";
+import { useWorkspaceT, workspaceT } from "../i18n/catalogs/workspace.ts";
 import { useTerminalConfig } from "../ghostty/config-store.ts";
 import { single } from "../ghostty/config.ts";
 import { terminalInput } from "./focus-targets.ts";
@@ -29,14 +30,24 @@ export interface SessionDialogsProps {
 }
 
 const COPY = {
-  end: "The program stops and its output is gone. This cannot be undone.",
-  close: "The running program will end.",
+  get end() {
+    return workspaceT("sessionDialogs.endSessionWarning");
+  },
+  get close() {
+    return workspaceT("sessionDialogs.closeSessionWarning");
+  },
 } as const;
 
 const ENDED = {
-  rename: "It ended before you answered, so there is nothing to rename.",
-  end: "It ended before you answered, so there is nothing to end.",
-  close: "It ended before you answered, so there is nothing to close.",
+  get rename() {
+    return workspaceT("sessionDialogs.renameAlreadyEnded");
+  },
+  get end() {
+    return workspaceT("sessionDialogs.endAlreadyEnded");
+  },
+  get close() {
+    return workspaceT("sessionDialogs.closeAlreadyEnded");
+  },
 } as const;
 
 /**
@@ -54,6 +65,7 @@ export function SessionDialogs({
   onDrop,
   onKept,
 }: SessionDialogsProps) {
+  const tWorkspace = useWorkspaceT();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // The question open now: an action settles into the question that started it, never into a later one.
@@ -166,11 +178,11 @@ export function SessionDialogs({
           if (!open) onDone();
         }}
         finalFocus={backTo}
-        title={`${title} already ended`}
+        title={tWorkspace("sessionDialogs.sessionAlreadyEndedTitle", { title })}
         description={ENDED[ask.kind]}
         actions={
           <Button variant="primary" onClick={onDone}>
-            OK
+            {tWorkspace("sessionDialogs.ok")}
           </Button>
         }
       />
@@ -204,26 +216,29 @@ export function SessionDialogs({
         if (!open) dismiss();
       }}
       finalFocus={backTo}
-      title={ask.kind === "end" ? `End ${title}?` : `Close ${title}?`}
+      title={
+        ask.kind === "end"
+          ? tWorkspace("sessionDialogs.confirmEndSession", { title })
+          : tWorkspace("sessionDialogs.confirmCloseSession", { title })
+      }
       description={COPY[ask.kind]}
       actions={
         <>
           <Button variant="ghost" onClick={dismiss}>
-            Cancel
+            {tWorkspace("closeTabDialog.cancel")}
           </Button>
           <Button variant="destructive" loading={busy} onClick={end}>
-            {ask.kind === "close" ? "Close" : "End session"}
+            {ask.kind === "close" ? tWorkspace("closeTabDialog.close") : tWorkspace("sessionDialogs.endSession")}
           </Button>
         </>
       }
     >
       {error === null ? undefined : (
-        <Notice tone="error" title="The session did not end">
-          {`${error.replace(/\.$/, "")}. ${
-            ask.kind === "close"
-              ? "It keeps running outside any pane, and opens as a tab of its own within a few seconds."
-              : "It keeps running."
-          }`}
+        <Notice tone="error" title={tWorkspace("closeTabDialog.sessionEndFailed")}>
+          {tWorkspace("session.endFailureDetails", {
+            reason: error.replace(/\.$/, ""),
+            next: ask.kind === "close" ? tWorkspace("session.runningOutsidePane") : tWorkspace("session.stillRunning"),
+          })}
         </Notice>
       )}
     </Dialog>

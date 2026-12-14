@@ -1,4 +1,5 @@
 import type { HcConnection } from "@doriface/client";
+import { panelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 /**
  * The call a wake sends to prove an open link got no answer in time, so the link was dropped (#653). It names that call:
@@ -10,7 +11,9 @@ export class WakeProbeUnansweredError extends Error {
   readonly timeoutMs: number;
 
   constructor(method: string, timeoutMs: number) {
-    super(`the host did not answer a check after the app woke (${method}, ${Math.round(timeoutMs / 1000)} s)`);
+    super(
+      panelsRuntimeT("wake.the-host-did-not-answer-a-check-after", { method, seconds: Math.round(timeoutMs / 1000) }),
+    );
     this.method = method;
     this.timeoutMs = timeoutMs;
   }

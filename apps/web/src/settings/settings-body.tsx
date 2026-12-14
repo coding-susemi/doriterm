@@ -1,6 +1,7 @@
 import { cn } from "@doriface/ui";
 import type { ReactNode } from "react";
 import { desktopMcp } from "../desktop/mcp-bridge.ts";
+import { useWebT } from "../i18n/index.ts";
 import { AppearanceSection } from "./appearance-section.tsx";
 import { BrowserMcpSection, browserMcpOffered } from "./browser-mcp-section.tsx";
 import { ConnectionSection } from "./connection-section.tsx";
@@ -64,37 +65,34 @@ export function SectionBody({
   readonly section: SectionId;
   readonly joinedBrowser: boolean;
 }) {
+  const t = useWebT();
   switch (section) {
     case "device":
       return (
         <>
           {joinedBrowser ? (
-            <Lead>This browser is a member of the mesh. Each machine has its own connection.</Lead>
+            <Lead>{t("settings.body.deviceLeadJoined")}</Lead>
           ) : (
-            <Lead>
-              This app talks to one host: the computer that runs your terminals. Here is which host it reaches, whether
-              it is there now, this device's own settings, and under Advanced connection the route this app takes to
-              that host. The defaults work for everyone; change them only for a self-hosted relay or a development host.
-            </Lead>
+            <Lead>{t("settings.body.deviceLead")}</Lead>
           )}
-          <Group title={joinedBrowser ? "This member" : "Host"}>
+          <Group title={joinedBrowser ? t("settings.body.thisMember") : t("settings.body.host")}>
             <DevicesSection />
           </Group>
-          <Group title="This device">
+          <Group title={t("settings.section.device")}>
             <DeviceSection />
           </Group>
           {!joinedBrowser && desktopMcp() !== null ? (
-            <Group title="MCP">
+            <Group title={t("settings.body.mcp")}>
               <McpSection />
             </Group>
           ) : null}
           {browserMcpOffered({ joinedBrowser, desktop: desktopMcp() !== null }) ? (
-            <Group title="MCP">
+            <Group title={t("settings.body.mcp")}>
               <BrowserMcpSection />
             </Group>
           ) : null}
           {!joinedBrowser ? (
-            <Group title="Advanced connection">
+            <Group title={t("settings.body.advancedConnection")}>
               <ConnectionSection />
             </Group>
           ) : null}
@@ -104,37 +102,32 @@ export function SectionBody({
       return (
         <>
           {joinedBrowser ? (
-            <Lead>These are the machines in your mesh. Each row shows this browser's own connection.</Lead>
+            <Lead>{t("settings.body.machinesLeadJoined")}</Lead>
           ) : (
-            <Lead>
-              These are the computers in your mesh that this host reaches. Connecting a machine joins it to your mesh.
-            </Lead>
+            <Lead>{t("settings.body.machinesLead")}</Lead>
           )}
-          <Group title="Machines" named>
+          <Group title={t("settings.section.machines")} named>
             {!joinedBrowser ? <MembersSection /> : null}
             <MachinesSection />
             {/* What a row's state means sits under the rows, where a reader meets it: on a phone the list leads (#1007). */}
             {!joinedBrowser ? (
               <p className="max-w-measure py-3 text-(length:--settings-row-detail) leading-5 text-pretty text-muted-foreground">
-                A machine that answers reads Connected, one still being dialled reads Connecting, and one that needs a
-                login says so; when a machine is offline the row says when it was last seen and, where the host knows a
-                cause, what it is.
+                {t("settings.body.machinesNote")}
               </p>
             ) : null}
           </Group>
           {/* Connect a device (above, under the rows) is the way in; these are the same steps by hand (#2939). */}
-          <Group title="From a terminal" id={CONNECT_GROUP}>
+          <Group title={t("settings.body.fromTerminal")} id={CONNECT_GROUP}>
             <p className="py-3 text-(length:--settings-row-detail) leading-5 text-pretty text-muted-foreground">
-              Connect a device does this for you. By hand, one command on this host opens an invite, and the other
-              computer joins with it; a join that asks waits for your approval under In your mesh.
+              {t("settings.body.fromTerminalLead")}
             </p>
             <PairSection />
           </Group>
-          <Group title="In your mesh">
+          <Group title={t("settings.body.inMesh")}>
             <MeshSection attentionOnly={joinedBrowser} />
           </Group>
           {!joinedBrowser ? (
-            <Group title="Relay usage">
+            <Group title={t("settings.body.relayUsage")}>
               <RelayUsageSection />
             </Group>
           ) : null}
@@ -142,7 +135,7 @@ export function SectionBody({
       );
     case "terminal":
       return (
-        <Group title="Terminal" named>
+        <Group title={t("settings.section.terminal")} named>
           <TerminalSection />
         </Group>
       );
@@ -151,13 +144,13 @@ export function SectionBody({
       return <KeyboardSection />;
     case "links":
       return (
-        <Group title="Links" named>
+        <Group title={t("settings.section.links")} named>
           <LinksSection />
         </Group>
       );
     case "notifications":
       return (
-        <Group title="Notifications" named>
+        <Group title={t("settings.section.notifications")} named>
           <NotificationsSection />
         </Group>
       );
@@ -165,13 +158,13 @@ export function SectionBody({
       return <PrivacySection />;
     case "appearance":
       return (
-        <Group title="Appearance" named>
+        <Group title={t("settings.section.appearance")} named>
           <AppearanceSection />
         </Group>
       );
     case "keybindings":
       return (
-        <Group title="Keybindings" named>
+        <Group title={t("settings.section.keybindings")} named>
           <KeybindingsSection />
         </Group>
       );

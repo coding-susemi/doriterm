@@ -14,6 +14,7 @@ import { BROWSER_DEPS } from "../connection/relay-deps.ts";
 import type { SuitePins } from "../connection/suite-pins.ts";
 import type { BrowserIdentity } from "../mesh/identity.ts";
 import type { RestoreHolder } from "./blobs.ts";
+import { panelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 const empty = new Uint8Array(0);
 const encoder = new TextEncoder();
@@ -71,8 +72,11 @@ export async function restoreOwner(
           reject(error);
         }
       });
-      const close = secure.onClose(() => reject(new Error("the restore owner link closed")));
-      const timer = setTimeout(() => reject(new Error("the restore owner request timed out")), 10_000);
+      const close = secure.onClose(() => reject(new Error(panelsRuntimeT("transport.the-restore-owner-link-closed"))));
+      const timer = setTimeout(
+        () => reject(new Error(panelsRuntimeT("transport.the-restore-owner-request-timed-out"))),
+        10_000,
+      );
       try {
         secure.send(encoder.encode(JSON.stringify(request)));
         return await promise;

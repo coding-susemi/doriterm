@@ -1,4 +1,5 @@
 import { Button, Notice } from "@doriface/ui";
+import { useWorkspaceT } from "../i18n/catalogs/workspace.ts";
 import { useAgentFocus } from "./use-agent-focus.ts";
 import type { Layout } from "./use-layout.ts";
 
@@ -7,6 +8,7 @@ import type { Layout } from "./use-layout.ts";
  * offers it here instead: "<agent> opened <name>" with Go, never taking the keyboard from them.
  */
 export function AgentFocusNotice({ layout }: { readonly layout: Layout }) {
+  const tWorkspace = useWorkspaceT();
   const { offer, go, dismiss } = useAgentFocus(layout);
   if (offer === null) return null;
   return (
@@ -16,14 +18,17 @@ export function AgentFocusNotice({ layout }: { readonly layout: Layout }) {
     >
       <Notice
         className="pointer-events-auto w-full max-w-md shadow-lg"
-        title={`${offer.by ?? "An agent"} opened ${offer.name}`}
+        title={tWorkspace("agentFocusNotice.agentOpenedTerminal", {
+          name: offer.by ?? tWorkspace("agentFocusNotice.unnamedAgent"),
+          name2: offer.name,
+        })}
         actions={
           <>
             <Button size="sm" variant="ghost" onClick={dismiss}>
-              Not now
+              {tWorkspace("agentFocusNotice.notNow")}
             </Button>
             <Button size="sm" onClick={go}>
-              Go
+              {tWorkspace("agentFocusNotice.goToTerminal")}
             </Button>
           </>
         }

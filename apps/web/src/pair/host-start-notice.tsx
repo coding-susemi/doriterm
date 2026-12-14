@@ -1,4 +1,6 @@
-import { Button, Notice } from "@doriface/ui";
+import { getLocale, type Locale } from "@doriface/i18n";
+import { flowsT, useFlowsT } from "../i18n/catalogs/flows.ts";
+import { Button, Notice, useLocale } from "@doriface/ui";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { desktopHcChooser, desktopHcInstaller, type HostStartFailure } from "../desktop/bridge.ts";
@@ -8,15 +10,15 @@ import { HERDR_CORE_URL, hostStartCopy } from "../desktop/host-start-copy.ts";
 const HC_FAILURES: ReadonlySet<string> = new Set(["hc-binary-missing", "hc-version-failed"]);
 
 /** What each phase of Install herdr-core shows while it runs. */
-const INSTALL_PHASES: Readonly<Record<string, string>> = {
-  manifest: "Finding the latest herdr-core…",
-  signature: "Checking that Doriterm signed this herdr-core release…",
-  download: "Downloading herdr-core…",
-  verify: "Checking the download's checksum…",
-  extract: "Unpacking herdr-core…",
-  check: "Checking that herdr-core runs on this computer…",
-  install: "Installing herdr-core…",
-};
+const installPhases = (locale: Locale = getLocale()): Readonly<Record<string, string>> => ({
+  manifest: flowsT("flows.pair.coreFinding", undefined, locale),
+  signature: flowsT("flows.pair.coreVerifying", undefined, locale),
+  download: flowsT("flows.pair.coreDownloading", undefined, locale),
+  verify: flowsT("flows.pair.coreChecksum", undefined, locale),
+  extract: flowsT("flows.pair.coreUnpacking", undefined, locale),
+  check: flowsT("flows.pair.coreChecking", undefined, locale),
+  install: flowsT("flows.pair.coreInstalling", undefined, locale),
+});
 
 interface HostStartNoticeProps {
   readonly failure: HostStartFailure;
@@ -28,6 +30,8 @@ interface HostStartNoticeProps {
 
 /** This computer's host did not start: the plain cause, what to do, Retry, and the host's own output behind Details. */
 export function HostStartNotice({ failure, retrying, onRetry, settings = false }: HostStartNoticeProps) {
+  const t = useFlowsT();
+  const locale = useLocale();
   const copy = hostStartCopy(failure);
   // A desktop app started from the Dock or Start menu reads no HC_BIN: Choose hc is how it is pointed at herdr-core.
   const chooseHc = HC_FAILURES.has(failure.code) ? desktopHcChooser() : null;
@@ -49,7 +53,7 @@ export function HostStartNotice({ failure, retrying, onRetry, settings = false }
       });
   };
   return (
-    <Notice tone="error" title="This computer's host did not start" className="w-full max-w-md">
+    <Notice tone="error" title={t("flows.pair.hostNotStarted")} className="w-full max-w-md">
       <p data-host-start-code={failure.code} className="text-foreground">
         {copy.cause}
       </p>
@@ -64,30 +68,30 @@ export function HostStartNotice({ failure, retrying, onRetry, settings = false }
               target="_blank"
               rel="noreferrer"
             >
-              Get herdr-core
+              {t("flows.pair.coreGet")}
             </a>
           </>
         ) : null}
       </p>
       {installing === null ? null : (
         <p role="status" data-hc-install-phase={installing} className="mt-2 text-foreground">
-          {INSTALL_PHASES[installing] ?? "Installing herdr-core…"}
+          {installPhases(locale)[installing] ?? t("flows.pair.coreInstalling")}
         </p>
       )}
       {installError === null ? null : (
         <p data-hc-install-error className="mt-2 text-foreground [overflow-wrap:anywhere]">
-          herdr-core was not installed: {installError}
+          {t("flows.pair.coreInstallFailure")} {installError}
         </p>
       )}
       {/* Under the message, not beside it: beside, Retry and Open settings left the message about 120 px at 390 (#265). */}
       <div className="mt-3 flex flex-wrap gap-2">
         {installHc === null ? null : (
           <Button size="sm" loading={installing !== null} disabled={retrying} onClick={() => install(installHc)}>
-            {installError === null ? "Install herdr-core" : "Retry install"}
+            {installError === null ? t("flows.pair.coreInstall") : t("flows.pair.coreRetryInstall")}
           </Button>
         )}
         <Button size="sm" loading={retrying} disabled={installing !== null} onClick={onRetry}>
-          Retry
+          {t("flows.pair.retry")}
         </Button>
         {chooseHc === null ? null : (
           <Button
@@ -98,17 +102,17 @@ export function HostStartNotice({ failure, retrying, onRetry, settings = false }
               void chooseHc().then((chosen) => (chosen === null ? undefined : onRetry()));
             }}
           >
-            Choose hc…
+            {t("flows.pair.chooseCore")}
           </Button>
         )}
         {settings ? (
           <Button size="sm" variant="secondary" render={<Link to="/settings" />}>
-            Open settings
+            {t("flows.pair.openSettings")}
           </Button>
         ) : null}
       </div>
       <details className="mt-2">
-        <summary className="cursor-pointer text-xs select-none">Details</summary>
+        <summary className="cursor-pointer text-xs select-none">{t("flows.pair.details")}</summary>
         <pre className="mt-1 max-h-40 overflow-auto rounded-md bg-raised p-2 font-mono text-xs break-all whitespace-pre-wrap text-foreground">
           {failure.details}
         </pre>

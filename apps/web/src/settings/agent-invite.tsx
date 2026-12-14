@@ -1,3 +1,4 @@
+import { useSettingsExtraT } from "../i18n/catalogs/settings-extra.ts";
 import { Button, CopyBlock, Notice, cn } from "@doriface/ui";
 import { useCallback, useEffect, useState } from "react";
 import type { DesktopPairAnswer, PairOfferRequest } from "../desktop/pair-bridge.ts";
@@ -78,6 +79,7 @@ export interface AgentInviteProps {
 }
 
 function AgentInviteBody({ offer, inlineRetry }: { readonly offer: PairOfferState; readonly inlineRetry: boolean }) {
+  const st = useSettingsExtraT();
   const { view, hostId, now, again } = offer;
   const [copied, setCopied] = useState<{ readonly key: string; readonly text: string } | null>(null);
 
@@ -92,7 +94,7 @@ function AgentInviteBody({ offer, inlineRetry }: { readonly offer: PairOfferStat
   };
 
   if (view.kind === "asking") {
-    return <p className="text-prose text-muted-foreground">Asking this computer's host for an invite…</p>;
+    return <p className="text-prose text-muted-foreground">{st("agent-invite.asking-this-computer-s-host-for-an")}</p>;
   }
 
   if (view.kind === "offer") {
@@ -107,11 +109,11 @@ function AgentInviteBody({ offer, inlineRetry }: { readonly offer: PairOfferStat
             OmO
           </h3>
           <p className="text-prose text-pretty text-muted-foreground">
-            Paste this into OmO. It pairs this computer and adds Doriterm to OmO's MCP settings.
+            {st("agent-invite.paste-this-into-omo-it-pairs-this")}
           </p>
           <CopyBlock
-            label="OmO prompt"
-            copyLabel="Copy prompt"
+            label={st("agent-invite.omo-prompt")}
+            copyLabel={st("agent-invite.copy-prompt")}
             text={omoPrompt}
             copied={isCopied("omo", omoPrompt)}
             onCopy={() => void copy("omo", omoPrompt)}
@@ -119,40 +121,39 @@ function AgentInviteBody({ offer, inlineRetry }: { readonly offer: PairOfferStat
         </section>
         <section aria-labelledby="agent-any" className="flex flex-col gap-1.5">
           <h3 id="agent-any" className="text-base font-semibold text-foreground">
-            Any other agent
+            {st("agent-invite.any-other-agent")}
           </h3>
           <p className="text-prose text-pretty text-muted-foreground">
-            Copy this prompt into any agent that can run a command.
+            {st("agent-invite.copy-this-prompt-into-any-agent-that")}
           </p>
           <CopyBlock
-            label="Agent prompt"
-            copyLabel="Copy prompt"
+            label={st("agent-invite.agent-prompt")}
+            copyLabel={st("agent-invite.copy-prompt")}
             text={promptText}
             copied={isCopied("prompt", promptText)}
             onCopy={() => void copy("prompt", promptText)}
           />
         </section>
         <p className="text-prose text-pretty text-muted-foreground">
-          Each prompt carries a one-time pairing secret: it works once, for 10 minutes, and the agent then asks to join,
-          as a phone does.
+          {st("agent-invite.each-prompt-carries-a-one-time-pairing")}
         </p>
-        <h3 className="text-base font-semibold text-foreground">Or set it up by hand</h3>
+        <h3 className="text-base font-semibold text-foreground">{st("agent-invite.or-set-it-up-by-hand")}</h3>
         <div className="flex flex-col gap-1.5">
-          <p className="text-prose text-foreground">On the agent's computer, pair once:</p>
+          <p className="text-prose text-foreground">{st("agent-invite.on-the-agent-s-computer-pair-once")}</p>
           <CopyBlock
-            label="Pairing command"
+            label={st("agent-invite.pairing-command")}
             text={pairing}
             copied={isCopied("pair", pairing)}
             onCopy={() => void copy("pair", pairing)}
           />
           <p className="text-prose text-muted-foreground">
-            {"Or type this code there: "}
+            {st("agent-invite.or-type-this-code-there")}
             <span data-pair-code className="font-mono font-semibold tracking-widest text-foreground select-all">
               {offerCode(view.offer)}
             </span>
           </p>
         </div>
-        <p className="text-prose text-foreground">Then add it to your agent:</p>
+        <p className="text-prose text-foreground">{st("agent-invite.then-add-it-to-your-agent")}</p>
         <div className="flex flex-col">
           {AGENTS.map((agent) => {
             const snippet = agentSnippet(agent, view.offer.hostId);
@@ -165,8 +166,8 @@ function AgentInviteBody({ offer, inlineRetry }: { readonly offer: PairOfferStat
                   )}
                 </div>
                 <CopyBlock
-                  label={`${snippet.title} config`}
-                  copyLabel="Copy"
+                  label={st("agent-invite.config", { title: snippet.title })}
+                  copyLabel={st("agent-invite.copy")}
                   text={snippet.text}
                   copied={isCopied(agent, snippet.text)}
                   onCopy={() => void copy(agent, snippet.text)}
@@ -177,7 +178,7 @@ function AgentInviteBody({ offer, inlineRetry }: { readonly offer: PairOfferStat
         </div>
         {note === undefined ? null : <p className="text-prose text-pretty text-muted-foreground">{note}</p>}
         <p data-numeric="" className="text-xs text-muted-foreground">
-          {expiryLine(view.offer, now)} It works once.
+          {expiryLine(view.offer, now)} {st("agent-invite.it-works-once")}
         </p>
       </div>
     );
@@ -188,13 +189,14 @@ function AgentInviteBody({ offer, inlineRetry }: { readonly offer: PairOfferStat
     return (
       <div className="flex flex-col gap-3">
         <p className="text-prose text-pretty text-muted-foreground">
-          {view.device === null ? "A device" : view.device.name} is paired with this computer.
-          {configText === null ? "" : " Paste this into the assistant's MCP settings:"}
+          {view.device === null ? st("agent-invite.a-device") : view.device.name}{" "}
+          {st("agent-invite.is-paired-with-this-computer")}
+          {configText === null ? "" : st("agent-invite.paste-this-into-the-assistant-s-mcp")}
         </p>
         {configText === null ? null : (
           <CopyBlock
-            label="MCP settings config"
-            copyLabel="Copy config"
+            label={st("agent-invite.mcp-settings-config")}
+            copyLabel={st("agent-invite.copy-config")}
             text={configText}
             copied={isCopied("config", configText)}
             onCopy={() => void copy("config", configText)}
@@ -207,19 +209,18 @@ function AgentInviteBody({ offer, inlineRetry }: { readonly offer: PairOfferStat
   if (view.kind === "approval") {
     return (
       <p role="status" className="text-prose text-pretty text-foreground">
-        The agent is waiting for your approval. Compare the code it shows with the one Doriterm asks you about, then
-        approve it there or in Settings, under Machines.
+        {st("agent-invite.the-agent-is-waiting-for-your-approval")}
       </p>
     );
   }
 
   const notice =
     view.kind === "expired" ? (
-      <Notice tone="warning" title="This invite expired">
-        Open a new one to connect a client.
+      <Notice tone="warning" title={st("agent-invite.this-invite-expired")}>
+        {st("agent-invite.open-a-new-one-to-connect-a")}
       </Notice>
     ) : (
-      <Notice tone="warning" title="This computer's host did not answer">
+      <Notice tone="warning" title={st("agent-invite.this-computer-s-host-did-not-answer")}>
         {view.reason}
       </Notice>
     );
@@ -229,7 +230,7 @@ function AgentInviteBody({ offer, inlineRetry }: { readonly offer: PairOfferStat
     <div className="flex flex-col items-start gap-3">
       {notice}
       <Button variant="primary" onClick={again}>
-        Open a new invite
+        {st("agent-invite.open-a-new-invite")}
       </Button>
     </div>
   );

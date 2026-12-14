@@ -1,5 +1,6 @@
 import type { Terminal } from "@doriface/protocol";
 import { type Dispatch, type RefObject, type SetStateAction, useEffect, useRef, useState } from "react";
+import { workspaceT } from "../i18n/catalogs/workspace.ts";
 import { borrowed, endedWith, findTerminal, type LayoutTab, TRANSIENT } from "./layout-model.ts";
 import type { SessionAsk } from "./session-context.ts";
 import type { Layout } from "./use-layout.ts";
@@ -102,7 +103,7 @@ export function useTabClosing(
     if (found !== null && found.tab.panes.length === 1) closeTab(found.tab.key);
     else if (found !== null && borrowed(found.tab, found.pane)) {
       layout.dropPane(address);
-      told("Closed the pane. Its terminal keeps running on its own machine.");
+      told(workspaceT("useTabClosing.paneClosedTerminalRunning"));
     } else setAsk({ kind: "close", address });
   };
   const step = held === null ? null : heldClose(layout.tabs, terminals, held, opening(held));

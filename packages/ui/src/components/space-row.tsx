@@ -1,6 +1,8 @@
+import type { Locale } from "@doriface/i18n";
 import { ChevronRight, Folder } from "lucide-react";
 import { useRef } from "react";
 import { cn } from "../lib/cn.ts";
+import { uiT, useLocale, useUiT } from "../lib/i18n.ts";
 import { ROW_FEEL } from "../lib/row-feel.ts";
 import { useRowFloors } from "./row-floors.ts";
 import { SpaceAvatar, type AvatarColor } from "./space-avatar.tsx";
@@ -15,8 +17,6 @@ export interface SpaceGit {
   readonly behind: number;
   readonly dirty: boolean;
 }
-
-const plural = (count: number, one: string): string => `${count} ${one}${count === 1 ? "" : "s"}`;
 
 /** The branch, or "detached": the part that shrinks to an ellipsis. */
 function gitHead(git: SpaceGit): string {
@@ -34,12 +34,18 @@ export function gitText(git: SpaceGit): string {
 }
 
 /** The same in words, for the tooltip and the accessible name. */
-export function gitWords(git: SpaceGit): string {
+export function gitWords(git: SpaceGit, locale?: Locale): string {
   return [
-    git.detached || git.branch === undefined ? "Detached HEAD" : `On ${git.branch}`,
-    git.ahead > 0 ? `${plural(git.ahead, "commit")} ahead` : undefined,
-    git.behind > 0 ? `${plural(git.behind, "commit")} behind` : undefined,
-    git.dirty ? "uncommitted changes" : undefined,
+    git.detached || git.branch === undefined
+      ? uiT("spaceRow.git.detached", undefined, locale)
+      : uiT("spaceRow.git.onBranch", { branch: git.branch }, locale),
+    git.ahead > 0
+      ? uiT(git.ahead === 1 ? "spaceRow.git.aheadOne" : "spaceRow.git.aheadMany", { count: git.ahead }, locale)
+      : undefined,
+    git.behind > 0
+      ? uiT(git.behind === 1 ? "spaceRow.git.behindOne" : "spaceRow.git.behindMany", { count: git.behind }, locale)
+      : undefined,
+    git.dirty ? uiT("spaceRow.git.dirty", undefined, locale) : undefined,
   ]
     .filter((part) => part !== undefined)
     .join(", ");
@@ -84,6 +90,8 @@ export function SpaceRow({
   chevron = false,
   className,
 }: SpaceRowProps) {
+  const locale = useLocale();
+  const t = useUiT();
   const row = useRef<HTMLButtonElement | null>(null);
   const machine = hideMachine ? undefined : space.machine;
   const git = space.git === undefined ? undefined : gitText(space.git);
@@ -123,8 +131,8 @@ export function SpaceRow({
             <span
               data-git
               data-floor="detail"
-              title={gitWords(space.git)}
-              aria-label={gitWords(space.git)}
+              title={gitWords(space.git, locale)}
+              aria-label={gitWords(space.git, locale)}
               className="flex min-w-0 max-w-[40%] text-2xs whitespace-pre text-muted-foreground"
             >
               <span className="min-w-0 truncate">{gitHead(space.git)}</span>
@@ -144,7 +152,7 @@ export function SpaceRow({
             {space.attention === undefined ? null : <StatusIndicator status={space.attention} className="size-3" />}
             <span
               data-numeric
-              aria-label={`${space.tabs} tabs`}
+              aria-label={t("spaceRow.tabsCount", { tabs: space.tabs })}
               className="min-w-4 text-right text-xs whitespace-nowrap text-muted-foreground"
             >
               {space.tabs}

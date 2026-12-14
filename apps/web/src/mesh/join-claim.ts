@@ -1,3 +1,4 @@
+import { devicesKeysT as t } from "../i18n/catalogs/devices-keys.ts";
 import { JoinRefused } from "@doriface/mesh/join";
 import { deviceStore, type KeyValueStore } from "../storage/idb.ts";
 import { claimSlot, resumeClaim } from "./enrollment.ts";
@@ -6,6 +7,8 @@ import { currentRecord } from "./mesh-record.ts";
 import type { Enrollment } from "./membership-list.ts";
 import type { MembershipStore } from "./membership.ts";
 import { retireSlot } from "./membership-lifecycle.ts";
+
+export class JoinClaimEnded extends JoinRefused {}
 
 export interface Join {
   readonly enrollment: Enrollment;
@@ -34,7 +37,8 @@ export async function beginJoin(resume?: SavedJoin, storage: KeyValueStore = dev
         ? ({ kind: "ended" } as const)
         : await resumeClaim(storage, resume.slot, resume.generation, owner, liveJoin);
     if (resumed.kind === "resumed") return { enrollment: resumed.enrollment, end };
-    throw new JoinRefused(resumed.kind === "elsewhere" ? "This join is open in another tab." : "Ask for a new invite");
+    if (resumed.kind === "elsewhere") throw new JoinRefused(t("mesh.joinElsewhere"));
+    throw new JoinClaimEnded(t("mesh.newInvite"));
   } catch (error) {
     end();
     throw error;

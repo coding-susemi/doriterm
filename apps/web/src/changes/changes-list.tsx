@@ -5,6 +5,7 @@ import { FileText, FileWarning } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { CHANGES_COMMITTED } from "./changes-kind.ts";
 import { commitAll, readChanges, type GitRead } from "./read-changes.ts";
+import { panelsRuntimeT, usePanelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 type Shown = GitRead<ChangesSummary> | "reading";
 
@@ -29,16 +30,22 @@ export function useChanges(connection: HcConnection, folder: string, on: string 
 
 const where = (changes: ChangesSummary): string => {
   const parts = [changes.branch];
-  if (changes.ahead > 0) parts.push(`${changes.ahead} ahead`);
-  if (changes.behind > 0) parts.push(`${changes.behind} behind`);
+  if (changes.ahead > 0) parts.push(panelsRuntimeT("changes.ahead", { count: changes.ahead }));
+  if (changes.behind > 0) parts.push(panelsRuntimeT("changes.behind", { count: changes.behind }));
   return parts.join(" \u00b7 ");
 };
 
-const filesLabel = (count: number): string => `${count} ${count === 1 ? "file" : "files"}`;
+const filesLabel = (count: number): string =>
+  count === 1
+    ? panelsRuntimeT("changes-list.file-count-one", { count })
+    : panelsRuntimeT("changes-list.file-count-many", { count });
 
 function Counts({ file }: { readonly file: ChangesFile }) {
-  if (file.status === "?" || file.status === "A") return <span className="shrink-0 text-xs text-brand">New</span>;
-  if (file.status === "D") return <span className="shrink-0 text-xs text-muted-foreground">Deleted</span>;
+  const t = usePanelsRuntimeT();
+  if (file.status === "?" || file.status === "A")
+    return <span className="shrink-0 text-xs text-brand">{t("changes-list.new")}</span>;
+  if (file.status === "D")
+    return <span className="shrink-0 text-xs text-muted-foreground">{t("changes-list.deleted")}</span>;
   return (
     <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
       +{file.added} {"\u2212"}
@@ -48,18 +55,18 @@ function Counts({ file }: { readonly file: ChangesFile }) {
 }
 
 /** LEAD-approved copy; the grant check behind it lives in hc (R5). */
-export const AGENT_GRANT_COPY =
-  "Agents can't commit, switch branches, discard changes or remove worktrees here without your OK. They can still run git in a terminal.";
+const AGENT_GRANT_COPY = "changes-list.agents-can-t-commit-switch-branches-discard-changes";
 
 /** The core says in its hello whether it checks git grants; without them the panel says so instead of implying it. */
 function GrantNote({ connection }: { readonly connection: HcConnection }) {
+  const t = usePanelsRuntimeT();
   return (
     <div className="flex flex-col gap-1 px-1 text-xs text-muted-foreground">
-      <p>{AGENT_GRANT_COPY}</p>
+      <p>{t(AGENT_GRANT_COPY)}</p>
       {connection.features.has("git") ? null : (
         <p data-slot="needs-newer-core">
-          <span className="font-medium text-foreground">Needs a newer core.</span> Live changes and agent permission
-          checks need herdr-core with git support.
+          <span className="font-medium text-foreground">{t("changes-list.needs-a-newer-core")}</span>{" "}
+          {t("changes-list.live-changes-and-agent-permission-checks-need-herdr")}
         </p>
       )}
     </div>
@@ -74,6 +81,7 @@ function CommitBox(props: {
   readonly onDraft: (draft: string) => void;
   readonly onCommit: (message: string) => Promise<GitRead<null>>;
 }) {
+  const t = usePanelsRuntimeT();
   const { connection, count, phone, draft, onDraft, onCommit } = props;
   const [message, setTyped] = useState(draft);
   useEffect(() => setTyped(draft), [draft]);
@@ -103,8 +111,8 @@ function CommitBox(props: {
       }}
     >
       <Input
-        aria-label="Commit message"
-        placeholder="Describe this change"
+        aria-label={t("changes-list.commit-message")}
+        placeholder={t("changes-list.describe-this-change")}
         value={message}
         invalid={refusal !== null}
         onValueChange={setMessage}
@@ -112,7 +120,7 @@ function CommitBox(props: {
       />
       {refusal === null ? null : (
         <p role="alert" className="text-xs text-destructive">
-          Commit failed: {refusal}
+          {t("changes-list.commit-failed")} {refusal}
         </p>
       )}
       <Button
@@ -123,7 +131,7 @@ function CommitBox(props: {
         disabled={message.trim() === ""}
         className={cn("w-full", phone && "h-12")}
       >
-        Commit {filesLabel(count)}
+        {panelsRuntimeT("changes-list.commit-files", { files: filesLabel(count) })}
       </Button>
       <GrantNote connection={connection} />
     </form>
@@ -145,12 +153,13 @@ export function ChangesList(props: {
   readonly draft: string;
   readonly onDraft: (draft: string) => void;
 }) {
+  const t = usePanelsRuntimeT();
   const { connection, folder, on, selected, onSelect, phone = false, diffOf, draft, onDraft } = props;
   const { shown, reread } = useChanges(connection, folder, on);
   if (shown === "reading") {
     return (
       <p role="status" className="flex items-center gap-2 p-3 text-sm text-muted-foreground">
-        <Spinner /> Reading changes…
+        <Spinner /> {t("changes-list.reading-changes")}
       </p>
     );
   }
@@ -158,9 +167,9 @@ export function ChangesList(props: {
     return (
       <EmptyState
         icon={<FileWarning aria-hidden />}
-        title="Can't read changes"
+        title={t("changes-list.can-t-read-changes")}
         description={shown.reason}
-        actions={<Button onClick={reread}>Retry</Button>}
+        actions={<Button onClick={reread}>{t("changes-list.retry")}</Button>}
       />
     );
   }
@@ -169,7 +178,7 @@ export function ChangesList(props: {
     return (
       <div data-slot="changes" className="flex flex-col gap-1 p-3">
         <p className="text-sm text-muted-foreground">{where(changes)}</p>
-        <p className="text-sm text-foreground">Nothing to commit. The tree matches {changes.branch}.</p>
+        <p className="text-sm text-foreground">{panelsRuntimeT("changes-list.clean", { branch: changes.branch })}</p>
       </div>
     );
   }
@@ -183,12 +192,17 @@ export function ChangesList(props: {
       >
         <span>
           {phone
-            ? `${changes.branch} \u00b7 ${filesLabel(changes.files.length)}${changes.ahead > 0 ? ` \u00b7 ${changes.ahead} ahead` : ""}${changes.behind > 0 ? ` \u00b7 ${changes.behind} behind` : ""}`
+            ? [
+                changes.branch,
+                filesLabel(changes.files.length),
+                ...(changes.ahead > 0 ? [panelsRuntimeT("changes.ahead", { count: changes.ahead })] : []),
+                ...(changes.behind > 0 ? [panelsRuntimeT("changes.behind", { count: changes.behind })] : []),
+              ].join(" · ")
             : where(changes)}
         </span>
         {phone ? null : <span className="tabular-nums">{filesLabel(changes.files.length)}</span>}
       </p>
-      <ul aria-label="Changed files" className="flex flex-col">
+      <ul aria-label={t("changes-list.changed-files")} className="flex flex-col">
         {changes.files.map((file) => (
           <li key={file.path} className="flex flex-col gap-2">
             <button

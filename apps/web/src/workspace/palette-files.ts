@@ -1,4 +1,5 @@
 import type { Command } from "@doriface/ui";
+import { workspaceT } from "../i18n/catalogs/workspace.ts";
 
 /** The contract's interim cap: at most this many files of one space are listed. */
 export const FILE_CAP = 5000;
@@ -32,10 +33,10 @@ export function parseListing(stdoutBase64: string): readonly string[] {
 
 const needsCore = (): Command => ({
   id: NEEDS_CORE_ROW,
-  label: "Find files in this space",
-  group: "Files",
+  label: workspaceT("paletteFiles.findWorkspaceFiles"),
+  group: workspaceT("palette.groupFiles"),
   disabled: true,
-  hint: "Needs a newer core",
+  hint: workspaceT("paletteFiles.newerCoreRequired"),
 });
 
 /**
@@ -45,7 +46,12 @@ const needsCore = (): Command => ({
 export function filesGroup(root: FileRoot | null, files: readonly string[] | null): readonly Command[] {
   if (root === null || files === null) return [needsCore()];
   const where = root.machine === undefined ? root.space : `${root.space} \u00b7 ${root.machine}`;
-  return files.map((path) => ({ id: `${FILE}${path}`, label: path, group: "Files", hint: where }));
+  return files.map((path) => ({
+    id: `${FILE}${path}`,
+    label: path,
+    group: workspaceT("palette.groupFiles"),
+    hint: where,
+  }));
 }
 
 /** The file a Files row opens, relative to its root; null for any other row. */

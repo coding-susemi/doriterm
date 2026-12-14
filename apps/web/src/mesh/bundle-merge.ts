@@ -1,3 +1,4 @@
+import { devicesKeysT as t } from "../i18n/catalogs/devices-keys.ts";
 import { door, type Signed } from "@doriface/mesh";
 
 export class BundleRefused extends Error {
@@ -11,7 +12,7 @@ export function merge(held: readonly Signed[], incoming: readonly Signed[]): rea
     const verdict = door(record, records);
     if (!verdict.ok) {
       if (verdict.reason === "already stored") continue;
-      throw new BundleRefused(`The mesh record was refused: ${verdict.reason}.`);
+      throw new BundleRefused(t("mesh.recordRefused", { reason: verdict.reason }));
     }
     records.push(record);
   }

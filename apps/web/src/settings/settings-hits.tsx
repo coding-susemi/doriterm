@@ -1,10 +1,9 @@
 import { Button, cn } from "@doriface/ui";
 import { type KeyboardEvent, useEffect } from "react";
-import type { SettingHit } from "./setting-rows.ts";
+import { useWebLocale, useWebT } from "../i18n/index.ts";
+import { localizedSettingHit, type SettingHit } from "./setting-rows.ts";
 import { SectionHeader, SettingsCard, rowDetailClass, rowValueClass } from "./settings-layout.tsx";
-import { SECTIONS } from "./settings-sections.tsx";
-
-const sectionLabel = (hit: SettingHit): string => SECTIONS.find((each) => each.id === hit.section)?.label ?? "";
+import { sectionLabel } from "./settings-sections.tsx";
 
 const FOCUSABLE = 'input, select, textarea, button, [href], [tabindex]:not([tabindex="-1"])';
 
@@ -25,34 +24,39 @@ export function SettingHits(props: {
   readonly onOpen: (hit: SettingHit) => void;
   readonly onLeave: () => void;
 }) {
+  const locale = useWebLocale();
+  const t = useWebT();
   return (
-    <section aria-label="Matching settings" data-setting-hits className="flex flex-col">
-      <SectionHeader title="Matching settings" />
+    <section aria-label={t("settings.matching")} data-setting-hits className="flex flex-col">
+      <SectionHeader title={t("settings.matching")} />
       <SettingsCard>
         <ul className="flex flex-col">
-          {props.hits.map((hit) => (
-            <li key={`${hit.section}:${hit.title}`} className="border-b border-border last:border-b-0">
-              <Button
-                variant="ghost"
-                onClick={() => props.onOpen(hit)}
-                onKeyDown={(event) => stepHits(event, props.onLeave)}
-                data-list-row
-                className="h-auto min-h-(--settings-row-min) w-full flex-col items-start justify-center gap-0.5 rounded-none py-(--settings-row-y) pr-[var(--settings-row-reach,0px)] pl-0 text-left"
-              >
-                <span className="flex w-full items-baseline justify-between gap-3">
-                  <span className="text-(length:--settings-row-title) leading-[1.375rem] text-foreground">
-                    {hit.title}
+          {props.hits.map((hit) => {
+            const shown = localizedSettingHit(hit, locale);
+            return (
+              <li key={`${hit.section}:${hit.title}`} className="border-b border-border last:border-b-0">
+                <Button
+                  variant="ghost"
+                  onClick={() => props.onOpen(hit)}
+                  onKeyDown={(event) => stepHits(event, props.onLeave)}
+                  data-list-row
+                  className="h-auto min-h-(--settings-row-min) w-full flex-col items-start justify-center gap-0.5 rounded-none py-(--settings-row-y) pr-[var(--settings-row-reach,0px)] pl-0 text-left"
+                >
+                  <span className="flex w-full items-baseline justify-between gap-3">
+                    <span className="text-(length:--settings-row-title) leading-[1.375rem] text-foreground">
+                      {shown.title}
+                    </span>
+                    <span data-row-value className={cn("shrink-0", rowValueClass)}>
+                      {sectionLabel(hit.section, locale)}
+                    </span>
                   </span>
-                  <span data-row-value className={cn("shrink-0", rowValueClass)}>
-                    {sectionLabel(hit)}
+                  <span data-row-detail className={cn("line-clamp-1 font-normal", rowDetailClass)}>
+                    {shown.detail}
                   </span>
-                </span>
-                <span data-row-detail className={cn("line-clamp-1 font-normal", rowDetailClass)}>
-                  {hit.detail}
-                </span>
-              </Button>
-            </li>
-          ))}
+                </Button>
+              </li>
+            );
+          })}
         </ul>
       </SettingsCard>
     </section>
@@ -68,11 +72,16 @@ function findRow(body: Element, hit: SettingHit): HTMLElement | undefined {
     const title = body.querySelector(`[id="${CSS.escape(hit.anchor)}"]`);
     if (title instanceof HTMLElement) return title.closest<HTMLElement>("[data-setting-row]") ?? title;
   }
+  const koTitle = localizedSettingHit(hit, "ko").title;
+  const titles = new Set([hit.title, koTitle]);
   const rows = [...body.querySelectorAll<HTMLElement>("[data-setting-row]")].filter(drawn);
-  const row = rows.find((each) => each.querySelector("p")?.textContent?.trim() === hit.title);
+  const row = rows.find((each) => titles.has(each.querySelector("p")?.textContent?.trim() ?? ""));
   if (row !== undefined) return row;
   const controls = [...body.querySelectorAll<HTMLElement>("button, a")].filter(drawn);
-  return controls.find((each) => each.textContent?.trim().startsWith(hit.title));
+  return controls.find((each) => {
+    const txt = each.textContent?.trim() ?? "";
+    return txt.startsWith(hit.title) || txt.startsWith(koTitle);
+  });
 }
 
 function land(row: HTMLElement): void {

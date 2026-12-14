@@ -1,6 +1,7 @@
 import { LOCAL_MACHINE } from "@doriface/protocol/panels";
 import { registerInspectorTab, type InspectorContext } from "../inspector/inspector-registry.ts";
 import { ChangesInspector, ChangesPhone, type ChangesTabContext } from "./changes-tab.tsx";
+import { panelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 function tabContext(ctx: InspectorContext): ChangesTabContext {
   const saved = ctx.state.changes;
@@ -20,7 +21,7 @@ function tabContext(ctx: InspectorContext): ChangesTabContext {
 export const registerChangesTab = (): void =>
   registerInspectorTab({
     id: "changes",
-    label: "Changes",
+    label: panelsRuntimeT("register.changes"),
     render: (ctx) => <ChangesInspector {...tabContext(ctx)} />,
     phone: (ctx, onBack) => <ChangesPhone {...tabContext(ctx)} onBack={onBack} />,
   });

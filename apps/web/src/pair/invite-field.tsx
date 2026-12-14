@@ -1,3 +1,4 @@
+import { useFlowsT } from "../i18n/catalogs/flows.ts";
 import { Button, Field, Input, Notice } from "@doriface/ui";
 import { useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
@@ -6,7 +7,7 @@ import { useOnline } from "../pwa/use-online.ts";
 import { normalizeCode } from "./code.ts";
 import { parsePairingFragment, type PairingOffer } from "./fragment.ts";
 import { pasteInvite } from "./invite-handoff.ts";
-import { inviteIn, isOwnInvite, OWN_INVITE } from "./invite-text.ts";
+import { inviteIn, isOwnInvite, ownInviteCopy } from "./invite-text.ts";
 import { pairingLink } from "./link-capture.ts";
 import { ScanButton } from "./scan-button.tsx";
 import { offerFromScan } from "./scan.ts";
@@ -20,6 +21,7 @@ import { trackOnboardingStep } from "../telemetry/track.ts";
  */
 export function InviteField({ onOffer }: { readonly onOffer?: (offer: PairingOffer) => void }) {
   const [text, setText] = useState("");
+  const t = useFlowsT();
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
   const [lookups] = useState(() => new SlotLookups(connectionStore.settings.relayUrl));
@@ -41,11 +43,11 @@ export function InviteField({ onOffer }: { readonly onOffer?: (offer: PairingOff
     try {
       const hash = candidate.indexOf("#");
       const code = normalizeCode(candidate);
-      if (hash === -1 && code === null) throw new Error("Paste an invite link or enter its 8-character code.");
+      if (hash === -1 && code === null) throw new Error(t("flows.pair.inviteRequired"));
       const parsed = hash >= 0 ? parsePairingFragment(candidate.slice(hash)) : await lookups.offer(code ?? "");
       if (!parsed.ok) throw new Error(parsed.reason);
       // Checked before any handshake, so this app's own invite for another machine is not spent by pasting it back.
-      if (isOwnInvite(parsed.offer.hostId, connectionStore.settings)) throw new Error(OWN_INVITE);
+      if (isOwnInvite(parsed.offer.hostId, connectionStore.settings)) throw new Error(ownInviteCopy());
       showOffer(candidate, hash < 0 ? { ...parsed.offer, target: "mesh" } : parsed.offer);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
@@ -56,8 +58,8 @@ export function InviteField({ onOffer }: { readonly onOffer?: (offer: PairingOff
   return (
     <div className="flex flex-col gap-5">
       {!online ? (
-        <Notice title="You are offline" tone="warning">
-          <span id="join-needs-network">Joining a mesh needs a network. Reconnect, then open or paste an invite.</span>
+        <Notice title={t("flows.pair.offline")} tone="warning">
+          <span id="join-needs-network">{t("flows.pair.joinNeedsNetwork")}</span>
         </Notice>
       ) : null}
       <Button
@@ -70,7 +72,7 @@ export function InviteField({ onOffer }: { readonly onOffer?: (offer: PairingOff
           )
         }
       >
-        Paste invite
+        {t("flows.pair.pasteInvite")}
       </Button>
       <form
         className="flex flex-col gap-5"
@@ -79,7 +81,7 @@ export function InviteField({ onOffer }: { readonly onOffer?: (offer: PairingOff
           void apply(text);
         }}
       >
-        <Field label="Invite link or code" htmlFor="mesh-invite" error={error}>
+        <Field label={t("flows.pair.inviteLinkOrCode")} htmlFor="mesh-invite" error={error}>
           <Input
             id="mesh-invite"
             className="min-h-11"
@@ -106,7 +108,7 @@ export function InviteField({ onOffer }: { readonly onOffer?: (offer: PairingOff
           disabled={!online || text.trim() === ""}
           aria-describedby={online ? undefined : "join-needs-network"}
         >
-          Continue
+          {t("flows.pair.continue")}
         </Button>
       </form>
       <ScanButton

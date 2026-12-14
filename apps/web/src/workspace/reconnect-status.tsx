@@ -1,6 +1,7 @@
 import { INDICATOR_MIN_MS, type ShowTiming, Spinner, StatusBarItem, useShownAfter } from "@doriface/ui";
 import { Cable, Globe, WifiOff } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useWorkspaceT, workspaceT } from "../i18n/catalogs/workspace.ts";
 import type { DirectReason } from "../connection/direct-attempt.ts";
 import { directPathAvailable } from "../connection/direct-switch.ts";
 import { hostFailure } from "../connection/host-failure.ts";
@@ -38,8 +39,11 @@ export const reconnectingTo = (settings: Pick<ConnectionSettings, "members" | "h
 
 /** The short words while the link is redialed: `Reconnecting to studio in 4 s`, or without a name or a countdown. */
 export function reconnectingLabel(machine: string, seconds: number | null): string {
-  const to = machine === "" ? "" : ` to ${machine}`;
-  return seconds === null ? `Reconnecting${to}…` : `Reconnecting${to} in ${seconds} s`;
+  if (seconds === null)
+    return machine === "" ? workspaceT("reconnect.waiting") : workspaceT("reconnect.waitingNamed", { machine });
+  return machine === ""
+    ? workspaceT("reconnect.countdown", { seconds })
+    : workspaceT("reconnect.countdownNamed", { machine, seconds });
 }
 
 /**
@@ -110,16 +114,23 @@ function useCurrentNotice(): ConnectionNotice | null {
   const failed = state.phase === "failed" ? state : null;
   const seconds = useSecondsUntil(failed?.retryAt ?? null, Math.ceil((failed?.retryInMs ?? 0) / 1000));
   if (!online && !staysOnThisComputer(connectionStore.settings))
-    return { label: "Offline", detail: "Offline. Reconnects when the network is back.", offline: true };
+    return {
+      label: workspaceT("phoneTerminalLine.terminalOffline"),
+      detail: workspaceT("reconnectStatus.offlineAutoReconnect"),
+      offline: true,
+    };
   // The session's socket dropped and the session is carried on over a new one: the workspace stays as it is meanwhile.
   // A dial that failed meanwhile says why and what to do, in the words Settings uses (#2426), never a socket's message.
   if (state.phase === "open" && state.resuming === true) {
     const why =
-      state.resumeFailure === undefined ? "the session carries on where it was." : hostFailure(state.resumeFailure);
+      state.resumeFailure === undefined ? workspaceT("reconnect.sessionContinues") : hostFailure(state.resumeFailure);
     const to = reconnectingTo(connectionStore.settings);
     return {
       label: reconnectingLabel(to, null),
-      detail: `Reconnecting${to === "" ? "" : ` to ${to}`}: ${why}`,
+      detail:
+        to === ""
+          ? workspaceT("reconnect.detail", { reason: why })
+          : workspaceT("reconnect.detailNamed", { machine: to, reason: why }),
       offline: false,
     };
   }
@@ -128,7 +139,11 @@ function useCurrentNotice(): ConnectionNotice | null {
   const label = reconnectingLabel(reconnectingTo(connectionStore.settings), seconds);
   if (failed === null) return { label, detail: label, offline: false };
   const why = failed.settling === true ? failed.error.message : hostFailure(failed.error);
-  return { label, detail: `${label}. ${why}`, offline: false };
+  return {
+    label,
+    detail: workspaceT("reconnectStatus.connectionStatusWithReason", { label, reason: why }),
+    offline: false,
+  };
 }
 
 /**
@@ -136,7 +151,7 @@ function useCurrentNotice(): ConnectionNotice | null {
  * #1489). Said beside the terminal, in the status bar or the phone's line, never drawn over its output (#2464).
  */
 const machineNotice = (machine: string, why: string | null): ConnectionNotice => {
-  const sentence = `Reconnecting to ${machine}. Your typing will be sent.`;
+  const sentence = workspaceT("phoneTerminalLine.reconnectingWithInputPending", { machine });
   return { label: sentence, detail: why ?? sentence, offline: false };
 };
 
@@ -179,7 +194,12 @@ export function MachineLineStatus({ machine, why }: { readonly machine: string; 
 
 /** The status bar item while the focused terminal's machine is offline; its pane offers Try again in place. */
 export function MachineOfflineStatus({ machine }: { readonly machine: string }) {
-  const notice: ConnectionNotice = { label: `${machine} is offline`, detail: `${machine} is offline`, offline: true };
+  const tWorkspace = useWorkspaceT();
+  const notice: ConnectionNotice = {
+    label: tWorkspace("reconnectStatus.deviceOfflineLabel", { machine }),
+    detail: tWorkspace("reconnectStatus.deviceOfflineDetail", { machine }),
+    offline: true,
+  };
   return (
     <span role="status" data-machine-offline className="flex min-w-0" title={notice.detail}>
       <StatusBarItem icon={glyph(notice, "size-3.5")}>
@@ -198,24 +218,35 @@ export const showsConnected = (phase: string, notice: ConnectionNotice | null): 
  * then reads against it. Exactly one connection item shows at a time, since this one gives way to ReconnectStatus.
  */
 export function ConnectedStatus() {
+  const tWorkspace = useWorkspaceT();
   const state = useConnection();
   const notice = useConnectionNotice();
   if (!showsConnected(state.phase, notice)) return null;
   return (
     <span data-connected className="flex shrink-0">
       <StatusBarItem icon={<span aria-hidden className="size-1.5 shrink-0 rounded-full bg-online" />}>
-        Connected
+        {tWorkspace("reconnectStatus.connected")}
       </StatusBarItem>
     </span>
   );
 }
 
 const DIRECT_REASONS: Record<DirectReason, string> = {
-  blocked: "this page can't open ws:// to another machine; use wss://",
-  "unusable-address": "the saved address can't be used",
-  "no-answer": "no answer within 300 ms",
-  "could-not-connect": "could not connect",
-  "authentication-failed": "the host key did not match",
+  get blocked() {
+    return workspaceT("reconnectStatus.insecureWebsocketBlocked");
+  },
+  get "unusable-address"() {
+    return workspaceT("reconnectStatus.savedAddressUnusable");
+  },
+  get "no-answer"() {
+    return workspaceT("reconnectStatus.connectionResponseTimeout");
+  },
+  get "could-not-connect"() {
+    return workspaceT("reconnectStatus.connectionFailed");
+  },
+  get "authentication-failed"() {
+    return workspaceT("reconnectStatus.hostKeyMismatch");
+  },
 };
 
 /**
@@ -225,12 +256,17 @@ const DIRECT_REASONS: Record<DirectReason, string> = {
  * screen has no tooltip.
  */
 export function ConnectionPathItem() {
+  const tWorkspace = useWorkspaceT();
   const state = useConnection();
   if (state.phase !== "open" || connectionStore.settings.mode !== "relay") return null;
   if (!directPathAvailable()) {
     return (
-      <span data-connection-path="relay" className="flex shrink-0" title="Relay: every session goes through the relay.">
-        <StatusBarItem icon={<Globe aria-hidden />}>Relay</StatusBarItem>
+      <span
+        data-connection-path="relay"
+        className="flex shrink-0"
+        title={tWorkspace("reconnectStatus.relayAllSessions")}
+      >
+        <StatusBarItem icon={<Globe aria-hidden />}>{tWorkspace("reconnectStatus.relay")}</StatusBarItem>
       </span>
     );
   }
@@ -238,12 +274,14 @@ export function ConnectionPathItem() {
   const direct = state.path === "direct";
   const reason = state.directReason;
   const detail = direct
-    ? "Direct: this device reached your host on your network."
-    : `Relay: ${reason === undefined ? "the relay carried this session." : DIRECT_REASONS[reason]}.`;
+    ? tWorkspace("reconnectStatus.directConnectionDetail")
+    : tWorkspace("reconnect.relayReason", {
+        reason: reason === undefined ? tWorkspace("reconnect.relaySession") : DIRECT_REASONS[reason],
+      });
   return (
     <span data-connection-path={state.path} className="flex shrink-0" title={detail}>
       <StatusBarItem icon={direct ? <Cable aria-hidden /> : <Globe aria-hidden />}>
-        {direct ? "Direct" : "Relay"}
+        {direct ? tWorkspace("reconnectStatus.directConnection") : tWorkspace("reconnectStatus.relay")}
       </StatusBarItem>
     </span>
   );

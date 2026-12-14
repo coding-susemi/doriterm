@@ -1,5 +1,6 @@
 import { Button, Dialog, Field, Input } from "@doriface/ui";
 import { useId, useState } from "react";
+import { useWorkspaceT } from "../i18n/catalogs/workspace.ts";
 import { NotNowLine } from "./not-now-line.tsx";
 
 export interface RenameDialogProps {
@@ -21,10 +22,11 @@ export function RenameDialog({
   busy,
   error,
   refused = null,
-  description = "Every device shows the new name. Leave it empty to show the program's own title again.",
+  description,
   onRename,
   onCancel,
 }: RenameDialogProps) {
+  const tWorkspace = useWorkspaceT();
   const id = useId();
   const [name, setName] = useState(value);
   /** Why the name waits, while it does: a write in flight shows its own busy state instead. */
@@ -36,8 +38,8 @@ export function RenameDialog({
         // A rename that is writing cannot be taken back: its question stays until the write settles (#1498).
         if (!open && !busy) onCancel();
       }}
-      title={`Rename ${title}`}
-      description={description}
+      title={tWorkspace("renameDialog.renameTitle", { title })}
+      description={description ?? tWorkspace("renameDialog.renameDescription")}
     >
       <form
         onSubmit={(event) => {
@@ -47,16 +49,16 @@ export function RenameDialog({
         }}
         className="flex flex-col gap-5"
       >
-        <Field label="Name" htmlFor={id} {...(error === null ? {} : { error })}>
+        <Field label={tWorkspace("renameDialog.name")} htmlFor={id} {...(error === null ? {} : { error })}>
           <Input id={id} value={name} maxLength={80} autoFocus onValueChange={(next: string) => setName(next)} />
         </Field>
-        {waiting === null ? null : <NotNowLine action="Rename" why={waiting} />}
+        {waiting === null ? null : <NotNowLine action={tWorkspace("renameDialog.action")} why={waiting} />}
         <div className="flex flex-wrap justify-end gap-2">
           <Button variant="ghost" onClick={onCancel} disabled={busy}>
-            Cancel
+            {tWorkspace("closeTabDialog.cancel")}
           </Button>
           <Button variant="primary" type="submit" loading={busy} disabled={waiting !== null}>
-            Rename
+            {tWorkspace("renameDialog.rename")}
           </Button>
         </div>
       </form>

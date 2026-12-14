@@ -1,3 +1,4 @@
+import { type LocalePreference } from "@doriface/i18n";
 import {
   type MotionStyle,
   AA_GRAPHIC,
@@ -25,54 +26,35 @@ import { DEFAULT_APPEARANCE } from "../appearance/stored.ts";
 import { useSystemReducedMotion } from "../appearance/use-system-reduced-motion.ts";
 import { useTerminalConfig } from "../ghostty/config-store.ts";
 import { isDefault, single } from "../ghostty/config.ts";
+import { setWebLocalePreference, useLocalePreference, useWebLocale, useWebT } from "../i18n/index.ts";
 import { useActionKeys } from "../keys/use-action-keys.ts";
 import { trackFeatureUsed } from "../telemetry/track.ts";
 import { useDarkScheme } from "../terminal/use-dark-scheme.ts";
 import { stepTerminalFont } from "../workspace/terminal-text-size.ts";
 import { importThemeFile } from "./import-theme.ts";
-
-const MODES = [
-  { value: "system", label: "System" },
-  { value: "light", label: "Light" },
-  { value: "dark", label: "Dark" },
-] as const satisfies readonly { value: AppearanceMode; label: string }[];
-
-const TERMINALS = [
-  { value: "dark", label: "Always dark" },
-  { value: "app", label: "Match app" },
-] as const satisfies readonly { value: TerminalAppearance; label: string }[];
+import { LANGUAGE_ROW } from "./setting-rows.ts";
 
 const DEFAULT_PICKS: ReadonlySet<string> = new Set([DEFAULT_APPEARANCE.dark, DEFAULT_APPEARANCE.light]);
 
-const DENSITIES = [
-  { value: "compact", label: "Compact" },
-  { value: "comfortable", label: "Comfortable" },
-  { value: "spacious", label: "Spacious" },
-] as const satisfies readonly { value: Density; label: string }[];
-
-const MOTIONS = [
-  { value: "snappy", label: "Snappy" },
-  { value: "natural", label: "Natural" },
-  { value: "off", label: "Off" },
-] as const satisfies readonly { value: MotionStyle; label: string }[];
-
 /** The Animation style; the system's Reduce Motion holds it at Off and says so. */
 function AnimationRow() {
+  const t = useWebT();
   const appearance = useAppearance();
   const systemReduces = useSystemReducedMotion();
+  const motions = [
+    { value: "snappy", label: t("settings.appearance.motionSnappy") },
+    { value: "natural", label: t("settings.appearance.motionNatural") },
+    { value: "off", label: t("settings.appearance.motionOff") },
+  ] as const satisfies readonly { value: MotionStyle; label: string }[];
   return (
     <SettingRow
-      title="Animation"
-      description={
-        systemReduces
-          ? "Reduce Motion is on in this device's settings, so screens cross-fade instead of moving."
-          : "Snappy shortens every motion; Off cross-fades instead of moving screens and panels."
-      }
+      title={t("settings.appearance.animation")}
+      description={systemReduces ? t("settings.appearance.animationReduced") : t("settings.appearance.animationDesc")}
       control={
         <SegmentedControl
-          label="Animation"
+          label={t("settings.appearance.animation")}
           value={systemReduces ? "off" : appearance.motion}
-          options={MOTIONS}
+          options={motions}
           disabled={systemReduces}
           onValueChange={(motion) => appearanceStore.update({ motion })}
         />
@@ -86,17 +68,18 @@ function AnimationRow() {
  * the same font-size among its other keys.
  */
 function TextSizeRow() {
+  const t = useWebT();
   const config = useTerminalConfig();
   const smaller = useActionKeys("app.zoom_out");
   const larger = useActionKeys("app.zoom_in");
   return (
     <SettingRow
-      title="Text size"
-      description="The terminals' font size, in points."
+      title={t("settings.appearance.textSize")}
+      description={t("settings.appearance.textSizeDesc")}
       control={
         <div className="flex items-center gap-1">
           <IconButton
-            label="Smaller terminal text"
+            label={t("settings.appearance.smallerText")}
             {...(smaller === undefined ? {} : { keys: smaller })}
             icon={<Minus />}
             onClick={() => stepTerminalFont("app.zoom_out")}
@@ -105,7 +88,7 @@ function TextSizeRow() {
             {single(config, "font-size")} pt
           </output>
           <IconButton
-            label="Larger terminal text"
+            label={t("settings.appearance.largerText")}
             {...(larger === undefined ? {} : { keys: larger })}
             icon={<Plus />}
             onClick={() => stepTerminalFont("app.zoom_in")}
@@ -115,7 +98,7 @@ function TextSizeRow() {
             disabled={isDefault(config, "font-size")}
             onClick={() => stepTerminalFont("app.zoom_reset")}
           >
-            Reset
+            {t("settings.appearance.reset")}
           </Button>
         </div>
       }
@@ -125,14 +108,36 @@ function TextSizeRow() {
 
 /** Light/dark mode, a dark and a light pick from the theme library, density, text size, and herdr-app theme import. */
 export function AppearanceSection() {
+  const t = useWebT();
   const appearance = useAppearance();
+  const locale = useWebLocale();
+  const localePref = useLocalePreference();
   const systemDark = useDarkScheme();
   const picker = useRef<HTMLInputElement | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
+  const modes = [
+    { value: "system", label: t("settings.appearance.modeSystem") },
+    { value: "light", label: t("settings.appearance.modeLight") },
+    { value: "dark", label: t("settings.appearance.modeDark") },
+  ] as const satisfies readonly { value: AppearanceMode; label: string }[];
+  const terminals = [
+    { value: "dark", label: t("settings.appearance.termDark") },
+    { value: "app", label: t("settings.appearance.termApp") },
+  ] as const satisfies readonly { value: TerminalAppearance; label: string }[];
+  const densities = [
+    { value: "compact", label: t("settings.appearance.densityCompact") },
+    { value: "comfortable", label: t("settings.appearance.densityComfortable") },
+    { value: "spacious", label: t("settings.appearance.densitySpacious") },
+  ] as const satisfies readonly { value: Density; label: string }[];
+  const languages = [
+    { value: "system", label: t("settings.appearance.langSystem") },
+    { value: "ko", label: t("settings.appearance.langKo") },
+    { value: "en", label: t("settings.appearance.langEn") },
+  ] as const satisfies readonly { value: LocalePreference; label: string }[];
   const options: ThemeOption[] = [...themeChoices(appearance.custom)].map(([id, { name, source, theme }]) => ({
     id,
     name,
-    source: DEFAULT_PICKS.has(id) ? `${source} · Default` : source,
+    source: DEFAULT_PICKS.has(id) ? t("settings.appearance.defaultBadge", { source }) : source,
     theme,
   }));
   /** The picks the terminals draw with: only the dark one while they stay dark. */
@@ -147,13 +152,28 @@ export function AppearanceSection() {
   return (
     <div className="flex flex-col">
       <SettingRow
-        title="Appearance"
-        description="System follows this device's light or dark setting."
+        id={LANGUAGE_ROW}
+        title={t("settings.appearance.language")}
+        description={t("settings.appearance.languageDesc")}
         control={
           <SegmentedControl
-            label="Appearance"
+            label={t("settings.appearance.language")}
+            value={localePref}
+            options={languages}
+            onValueChange={(next) => {
+              setWebLocalePreference(next);
+            }}
+          />
+        }
+      />
+      <SettingRow
+        title={t("settings.appearance.title")}
+        description={t("settings.appearance.desc")}
+        control={
+          <SegmentedControl
+            label={t("settings.appearance.title")}
             value={appearance.mode}
-            options={MODES}
+            options={modes}
             onValueChange={(mode) => appearanceStore.update({ mode })}
           />
         }
@@ -171,31 +191,31 @@ export function AppearanceSection() {
       />
       {faint.length === 0 ? null : (
         <p role="note" className="border-b border-border pb-3 text-prose text-pretty text-muted-foreground">
-          {faint.join(" and ")} {faint.length === 1 ? "ships" : "ship"} some terminal colours below 3:1 on
-          {faint.length === 1 ? " its" : " their"} background. Settings &gt; Terminal &gt; palette overrides any of them
-          (3=#rrggbb); minimum-contrast, which would lift them all, is not available in the web terminal yet.
+          {t(faint.length === 1 ? "settings.appearance.faintNoteSingle" : "settings.appearance.faintNotePlural", {
+            names: faint.join(locale === "ko" ? ", " : " and "),
+          })}
         </p>
       )}
       <SettingRow
-        title="Terminal"
-        description="Always dark keeps the terminals on the dark theme while the app is light."
+        title={t("settings.appearance.terminal")}
+        description={t("settings.appearance.terminalDesc")}
         control={
           <SegmentedControl
-            label="Terminal appearance"
+            label={t("settings.appearance.terminalAria")}
             value={appearance.terminal}
-            options={TERMINALS}
+            options={terminals}
             onValueChange={(terminal) => appearanceStore.update({ terminal })}
           />
         }
       />
       <SettingRow
-        title="Density"
-        description="Row height in the sidebar, lists and menus. The terminals' text has its own size, below."
+        title={t("settings.appearance.density")}
+        description={t("settings.appearance.densityDesc")}
         control={
           <SegmentedControl
-            label="Density"
+            label={t("settings.appearance.density")}
             value={appearance.density}
-            options={DENSITIES}
+            options={densities}
             onValueChange={(density) => appearanceStore.update({ density })}
           />
         }
@@ -204,26 +224,26 @@ export function AppearanceSection() {
       <TextSizeRow />
       <SettingRow
         inline
-        title="Show app name"
-        description="Show Doriterm beside the icon in the workspace sidebar."
+        title={t("settings.appearance.showWordmark")}
+        description={t("settings.appearance.showWordmarkDesc")}
         control={
           <Switch
-            aria-label="Show app name"
+            aria-label={t("settings.appearance.showWordmark")}
             checked={appearance.showWordmark}
             onCheckedChange={(showWordmark) => appearanceStore.update({ showWordmark })}
           />
         }
       />
       <SettingRow
-        title="Import a herdr-app theme"
-        description="A herdr-app theme file (.json) imports unchanged."
+        title={t("settings.appearance.importTheme")}
+        description={t("settings.appearance.importThemeDesc")}
         control={
           <>
             <input
               ref={picker}
               type="file"
               accept="application/json,.json"
-              aria-label="Theme file"
+              aria-label={t("settings.appearance.themeFile")}
               hidden
               onChange={(event) => {
                 const file = event.target.files?.[0];
@@ -235,12 +255,12 @@ export function AppearanceSection() {
                 );
               }}
             />
-            <Button onClick={() => picker.current?.click()}>Choose file…</Button>
+            <Button onClick={() => picker.current?.click()}>{t("settings.appearance.chooseFile")}</Button>
           </>
         }
       />
       {importError === null ? null : (
-        <Notice tone="error" title="That theme cannot be used">
+        <Notice tone="error" title={t("settings.appearance.badTheme")}>
           {importError}
         </Notice>
       )}

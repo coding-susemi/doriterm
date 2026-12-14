@@ -1,4 +1,5 @@
 import { bridgeMethod } from "./bridge.ts";
+import { panelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 /** One pairing offer for this computer, as the desktop shell relays it from this computer's host. */
 export interface DesktopPairOffer {
@@ -122,7 +123,8 @@ export function desktopPairOffer(
   if (pair === null) return null;
   return async (request) => {
     const answer = pairAnswer(await pair(request));
-    if (answer === undefined) throw new Error("the desktop app answered with no pairing offer");
+    if (answer === undefined)
+      throw new Error(panelsRuntimeT("pair-bridge.the-desktop-app-answered-with-no-pairing-offer"));
     return answer;
   };
 }

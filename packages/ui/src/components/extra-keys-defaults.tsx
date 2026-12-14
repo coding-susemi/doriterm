@@ -1,5 +1,30 @@
+import type { Locale } from "@doriface/i18n";
 import { Move } from "lucide-react";
+import { uiT, type UiKey } from "../lib/i18n.ts";
 import type { ExtraKey } from "./extra-keys-bar.tsx";
+
+const EXTRA_KEY_NAME_KEYS: Readonly<Record<string, UiKey>> = {
+  ctrl: "extraKeys.default.ctrl",
+  shift: "extraKeys.default.shift",
+  tab: "extraKeys.default.tab",
+  esc: "extraKeys.default.esc",
+  arrows: "extraKeys.default.arrows",
+  shifttab: "extraKeys.default.shifttab",
+  interrupt: "extraKeys.default.interrupt",
+  "ctrl-r": "extraKeys.default.ctrlR",
+  "ctrl-d": "extraKeys.default.ctrlD",
+  "ctrl-z": "extraKeys.default.ctrlZ",
+  alt: "extraKeys.default.alt",
+  tilde: "extraKeys.default.tilde",
+  pipe: "extraKeys.default.pipe",
+  slash: "extraKeys.default.slash",
+  dash: "extraKeys.default.dash",
+};
+
+export function extraKeyName(entry: ExtraKey, locale?: Locale): string {
+  const key = EXTRA_KEY_NAME_KEYS[entry.id];
+  return key === undefined ? entry.name : uiT(key, undefined, locale);
+}
 
 /**
  * The row a caller that names no keys draws: the modifiers and editing keys, the arrow pad's key, then the characters a phone

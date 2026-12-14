@@ -4,6 +4,7 @@ import { useCallback, useLayoutEffect, useRef, useState, type KeyboardEvent } fr
 import { CrashProbe } from "../crash/crash-probe.ts";
 import { RegionBoundary } from "../crash/region-boundary.tsx";
 import { desktopBridge } from "../desktop/bridge.ts";
+import { useWebLocale, useWebT } from "../i18n/index.ts";
 import { currentPlatform, triggerKeys } from "../keys/trigger.ts";
 import { useBrowserMembership } from "../mesh/membership-state.ts";
 import { Group, SectionBody } from "../settings/settings-body.tsx";
@@ -14,7 +15,7 @@ import { SettingsNav } from "../settings/settings-nav.tsx";
 import { PhoneHeader, PhoneSections } from "../settings/settings-phone.tsx";
 import { matchSettings, type SettingHit } from "../settings/setting-rows.ts";
 import { matchSections } from "../settings/settings-search.ts";
-import { SECTIONS, sectionFromLink, type SectionId } from "../settings/settings-sections.tsx";
+import { SECTIONS, sectionFromLink, sectionLabel, type SectionId } from "../settings/settings-sections.tsx";
 import { UpdateRow } from "../settings/update-row.tsx";
 import { useSettingsClose } from "../settings/use-close-settings.ts";
 import { usePendingUpdate } from "../update/update-store.ts";
@@ -41,6 +42,8 @@ function firstLanding(): { readonly section: SectionId; readonly paged: boolean;
  * same groups in a navigation beside the form. Changes apply as they are made.
  */
 export function SettingsRoute() {
+  const locale = useWebLocale();
+  const t = useWebT();
   const [opened] = useState(firstLanding);
   const [section, setSection] = useState<SectionId>(opened.section);
   // Below `md` only: whether the phone shows the section's page (true) or the list of sections (false).
@@ -80,14 +83,14 @@ export function SettingsRoute() {
   const nothing =
     shown.length === 0 ? (
       <p className="px-(--settings-caption-inset) py-1 text-(length:--settings-row-detail) leading-5 text-muted-foreground">
-        No setting matches "{query}"
+        {t("settings.noMatch", { query })}
       </p>
     ) : null;
   const search = (
     <SearchRow
       ref={field}
-      name="settings"
-      placeholder="e.g. theme"
+      name={t("settings.searchTarget")}
+      placeholder={t("settings.searchPlaceholder")}
       value={query}
       onValueChange={onQuery}
       onKeyDown={onSearchKey}
@@ -105,7 +108,7 @@ export function SettingsRoute() {
   useLayoutEffect(() => {
     if (!dialog && !view.current?.contains(document.activeElement)) view.current?.focus({ preventScroll: true });
   }, [dialog]);
-  const label = SECTIONS.find((entry) => entry.id === section)?.label ?? "Settings";
+  const label = sectionLabel(section, locale);
   return (
     <div
       ref={view}
@@ -119,7 +122,7 @@ export function SettingsRoute() {
       <PhoneHeader
         titlebar={titlebar}
         dialog={dialog}
-        title={paged ? label : "Settings"}
+        title={paged ? label : t("settings.title")}
         onClose={close}
         {...(paged ? { onBack: () => setPaged(false) } : { search })}
       />
@@ -128,7 +131,7 @@ export function SettingsRoute() {
         dialog={dialog}
         back={
           <IconButton
-            label="Close settings"
+            label={t("settings.close")}
             keys={triggerKeys("escape", currentPlatform())}
             icon={<ArrowLeft />}
             onClick={close}
@@ -151,10 +154,10 @@ export function SettingsRoute() {
           {update === null ? null : (
             <RegionBoundary
               region="settings-update"
-              title="The update row could not be drawn"
-              detail="The sections below still work."
+              title={t("settings.updateBoundaryTitle")}
+              detail={t("settings.updateBoundaryDetail")}
             >
-              <Group title="Update">
+              <Group title={t("settings.updateTitle")}>
                 <UpdateRow update={update} />
               </Group>
             </RegionBoundary>
@@ -163,8 +166,8 @@ export function SettingsRoute() {
               shows none, so this is the one instance that polls the holders (#2898). */}
           <RegionBoundary
             region="settings-restore-notices"
-            title="Restore requests could not be drawn"
-            detail="The sections below still work."
+            title={t("settings.restoreBoundaryTitle")}
+            detail={t("settings.restoreBoundaryDetail")}
           >
             <RestoreMemberNotices />
           </RegionBoundary>
@@ -178,8 +181,8 @@ export function SettingsRoute() {
             <RegionBoundary
               key={section}
               region="settings-section"
-              title="This section could not be drawn"
-              detail="The other sections still open from the list."
+              title={t("settings.sectionBoundaryTitle")}
+              detail={t("settings.sectionBoundaryDetail")}
             >
               <SectionBody section={section} joinedBrowser={joinedBrowser} />
             </RegionBoundary>

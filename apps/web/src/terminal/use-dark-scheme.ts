@@ -13,5 +13,5 @@ const isDark = (): boolean => matchMedia(QUERY).matches;
 
 /** Whether the system asks for dark; it changes live, as when macOS turns dark at sunset with the app open. */
 export function useDarkScheme(): boolean {
-  return useSyncExternalStore(subscribe, isDark);
+  return useSyncExternalStore(subscribe, isDark, isDark);
 }

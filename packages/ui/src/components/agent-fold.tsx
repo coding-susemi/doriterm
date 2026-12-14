@@ -1,6 +1,8 @@
+import type { Locale } from "@doriface/i18n";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import type { CSSProperties } from "react";
 import { cn } from "../lib/cn.ts";
+import { uiT, useLocale } from "../lib/i18n.ts";
 import { StatusIndicator, type AgentStatus } from "./status.tsx";
 
 export interface AgentFoldProps {
@@ -28,14 +30,16 @@ const COUNT_TONE: Readonly<Record<AgentStatus, string>> = {
   unknown: "text-muted-foreground",
 };
 
-const childSessions = (count: number): string => `${count} ${count === 1 ? "child session" : "child sessions"}`;
+const childSessions = (count: number, locale?: Locale): string =>
+  uiT(count === 1 ? "agent.fold.childOne" : "agent.fold.childMany", { count }, locale);
 
 /** Accessible name for the fold toggle, announcing hidden count and any blocked child sessions. */
-export function agentFoldLabel(name: string, folded: boolean, count: number, blocked: number): string {
-  if (!folded) return `Hide ${childSessions(count)} of ${name}`;
-  const base = `Show ${childSessions(count)} of ${name}`;
+export function agentFoldLabel(name: string, folded: boolean, count: number, blocked: number, locale?: Locale): string {
+  const children = childSessions(count, locale);
+  if (!folded) return uiT("agent.fold.hide", { children, name }, locale);
+  const base = uiT("agent.fold.show", { children, name }, locale);
   if (blocked <= 0) return base;
-  return `${base}, ${blocked} ${blocked === 1 ? "needs you" : "need you"}`;
+  return uiT(blocked === 1 ? "agent.fold.needSingle" : "agent.fold.needPlural", { base, blocked }, locale);
 }
 
 /**
@@ -54,12 +58,24 @@ export function AgentFold({
   style,
   className,
 }: AgentFoldProps) {
+  const locale = useLocale();
   // The card's disclosure row reads as Settings' does: "15 child sessions, collapsed"; the bare fold names its parent.
-  const needs = blocked > 0 && folded ? `, ${blocked} ${blocked === 1 ? "needs you" : "need you"}` : "";
+  const needs =
+    blocked > 0 && folded
+      ? `, ${uiT(blocked === 1 ? "agent.fold.needSingle" : "agent.fold.needPlural", { base: "", blocked }, locale).replace(/^,\s*/u, "")}`
+      : "";
   const baseLabel = labeled
-    ? `${childSessions(count)}, ${folded ? "collapsed" : "expanded"}${needs}`
-    : agentFoldLabel(name, folded, count, blocked);
-  const label = disabled ? `${baseLabel} (unavailable while one of them is open)` : baseLabel;
+    ? uiT(
+        "agent.fold.labeled",
+        {
+          children: childSessions(count, locale),
+          state: uiT(folded ? "agent.fold.collapsed" : "agent.fold.expanded", undefined, locale),
+          needs,
+        },
+        locale,
+      )
+    : agentFoldLabel(name, folded, count, blocked, locale);
+  const label = disabled ? uiT("agent.fold.disabled", { label: baseLabel }, locale) : baseLabel;
   const neutralTone = !folded || (urgency !== "blocked" && urgency !== "working");
   return (
     <button

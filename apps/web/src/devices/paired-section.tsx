@@ -1,9 +1,10 @@
+import { useDevicesKeysT } from "../i18n/catalogs/devices-keys.ts";
 import { Button, Dialog } from "@doriface/ui";
 import { Globe, Smartphone } from "lucide-react";
 import { useState } from "react";
 import type { DesktopPairedDevice } from "../desktop/pair-bridge.ts";
 import type { usePairedDevices } from "../settings/use-paired-devices.tsx";
-import { DEVICE_STATE_LABEL, DEVICE_STATE_TONE, type deviceRows, type DeviceRow } from "./devices-model.ts";
+import { deviceStateKey, DEVICE_STATE_TONE, type deviceRows, type DeviceRow } from "./devices-model.ts";
 import { EmptyRow, Row, Section } from "./hub-rows.tsx";
 
 /** The device a dialog shows; kept after it closes so the closing frames still name it. */
@@ -19,23 +20,24 @@ export function PairedSection({
   readonly paired: ReturnType<typeof usePairedDevices>;
   readonly devices: ReturnType<typeof deviceRows>;
 }) {
+  const t = useDevicesKeysT();
   const { view, note } = paired;
   const [shown, show] = useState<Shown | null>(null);
   const [open, setOpen] = useState(false);
   const listed = view.kind === "listed" ? view.devices : [];
   const why =
     view.kind === "unsupported"
-      ? "Paired phones and browsers are listed in the desktop app on the computer they were paired to."
+      ? t("devices.pairedUnsupported")
       : view.kind === "asking"
-        ? "Asking this computer's host…"
+        ? t("devices.pairedAsking")
         : view.kind === "failed"
           ? view.reason
           : view.kind === "empty"
-            ? "No phone or browser is paired with this computer."
+            ? t("devices.pairedEmpty")
             : null;
   return (
     <div className="flex flex-col gap-2">
-      <Section title="Paired devices" count={devices.length}>
+      <Section title={t("devices.pairedDevices")} count={devices.length}>
         {why !== null ? (
           <EmptyRow>{why}</EmptyRow>
         ) : (
@@ -48,17 +50,17 @@ export function PairedSection({
                 name={device.name}
                 subline={device.subline}
                 detail={device.detail}
-                status={{ label: DEVICE_STATE_LABEL[device.state], tone: DEVICE_STATE_TONE[device.state] }}
+                status={{ label: t(deviceStateKey[device.state]), tone: DEVICE_STATE_TONE[device.state] }}
                 action={
                   <Button
                     size="sm"
-                    aria-label={`Open ${device.name}`}
+                    aria-label={t("devices.openNamed", { name: device.name })}
                     onClick={() => {
                       show({ row: device, device: stored });
                       setOpen(true);
                     }}
                   >
-                    Open
+                    {t("devices.open")}
                   </Button>
                 }
               />
@@ -96,11 +98,12 @@ export function DeviceDialog({
   readonly onClose: () => void;
   readonly onRevoke: (device: DesktopPairedDevice) => void;
 }) {
-  const facts = shown === null ? [] : [shown.row.subline, shown.row.detail, DEVICE_STATE_LABEL[shown.row.state]];
+  const t = useDevicesKeysT();
+  const facts = shown === null ? [] : [shown.row.subline, shown.row.detail, t(deviceStateKey[shown.row.state])];
   return (
     <Dialog
       open={open && shown !== null}
-      title={shown?.row.name ?? "Device"}
+      title={shown?.row.name ?? t("devices.device")}
       description={facts.filter((fact) => fact !== "").join(" · ")}
       className="w-[min(28rem,calc(100%-2rem))]"
       onOpenChange={(next) => {
@@ -115,10 +118,10 @@ export function DeviceDialog({
               if (shown?.device) onRevoke(shown.device);
             }}
           >
-            Revoke…
+            {t("devices.revokeMore")}
           </Button>
           <Button variant="primary" onClick={onClose}>
-            Done
+            {t("devices.done")}
           </Button>
         </>
       }

@@ -1,3 +1,4 @@
+import { useSettingsExtraT } from "../i18n/catalogs/settings-extra.ts";
 import type { HcConnection } from "@doriface/client";
 import { Button, Dialog, Notice, SettingRow, cn, fieldLabelClass } from "@doriface/ui";
 import { useState } from "react";
@@ -21,12 +22,13 @@ export function InviteMachineChoice({
   readonly selected: string;
   readonly onSelect: (hostId: string) => void;
 }) {
+  const st = useSettingsExtraT();
   const entry = entries.find((candidate) => candidate.target.hostId === selected);
   return (
     <div className="flex flex-col gap-2">
-      <p>{`The invite is opened on ${entry?.target.hostName ?? selected}`}</p>
+      <p>{st("browser-invite.the-invite-is-opened-on", { value1: entry?.target.hostName ?? selected })}</p>
       <label className={cn("flex flex-col gap-1", fieldLabelClass)}>
-        Machine that opens the invite
+        {st("browser-invite.machine-that-opens-the-invite")}
         <select
           className="h-(--control) rounded-md border border-border bg-background px-2 text-base text-foreground"
           value={selected}
@@ -44,6 +46,7 @@ export function InviteMachineChoice({
 }
 
 function InviteAnswer({ connection }: { readonly connection: HcConnection }) {
+  const st = useSettingsExtraT();
   const offer = useJoinOffer(connection, true, true);
   const [copied, setCopied] = useState(false);
   const [failure, setFailure] = useState<string>();
@@ -58,28 +61,29 @@ function InviteAnswer({ connection }: { readonly connection: HcConnection }) {
       setFailure(error instanceof Error ? error.message : String(error));
     }
   };
-  if (offer.phase === "asking") return <p role="status">Opening the invite…</p>;
+  if (offer.phase === "asking") return <p role="status">{st("browser-invite.opening-the-invite")}</p>;
   if (offer.phase === "failed")
     return (
-      <Notice title="Could not open an invite" tone="error">
+      <Notice title={st("browser-invite.could-not-open-an-invite")} tone="error">
         {offer.reason}
       </Notice>
     );
-  if (offer.phase === "expired") return <Notice title="This invite expired">Open another invite.</Notice>;
+  if (offer.phase === "expired")
+    return <Notice title={st("browser-invite.this-invite-expired")}>{st("browser-invite.open-another-invite")}</Notice>;
   if (offer.phase === "joined")
     return (
       <div className="flex flex-col gap-3">
-        <p role="status">The home-screen app joined. Remove this tab from the mesh?</p>
+        <p role="status">{st("browser-invite.the-home-screen-app-joined-remove-this")}</p>
         {!keep ? (
           <>
             <div className="flex gap-2">
               <Button variant="primary" onClick={() => setLeaving(true)}>
-                Remove
+                {st("browser-invite.remove")}
               </Button>
-              <Button onClick={() => setKeep(true)}>Keep</Button>
+              <Button onClick={() => setKeep(true)}>{st("browser-invite.keep")}</Button>
             </div>
             <p className="text-prose text-muted-foreground">
-              Keeping this tab leaves one more member key on this phone.
+              {st("browser-invite.keeping-this-tab-leaves-one-more-member")}
             </p>
             <LeaveMeshDialog open={leaving} close={() => setLeaving(false)} />
           </>
@@ -88,17 +92,18 @@ function InviteAnswer({ connection }: { readonly connection: HcConnection }) {
     );
   return (
     <div className="flex flex-col gap-3">
-      <Button render={<a href={offer.link} target="_blank" rel="noreferrer" />}>Open invite</Button>
-      <Button onClick={() => void copy(offer.link)}>{copied ? "Copied invite" : "Copy invite"}</Button>
+      <Button render={<a href={offer.link} target="_blank" rel="noreferrer" />}>
+        {st("browser-invite.open-invite")}
+      </Button>
+      <Button onClick={() => void copy(offer.link)}>
+        {copied ? st("browser-invite.copied-invite") : st("browser-invite.copy-invite")}
+      </Button>
       {failure === undefined ? null : (
-        <Notice title="Could not copy the invite" tone="error">
+        <Notice title={st("browser-invite.could-not-copy-the-invite")} tone="error">
           {failure}
         </Notice>
       )}
-      <p>
-        Copy the invite, then in Safari tap Share and Add to Home Screen. Open the app and tap Paste invite. Switch back
-        to Safari to compare and approve its code.
-      </p>
+      <p>{st("browser-invite.copy-the-invite-then-in-safari-tap")}</p>
       <MeshBody connection={connection} attentionOnly />
     </div>
   );
@@ -106,17 +111,18 @@ function InviteAnswer({ connection }: { readonly connection: HcConnection }) {
 
 /** The home-screen app joins as its own member: Safari's tab opens the invite and approves it (#2939: the only use left). */
 export function BrowserInvite() {
+  const st = useSettingsExtraT();
   const entries = useMeshMembers();
   const online = onlineInviters(entries);
   const [open, setOpen] = useState(false);
   const [chosen, setChosen] = useState<string>();
   const selected = online.find((entry) => entry.target.hostId === chosen) ?? online[0];
-  const title = "Join in the home-screen app";
+  const title = st("browser-invite.join-in-the-home-screen-app");
   return (
     <>
       <SettingRow
         title={title}
-        description="The home-screen app joins as its own member, with its own keys."
+        description={st("browser-invite.the-home-screen-app-joins-as-its")}
         control={
           <Button disabled={online.length === 0} onClick={() => setOpen(true)}>
             {title}
@@ -127,7 +133,7 @@ export function BrowserInvite() {
         open={open}
         onOpenChange={setOpen}
         title={title}
-        description="A single-use invite, confirmed on both screens."
+        description={st("browser-invite.a-single-use-invite-confirmed-on-both")}
       >
         {open && selected !== undefined && selected.state.phase === "open" ? (
           <div className="flex flex-col gap-4">
@@ -135,7 +141,7 @@ export function BrowserInvite() {
             <InviteAnswer key={selected.target.hostId} connection={selected.state.connection} />
           </div>
         ) : (
-          <p>No machine is online to open an invite.</p>
+          <p>{st("browser-invite.no-machine-is-online-to-open-an")}</p>
         )}
       </Dialog>
     </>

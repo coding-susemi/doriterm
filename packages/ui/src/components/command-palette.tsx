@@ -1,6 +1,7 @@
 import { Search } from "lucide-react";
 import { useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { cn } from "../lib/cn.ts";
+import { useLocale, useUiT } from "../lib/i18n.ts";
 import { Button } from "./button.tsx";
 import { fieldLabelClass } from "./input.tsx";
 import { Kbd } from "./kbd.tsx";
@@ -8,7 +9,7 @@ import { overlaySurface } from "./overlay.ts";
 import { matches } from "./palette-match.ts";
 import { agentCount, shownStatus, statusCounts, withStatus } from "./palette-status.ts";
 import { SegmentedControl } from "./segmented-control.tsx";
-import { STATUS_LABEL, StatusIndicator, type AgentStatus } from "./status.tsx";
+import { statusLabel, StatusIndicator, type AgentStatus } from "./status.tsx";
 
 const ALL = "all";
 
@@ -56,13 +57,16 @@ function runnable(command: Command): boolean {
  */
 export function CommandPalette({
   commands,
-  placeholder = "Type a command or agent",
+  placeholder,
   defaultQuery = "",
   quietGroups = [],
   onRun,
   onCancel,
   className,
 }: CommandPaletteProps) {
+  const locale = useLocale();
+  const t = useUiT();
+  const effectivePlaceholder = placeholder ?? t("palette.placeholder");
   const [query, setQuery] = useState(defaultQuery);
   const [active, setActive] = useState(-1);
   const [chosen, setChosen] = useState<AgentStatus | null>(null);
@@ -106,7 +110,7 @@ export function CommandPalette({
     <div className={cn(overlaySurface, "flex w-[min(40rem,100%)] flex-col overflow-hidden", className)}>
       <div className="flex flex-wrap items-center gap-x-2.5 border-b border-border px-3">
         <label id={`${inputId}-label`} htmlFor={inputId} className={cn("basis-full pt-2", fieldLabelClass)}>
-          Command
+          {t("palette.commandLabel")}
         </label>
         <Search aria-hidden className="size-4 shrink-0 text-muted-foreground" />
         <input
@@ -118,7 +122,7 @@ export function CommandPalette({
           aria-activedescendant={current === undefined ? undefined : `${listId}-${current.id}`}
           aria-labelledby={`${inputId}-label`}
           value={query}
-          placeholder={placeholder}
+          placeholder={effectivePlaceholder}
           onChange={(event) => {
             setQuery(event.target.value);
             setActive(-1);
@@ -129,7 +133,7 @@ export function CommandPalette({
         <Kbd keys={["esc"]} />
         {onCancel === undefined ? null : (
           <Button variant="ghost" size="sm" onClick={onCancel} className="-mr-2 hidden coarse:inline-flex">
-            Cancel
+            {t("palette.cancel")}
           </Button>
         )}
       </div>
@@ -142,7 +146,7 @@ export function CommandPalette({
           }}
         >
           <SegmentedControl<AgentStatus | typeof ALL>
-            label="Show agents"
+            label={t("palette.showAgents")}
             compact
             value={status ?? ALL}
             onValueChange={(value) => {
@@ -150,8 +154,11 @@ export function CommandPalette({
               setActive(-1);
             }}
             options={[
-              { value: ALL, label: `All ${agentCount(commands)}` },
-              ...counts.map(({ status: each, count }) => ({ value: each, label: `${STATUS_LABEL[each]} ${count}` })),
+              { value: ALL, label: t("palette.allAgents", { count: agentCount(commands) }) },
+              ...counts.map(({ status: each, count }) => ({
+                value: each,
+                label: t("palette.statusCount", { label: statusLabel(each, locale), count }),
+              })),
             ]}
           />
         </div>
@@ -159,12 +166,16 @@ export function CommandPalette({
       <div
         id={listId}
         role="listbox"
-        aria-label="Results"
+        aria-label={t("palette.results")}
         data-slot="palette-list"
         className="max-h-[min(24rem,60dvh)] overflow-y-auto p-1.5"
       >
         {visible.length === 0 ? (
-          <p className="px-3 py-6 text-center text-prose text-muted-foreground">Nothing matches "{query}".</p>
+          <p className="px-3 py-6 text-center text-prose text-muted-foreground">
+            {t("palette.emptyPrefix")}
+            {query}
+            {t("palette.emptySuffix")}
+          </p>
         ) : (
           groups.map((group) => (
             <div key={group} role="group" aria-label={group} className="pb-4 coarse:pb-9">
@@ -206,7 +217,7 @@ export function CommandPalette({
                       {command.status === undefined ? null : (
                         <span className="flex shrink-0 items-center gap-1.5 text-sm text-foreground">
                           <StatusIndicator status={command.status} decorative className="size-3" />
-                          {STATUS_LABEL[command.status]}
+                          {statusLabel(command.status, locale)}
                         </span>
                       )}
                       {command.keys === undefined ? null : <Kbd keys={command.keys} />}

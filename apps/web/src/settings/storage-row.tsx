@@ -1,3 +1,4 @@
+import { useSettingsExtraT } from "../i18n/catalogs/settings-extra.ts";
 import { Button, SettingRow } from "@doriface/ui";
 import { useState } from "react";
 import { isIos } from "../device/install.ts";
@@ -21,6 +22,7 @@ export function storageVerdict(
 }
 
 export function StorageRow() {
+  const st = useSettingsExtraT();
   const keeping = useStorageKeeping();
   const [askedAgain, setAskedAgain] = useState(false);
   const verdict = storageVerdict(keeping, currentContainer(), isIos());
@@ -31,8 +33,8 @@ export function StorageRow() {
       return (
         <div data-storage-verdict={verdict}>
           <SettingRow
-            title="Storage"
-            description="May be cleared: Safari removes a website's key and pairings after 7 days without use. Add Doriterm to the Home Screen and join there once; the app keeps its own storage."
+            title={st("storage-row.storage")}
+            description={st("storage-row.may-be-cleared-safari-removes-a-website")}
             control={null}
           />
         </div>
@@ -41,8 +43,8 @@ export function StorageRow() {
       return (
         <div data-storage-verdict={verdict}>
           <SettingRow
-            title="Storage"
-            description="Kept: the browser keeps this app's key and pairings."
+            title={st("storage-row.storage")}
+            description={st("storage-row.kept-the-browser-keeps-this-app-s")}
             control={null}
           />
         </div>
@@ -52,11 +54,11 @@ export function StorageRow() {
         <div data-storage-verdict={verdict}>
           <SettingRow
             inline
-            title="Storage"
+            title={st("storage-row.storage")}
             description={
               askedAgain
-                ? "Still may be cleared: the browser decides this itself and kept its answer. If it clears this app's key and pairings, the app needs pairing again."
-                : "May be cleared: the browser can remove this app's key and pairings, and it would then need pairing again."
+                ? st("storage-row.still-may-be-cleared-the-browser-decides")
+                : st("storage-row.may-be-cleared-the-browser-can-remove")
             }
             control={
               askedAgain ? null : (
@@ -68,7 +70,7 @@ export function StorageRow() {
                       .catch(() => undefined)
                   }
                 >
-                  Ask to keep
+                  {st("storage-row.ask-to-keep")}
                 </Button>
               )
             }

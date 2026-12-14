@@ -2,6 +2,7 @@ import type { HcConnection } from "@doriface/client";
 import type { ChangesFile } from "@doriface/protocol/panels";
 import type { Command } from "@doriface/ui";
 import { useEffect, useState } from "react";
+import { workspaceT } from "../i18n/catalogs/workspace.ts";
 import { readChanges } from "../changes/read-changes.ts";
 import type { FileRoot } from "./palette-files.ts";
 
@@ -36,15 +37,18 @@ export function changesGroup(files: readonly ChangesFile[] | null): readonly Com
     return [
       {
         id: `${CHANGE}none`,
-        label: files === null ? "Reading the space's changes…" : "No changed files in this space",
-        group: "Changes",
+        label:
+          files === null
+            ? workspaceT("paletteChanges.loadingWorkspaceChanges")
+            : workspaceT("paletteChanges.noChangedFiles"),
+        group: workspaceT("palette.groupChanges"),
         disabled: true,
       },
     ];
   return files.map((file) => ({
     id: `${CHANGE}${file.path}`,
     label: file.path,
-    group: "Changes",
+    group: workspaceT("palette.groupChanges"),
     hint: `+${file.added} −${file.removed}`,
   }));
 }

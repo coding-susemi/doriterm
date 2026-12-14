@@ -1,4 +1,5 @@
 import { EXTENSION_TO_FILE_FORMAT } from "@pierre/diffs";
+import { panelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 /** How a text file ends its lines: the first break decides, as editors report it. */
 export function lineEnding(text: string): "LF" | "CRLF" | "CR" {
@@ -19,9 +20,6 @@ const NAMES: Readonly<Record<string, string>> = {
   json: "JSON",
   jsonc: "JSON",
   markdown: "Markdown",
-  shellscript: "Shell",
-  bash: "Shell",
-  zsh: "Shell",
   python: "Python",
   rust: "Rust",
   go: "Go",
@@ -30,7 +28,6 @@ const NAMES: Readonly<Record<string, string>> = {
   yaml: "YAML",
   toml: "TOML",
   sql: "SQL",
-  text: "Plain text",
 };
 
 /** The language a viewer footer names for a file, from the grammar Pierre picks by its extension. */
@@ -38,7 +35,8 @@ export function languageOf(path: string): string {
   const name = path.slice(path.lastIndexOf("/") + 1).toLowerCase();
   const dot = name.lastIndexOf(".");
   const format = dot <= 0 ? undefined : EXTENSION_TO_FILE_FORMAT[name.slice(dot + 1)];
-  if (format === undefined) return NAMES["text"] ?? "Plain text";
+  if (format === undefined || format === "text") return panelsRuntimeT("text-facts.plain-text");
+  if (format === "shellscript" || format === "bash" || format === "zsh") return panelsRuntimeT("text-facts.shell");
   return NAMES[format] ?? format.charAt(0).toUpperCase() + format.slice(1);
 }
 

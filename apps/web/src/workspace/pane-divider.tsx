@@ -1,5 +1,6 @@
 import { cn } from "@doriface/ui";
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useWorkspaceT } from "../i18n/catalogs/workspace.ts";
 import { setPaneResizing } from "../layout/pane-resizing.ts";
 import type { Divider, Rect } from "../layout/rects.ts";
 import type { LinePosition } from "./line-position.ts";
@@ -37,6 +38,7 @@ export function hitArea({ axis, rect }: Divider): Rect {
  * puts it halfway between its two sides' outer edges.
  */
 export function PaneDivider(props: PaneDividerProps) {
+  const tWorkspace = useWorkspaceT();
   const { divider, container, position, onPreview, onDrop, onResize, onEqualize } = props;
   const row = divider.axis === "row";
   const length = row ? container.width : container.height;
@@ -97,7 +99,9 @@ export function PaneDivider(props: PaneDividerProps) {
       role="separator"
       tabIndex={0}
       aria-orientation={row ? "vertical" : "horizontal"}
-      aria-label={row ? "Resize the panes left and right" : "Resize the panes above and below"}
+      aria-label={
+        row ? tWorkspace("paneDivider.resizePanesHorizontally") : tWorkspace("paneDivider.resizePanesVertically")
+      }
       aria-valuemin={Math.round(position.min)}
       aria-valuemax={Math.round(position.max)}
       aria-valuenow={Math.round(position.now)}

@@ -1,3 +1,5 @@
+import { panelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
+
 /**
  * A tiny promise wrapper over one IndexedDB object store. Where IndexedDB is unavailable or denied its
  * calls reject; the settings stores then show the error and refuse writes, and the device key fails,
@@ -22,7 +24,7 @@ function request<T>(req: IDBRequest<T>): Promise<T> {
         reject(error);
       }
     });
-    req.addEventListener("error", () => reject(req.error ?? new Error("IndexedDB request failed")));
+    req.addEventListener("error", () => reject(req.error ?? new Error(panelsRuntimeT("idb.indexeddb-request-failed"))));
   });
 }
 
@@ -32,7 +34,7 @@ function committed(transaction: IDBTransaction): Promise<void> {
     transaction.addEventListener("complete", () => resolve());
     // abort always follows a failed write, with transaction.error set; an earlier error event may not have it yet.
     transaction.addEventListener("abort", () =>
-      reject(transaction.error ?? new Error("IndexedDB transaction did not commit")),
+      reject(transaction.error ?? new Error(panelsRuntimeT("idb.indexeddb-transaction-did-not-commit"))),
     );
   });
 }
@@ -44,7 +46,7 @@ function open(): Promise<IDBDatabase> {
     const req = indexedDB.open(DB, 1);
     req.addEventListener("upgradeneeded", () => req.result.createObjectStore(STORE));
     req.addEventListener("success", () => resolve(req.result));
-    req.addEventListener("error", () => reject(req.error ?? new Error("cannot open IndexedDB")));
+    req.addEventListener("error", () => reject(req.error ?? new Error(panelsRuntimeT("idb.cannot-open-indexeddb"))));
   });
   // A failed open is not remembered: the next call opens again.
   opened.catch(() => {

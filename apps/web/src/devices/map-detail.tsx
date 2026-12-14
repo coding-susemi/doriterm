@@ -1,11 +1,12 @@
+import { useDevicesKeysT } from "../i18n/catalogs/devices-keys.ts";
 import { Button, Sheet, TechnicalDetails } from "@doriface/ui";
 import { Globe, Lock, Monitor, Server, Smartphone } from "lucide-react";
 import type { ReactNode } from "react";
 import type { DesktopPairedDevice } from "../desktop/pair-bridge.ts";
 import {
-  DEVICE_STATE_LABEL,
+  deviceStateKey,
   DEVICE_STATE_TONE,
-  STATE_LABEL,
+  machineStateKey,
   type DeviceRow,
   type MachineRow,
 } from "./devices-model.ts";
@@ -28,16 +29,22 @@ export interface DetailActions {
 
 /** How the selection is reached, drawn as three stops: this device, the relay or a direct line, then the node. */
 function RouteTrace({ subject }: { readonly subject: MapSubject }) {
+  const t = useDevicesKeysT();
   if (subject.kind === "self") return null;
   const route = subject.kind === "device" ? "relay" : subject.row.route;
   if (route === "local") return null;
   const relay = route === "relay";
   const away = subject.kind === "machine" ? subject.row.state !== "connected" : subject.row.state !== "online";
   return (
-    <ol aria-label="Route" className="dmap-route" data-relay={relay || undefined} data-away={away || undefined}>
+    <ol
+      aria-label={t("devices.route")}
+      className="dmap-route"
+      data-relay={relay || undefined}
+      data-away={away || undefined}
+    >
       <li>
         <span aria-hidden className="dmap-route-stop" />
-        This device
+        {t("devices.thisDevice")}
       </li>
       <li data-hop>
         {relay ? (
@@ -46,13 +53,14 @@ function RouteTrace({ subject }: { readonly subject: MapSubject }) {
               <Lock />
             </span>
             <span>
-              <span className="text-foreground">Encrypted Relay</span> · end-to-end encrypted
+              <span className="text-foreground">{t("devices.relay")}</span>
+              {t("devices.endToEnd")}
             </span>
           </>
         ) : (
           <>
             <span aria-hidden className="dmap-route-stop" />
-            {route === "ssh" ? "Direct · ssh" : "Direct · its own command"}
+            {route === "ssh" ? t("devices.routeSsh") : t("devices.routeOwn")}
           </>
         )}
       </li>
@@ -69,16 +77,17 @@ export const deviceIcon = (row: DeviceRow): ReactNode => (row.browser ? <Globe /
 
 /** The selected node's facts and its one action, laid out as the row under the map (desktop) or a sheet's body. */
 function DetailBody({ subject, actions }: { readonly subject: MapSubject; readonly actions: DetailActions }) {
+  const t = useDevicesKeysT();
   const parts =
     subject.kind === "self"
       ? {
           icon: <Monitor />,
-          name: "This device",
-          line: "The window you are using; every link on the map starts here.",
+          name: t("devices.thisDevice"),
+          line: t("devices.thisDeviceDescription"),
           chip: null,
           action: (
             <Button size="sm" variant="primary" onClick={actions.addMachine}>
-              Add machine
+              {t("devices.addMachine")}
             </Button>
           ),
         }
@@ -88,7 +97,9 @@ function DetailBody({ subject, actions }: { readonly subject: MapSubject; readon
             name: subject.row.name,
             line: [subject.row.subline, subject.row.detail].filter((part) => part !== "").join(" · "),
             chip: (
-              <StatusText status={{ label: STATE_LABEL[subject.row.state], tone: MACHINE_TONE[subject.row.state] }} />
+              <StatusText
+                status={{ label: t(machineStateKey[subject.row.state]), tone: MACHINE_TONE[subject.row.state] }}
+              />
             ),
             details: subject.row.problem?.details ?? null,
             action: (
@@ -98,10 +109,10 @@ function DetailBody({ subject, actions }: { readonly subject: MapSubject; readon
                     size="sm"
                     variant="ghost"
                     className="text-destructive"
-                    aria-label={`Disconnect ${subject.row.name}\u2026`}
+                    aria-label={t("devices.disconnectNamed", { name: subject.row.name })}
                     onClick={() => actions.disconnect?.(subject.row)}
                   >
-                    Disconnect…
+                    {t("devices.disconnectMore")}
                   </Button>
                 ) : null}
                 <MachineActionButton row={subject.row} verb variant="primary" />
@@ -114,7 +125,7 @@ function DetailBody({ subject, actions }: { readonly subject: MapSubject; readon
             line: [subject.row.subline, subject.row.detail].filter((part) => part !== "").join(" · "),
             chip: (
               <StatusText
-                status={{ label: DEVICE_STATE_LABEL[subject.row.state], tone: DEVICE_STATE_TONE[subject.row.state] }}
+                status={{ label: t(deviceStateKey[subject.row.state]), tone: DEVICE_STATE_TONE[subject.row.state] }}
               />
             ),
             action: (
@@ -125,7 +136,7 @@ function DetailBody({ subject, actions }: { readonly subject: MapSubject; readon
                   if (subject.stored !== null) actions.revoke(subject.stored);
                 }}
               >
-                Revoke…
+                {t("devices.revokeMore")}
               </Button>
             ),
           };
@@ -155,8 +166,9 @@ function DetailBody({ subject, actions }: { readonly subject: MapSubject; readon
 
 /** Desktop: the selection's panel beside the orbit (under it on a narrower card), always showing the selection. */
 export function DetailPanel(props: { readonly subject: MapSubject; readonly actions: DetailActions }) {
+  const t = useDevicesKeysT();
   return (
-    <aside aria-label="Selected" className="dmap-panel">
+    <aside aria-label={t("devices.selected")} className="dmap-panel">
       <DetailBody {...props} />
     </aside>
   );
@@ -174,7 +186,8 @@ export function DetailSheet({
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
 }) {
-  const title = subject.kind === "self" ? "This device" : subject.row.name;
+  const t = useDevicesKeysT();
+  const title = subject.kind === "self" ? t("devices.thisDevice") : subject.row.name;
   return (
     <Sheet title={title} side="bottom" open={open} onOpenChange={onOpenChange}>
       <div className="px-4 pb-6">

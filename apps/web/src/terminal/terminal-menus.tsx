@@ -1,4 +1,4 @@
-import { MenuItem, MenuSeparator, PointMenu, useToastManager } from "@doriface/ui";
+import { MenuItem, MenuSeparator, PointMenu, useLocale, useToastManager } from "@doriface/ui";
 import type { TerminalHandle, WTerm } from "@wterm/react";
 import { type RefObject, useCallback, useMemo, useRef, useState } from "react";
 import { bridgeMethod } from "../desktop/bridge.ts";
@@ -13,6 +13,7 @@ import { SelectionMenu } from "./selection-menu.tsx";
 import { pasteInto } from "./terminal-port.ts";
 import { type TerminalMenuOpen, terminalMenuEntries, useTerminalMenu } from "./terminal-menu.ts";
 import { useLongPressSelect } from "./use-long-press-select.ts";
+import { panelsRuntimeT, usePanelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 type Clipboard = { readonly text: string } | { readonly files: readonly File[] };
 
@@ -25,7 +26,7 @@ async function menuClipboard(scope: object = globalThis): Promise<Clipboard> {
   if (shell === null) return readClipboard(navigator.clipboard);
   const answer: unknown = await shell();
   const text = typeof answer === "object" && answer !== null ? Reflect.get(answer, "text") : undefined;
-  if (typeof text !== "string") throw new Error("the shell read no clipboard");
+  if (typeof text !== "string") throw new Error(panelsRuntimeT("terminal-menus.the-shell-read-no-clipboard"));
   return { text };
 }
 
@@ -39,6 +40,8 @@ interface TerminalMenusProps {
 
 /** A held touch's Copy and Paste menu, and the right-click menu every terminal has (#3445). */
 export function TerminalMenus({ wt, handle, trimCopy, pasteFiles, browsing }: TerminalMenusProps) {
+  const t = usePanelsRuntimeT();
+  const locale = useLocale();
   const toasts = useToastManager();
   const overrides = useOverrides();
   /** Where a held touch lifted, while its menu of Copy and Paste is open. */
@@ -60,8 +63,8 @@ export function TerminalMenus({ wt, handle, trimCopy, pasteFiles, browsing }: Te
   const entries = useMemo(() => {
     const platform = currentPlatform();
     const keymap = resolveKeymap(platform, overrides);
-    return terminalMenuEntries({ selection: menu?.selection ?? "", readOnly: browsing, keymap, platform });
-  }, [menu, browsing, overrides]);
+    return terminalMenuEntries({ selection: menu?.selection ?? "", readOnly: browsing, keymap, platform, locale });
+  }, [menu, browsing, overrides, locale]);
   const run = (action: string, selection: string): void => {
     acted.current = true;
     if (action === "terminal.copy") {
@@ -77,7 +80,7 @@ export function TerminalMenus({ wt, handle, trimCopy, pasteFiles, browsing }: Te
         .then(() => menuClipboard())
         .then(
           (read) => ("files" in read ? pasteFiles(read.files) : pasteInto(element, read.text)),
-          () => toasts.add({ type: "warning", title: "Paste needs access to the clipboard" }),
+          () => toasts.add({ type: "warning", title: t("terminal-menus.paste-needs-access-to-the-clipboard") }),
         );
       giveBack();
       return;
@@ -99,7 +102,7 @@ export function TerminalMenus({ wt, handle, trimCopy, pasteFiles, browsing }: Te
       />
       <PointMenu
         at={menu === null ? null : { x: menu.x, y: menu.y }}
-        label="Terminal"
+        label={t("terminal-menus.terminal")}
         onClose={() => {
           setMenu(null);
           if (!acted.current) giveBack();

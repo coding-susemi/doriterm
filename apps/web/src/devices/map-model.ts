@@ -4,13 +4,13 @@ import type { LinkPath } from "./map-layout.ts";
 /** How the map draws a link, from its node's state: the legend names exactly these. */
 export type LinkTone = "in-use" | "standby" | "connecting" | "login" | "unreachable";
 
-export const TONE_LABEL: Readonly<Record<LinkTone, string>> = {
-  "in-use": "In use",
-  standby: "Standby",
-  connecting: "Connecting",
-  login: "Needs login",
-  unreachable: "Unreachable",
-};
+export const TONE_KEY = {
+  "in-use": "devices.state.in-use",
+  standby: "devices.state.standby",
+  connecting: "devices.state.connecting",
+  login: "devices.state.needs_login",
+  unreachable: "devices.state.unreachable",
+} as const satisfies Record<LinkTone, string>;
 
 const LEGEND_ORDER: readonly LinkTone[] = ["in-use", "standby", "connecting", "login", "unreachable"];
 

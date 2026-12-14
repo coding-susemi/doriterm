@@ -1,4 +1,5 @@
-import { SegmentedControl } from "@doriface/ui";
+import { useDevicesKeysT } from "../i18n/catalogs/devices-keys.ts";
+import { SegmentedControl, useLocale } from "@doriface/ui";
 import { use, useMemo, useState } from "react";
 import { HubHeader, Row, Section } from "./hub-rows.tsx";
 import { PairedSection } from "./paired-section.tsx";
@@ -11,7 +12,7 @@ import { LiveTerminalsContext } from "../workspace/use-shown.ts";
 import { useSpaceSelection } from "../workspace/space-selection.ts";
 import { machineCounts } from "./machine-counts.ts";
 import { useMachineCounts } from "./use-machine-counts.ts";
-import { deviceRows, machineRows, STATE_LABEL } from "./devices-model.ts";
+import { deviceRows, machineRows, machineStateLabel } from "./devices-model.ts";
 import { DevicesMap } from "./devices-map.tsx";
 import { MachineRowActions } from "./machine-row-actions.tsx";
 import { DisconnectMachineDialog } from "../mesh/disconnect-machine.tsx";
@@ -25,10 +26,7 @@ type HubView = "map" | "list";
 const VIEW_KEY = "doriterm.devices.view";
 
 /** The hub's two ways to list devices. */
-export const HUB_VIEWS = [
-  { value: "map", label: "Map" },
-  { value: "list", label: "List" },
-] as const;
+export const HUB_VIEWS = ["map", "list"] as const;
 
 /** The view this device last chose; the map until it chose the list. */
 function useHubView(): readonly [HubView, (view: HubView) => void] {
@@ -50,6 +48,8 @@ function useHubView(): readonly [HubView, (view: HubView) => void] {
  * the layout document, so it shows as a tab on every device and an agent opens it with `dt.devices.show()`.
  */
 export function DevicesHub({ heading = true }: { readonly heading?: boolean }) {
+  const t = useDevicesKeysT();
+  const locale = useLocale();
   const machines = useMachinesContext();
   const { spaces } = useSpaceSelection();
   const live = use(LiveTerminalsContext);
@@ -65,17 +65,17 @@ export function DevicesHub({ heading = true }: { readonly heading?: boolean }) {
   const counts = useMachineCounts(machines.entries, counted);
   const hostOf = useHostInfoOf();
   const rows = useMemo(
-    () => machineRows(machines.entries, machines.views, counts, now, hostOf),
-    [machines, counts, now, hostOf],
+    () => machineRows(machines.entries, machines.views, counts, now, hostOf, locale),
+    [machines, counts, now, hostOf, locale],
   );
   const devices = useMemo(
-    () => (paired.view.kind === "listed" ? deviceRows(paired.view.devices, now) : []),
-    [paired.view, now],
+    () => (paired.view.kind === "listed" ? deviceRows(paired.view.devices, now, locale) : []),
+    [paired.view, now, locale],
   );
   const listed = paired.view.kind === "listed" ? paired.view.devices : [];
   return (
     <section
-      aria-label="Devices"
+      aria-label={t("devices.title")}
       className="@container/hub flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto bg-card"
       data-slot="devices-hub"
     >
@@ -86,8 +86,8 @@ export function DevicesHub({ heading = true }: { readonly heading?: boolean }) {
           onAdd={() => machines.openConnect("computer")}
         />
         <SegmentedControl
-          label="Show devices as"
-          options={HUB_VIEWS}
+          label={t("devices.view")}
+          options={HUB_VIEWS.map((value) => ({ value, label: t(`devices.${value}`) }))}
           value={view}
           onValueChange={setView}
           className="self-start"
@@ -105,7 +105,7 @@ export function DevicesHub({ heading = true }: { readonly heading?: boolean }) {
           />
         ) : (
           <>
-            <Section title="Machines" count={rows.length}>
+            <Section title={t("devices.machines")} count={rows.length}>
               {rows.map((row) => (
                 <Row
                   key={row.id}
@@ -113,7 +113,7 @@ export function DevicesHub({ heading = true }: { readonly heading?: boolean }) {
                   name={row.name}
                   subline={row.subline}
                   detail={row.detail}
-                  status={{ label: STATE_LABEL[row.state], tone: MACHINE_TONE[row.state] }}
+                  status={{ label: machineStateLabel(row.state, locale), tone: MACHINE_TONE[row.state] }}
                   details={row.problem?.details ?? null}
                   action={<MachineRowActions row={row} revoke={revoke} onDisconnect={setLeaving} />}
                 />

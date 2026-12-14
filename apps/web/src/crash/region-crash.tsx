@@ -1,3 +1,4 @@
+import { useFlowsT } from "../i18n/catalogs/flows.ts";
 import { Button, Notice } from "@doriface/ui";
 import type { ReactNode } from "react";
 import { CopyDetails } from "./copy-details.tsx";
@@ -14,6 +15,7 @@ export interface RegionCrashProps {
  * phone with no developer tools can still report it; everything around it keeps working.
  */
 export function RegionCrash({ title, error, children, onRetry }: RegionCrashProps) {
+  const t = useFlowsT();
   return (
     <div className="p-3">
       <Notice
@@ -21,7 +23,7 @@ export function RegionCrash({ title, error, children, onRetry }: RegionCrashProp
         title={title}
         actions={
           <Button size="sm" onClick={onRetry}>
-            Try again
+            {t("flows.crash.retry")}
           </Button>
         }
       >

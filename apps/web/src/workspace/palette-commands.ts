@@ -1,5 +1,6 @@
 import type { Terminal } from "@doriface/protocol";
 import type { Command } from "@doriface/ui";
+import { workspaceT } from "../i18n/catalogs/workspace.ts";
 import { ACTION_BY_ID } from "../keys/actions.ts";
 import type { Keymap } from "../keys/defaults.ts";
 import { triggersFor } from "../keys/keymap.ts";
@@ -59,7 +60,7 @@ export function paletteCommands(source: PaletteSource): Command[] {
       const row: Command = {
         id,
         label: terminalTitle(terminal),
-        group: "Agents",
+        group: workspaceT("palette.groupAgents"),
         status: agentStatus(terminal),
         where: agentWhere(terminal, source.host, source.spaceOf?.(terminal.address)),
       };
@@ -68,9 +69,13 @@ export function paletteCommands(source: PaletteSource): Command[] {
   return [
     ...(source.files ?? []),
     ...agents,
-    ...source.actions.filter((action) => !GENERAL.has(action.id)).map((action) => command(source, action, "Actions")),
-    { id: `${HOST}${source.host}`, label: source.host, group: "Hosts", hint: source.route },
-    ...source.actions.filter((action) => GENERAL.has(action.id)).map((action) => command(source, action, "General")),
+    ...source.actions
+      .filter((action) => !GENERAL.has(action.id))
+      .map((action) => command(source, action, workspaceT("palette.groupActions"))),
+    { id: `${HOST}${source.host}`, label: source.host, group: workspaceT("palette.groupHosts"), hint: source.route },
+    ...source.actions
+      .filter((action) => GENERAL.has(action.id))
+      .map((action) => command(source, action, workspaceT("palette.groupGeneral"))),
     ...(source.jumps ?? []),
   ];
 }

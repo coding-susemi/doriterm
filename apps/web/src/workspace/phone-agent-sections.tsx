@@ -1,16 +1,37 @@
 import { cn, StatusIndicator, type AgentStatus } from "@doriface/ui";
 import { ChevronDown } from "lucide-react";
 import type { ReactNode } from "react";
+import { useWorkspaceT, workspaceT } from "../i18n/catalogs/workspace.ts";
 import type { AgentGroup } from "./sidebar-model.ts";
 
 /** What the phone's Agents screen lists: everything, or one state's agents (phone redesign P1). */
 export type PhoneAgentFilter = "all" | "blocked" | "working" | "done";
 
 const PILLS: readonly { readonly value: PhoneAgentFilter; readonly label: string }[] = [
-  { value: "all", label: "All" },
-  { value: "blocked", label: "Needs you" },
-  { value: "working", label: "Working" },
-  { value: "done", label: "Done" },
+  {
+    value: "all",
+    get label() {
+      return workspaceT("phoneAgentSections.agentFilterAll");
+    },
+  },
+  {
+    value: "blocked",
+    get label() {
+      return workspaceT("phoneAgentSections.agentFilterNeedsAttention");
+    },
+  },
+  {
+    value: "working",
+    get label() {
+      return workspaceT("phoneAgentSections.agentFilterWorking");
+    },
+  },
+  {
+    value: "done",
+    get label() {
+      return workspaceT("connectDeviceDialog.done");
+    },
+  },
 ];
 
 const STATUS_OF: Readonly<Record<string, AgentStatus>> = {
@@ -31,9 +52,15 @@ export function PhoneFilterPills(props: {
   readonly filter: PhoneAgentFilter;
   readonly onFilter: (next: PhoneAgentFilter) => void;
 }) {
+  const tWorkspace = useWorkspaceT();
   const countOf = (value: PhoneAgentFilter): number => props.groups.find((group) => group.key === value)?.count ?? 0;
   return (
-    <div role="radiogroup" aria-label="Show agents" data-agent-filter className="flex gap-1.5 overflow-x-auto px-3">
+    <div
+      role="radiogroup"
+      aria-label={tWorkspace("phoneAgentSections.showAgents")}
+      data-agent-filter
+      className="flex gap-1.5 overflow-x-auto px-3"
+    >
       {PILLS.filter((pill) => pill.value === "all" || pill.value === props.filter || countOf(pill.value) > 0).map(
         (pill) => {
           const on = props.filter === pill.value;
@@ -102,7 +129,7 @@ export function PhoneAgentSection(props: { readonly group: AgentGroup; readonly 
 
 /** The idle agents folded under All: one button that says how many, and opens them in place. */
 export function IdleFold(props: { readonly count: number; readonly open: boolean; readonly onToggle: () => void }) {
-  const noun = props.count === 1 ? "terminal" : "terminals";
+  const tWorkspace = useWorkspaceT();
   return (
     <button
       type="button"
@@ -114,7 +141,13 @@ export function IdleFold(props: { readonly count: number; readonly open: boolean
         "hover:bg-hover focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring",
       )}
     >
-      {props.open ? `Hide ${props.count} idle ${noun}` : `Show ${props.count} idle ${noun}`}
+      {props.open
+        ? props.count === 1
+          ? tWorkspace("phoneAgents.hideIdleOne", { count: props.count })
+          : tWorkspace("phoneAgents.hideIdleMany", { count: props.count })
+        : props.count === 1
+          ? tWorkspace("phoneAgents.showIdleOne", { count: props.count })
+          : tWorkspace("phoneAgents.showIdleMany", { count: props.count })}
       <ChevronDown aria-hidden className={cn("size-4", props.open && "rotate-180")} />
     </button>
   );

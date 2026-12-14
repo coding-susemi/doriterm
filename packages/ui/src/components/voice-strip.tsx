@@ -1,12 +1,13 @@
 import { Mic, Square, X } from "lucide-react";
 import { useId, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { cn } from "../lib/cn.ts";
+import { useLocale, useUiT } from "../lib/i18n.ts";
 import { Button } from "./button.tsx";
 import { IconButton } from "./icon-button.tsx";
 import { fieldLabelClass, inputClass } from "./input.tsx";
 import { Notice } from "./notice.tsx";
 import { Spinner } from "./spinner.tsx";
-import { VOICE_ERROR_COPY, type VoiceError } from "./voice-copy.ts";
+import { voiceErrorCopy, type VoiceError } from "./voice-copy.ts";
 import { VoiceServerConsent } from "./voice-server-consent.tsx";
 
 /**
@@ -55,6 +56,8 @@ const WRAP_ACTIONS = "coarse:flex-wrap [&>div:last-child]:coarse:w-full [&>div:l
 
 /** Dictation for a terminal: docked where the key bar sits on phones, and under the focused pane on desktop. */
 export function VoiceStrip(props: VoiceStripProps) {
+  const locale = useLocale();
+  const t = useUiT();
   const { state, target, language, onCancel, onStop, onType, onRetry, onEdit, onAllow, onDevice, className } = props;
   const focusTranscript = props.focusTranscript ?? false;
   const transcriptId = useId();
@@ -67,14 +70,14 @@ export function VoiceStrip(props: VoiceStripProps) {
     event.stopPropagation();
     onCancel?.();
   };
-  const close = (label = "Close") => (
+  const close = (label = t("voiceStrip.close")) => (
     <Button variant="ghost" size="sm" onClick={onCancel}>
       {label}
     </Button>
   );
   const frame = (body: ReactNode) => (
     <section
-      aria-label={`Dictation into ${target}`}
+      aria-label={t("voiceStrip.aria", { target })}
       data-voice-strip={state.kind}
       className={shell}
       style={props.style}
@@ -86,7 +89,7 @@ export function VoiceStrip(props: VoiceStripProps) {
 
   if (state.kind === "unavailable") {
     return frame(
-      <Notice tone="info" title="Dictation isn't available here" actions={close()} className={WRAP_ACTIONS}>
+      <Notice tone="info" title={t("voiceStrip.unavailable")} actions={close()} className={WRAP_ACTIONS}>
         {state.why}
       </Notice>,
     );
@@ -95,25 +98,24 @@ export function VoiceStrip(props: VoiceStripProps) {
     return frame(
       <Notice
         tone="info"
-        title="Use your browser's speech service?"
+        title={t("voiceStrip.consentTitle")}
         className={WRAP_ACTIONS}
         actions={
           <>
-            {close("Not now")}
+            {close(t("voiceStrip.notNow"))}
             {state.device ? (
               <Button variant="secondary" size="sm" onClick={onDevice}>
-                On this device only
+                {t("voiceStrip.onDeviceOnly")}
               </Button>
             ) : null}
             <Button variant="primary" size="sm" onClick={onAllow}>
-              Allow
+              {t("voiceStrip.allow")}
             </Button>
           </>
         }
       >
-        To turn speech into text, the browser sends the audio to its speech service, which may run on a server outside
-        this device. Doriterm never keeps or sends the audio itself.
-        {state.device ? ` On this device only downloads ${language} recognition once and keeps the audio here.` : ""}
+        {t("voiceStrip.consentBody")}
+        {state.device ? t("voiceStrip.consentDeviceHint", { language }) : ""}
       </Notice>,
     );
   }
@@ -129,7 +131,7 @@ export function VoiceStrip(props: VoiceStripProps) {
     );
   }
   if (state.kind === "error") {
-    const copy = VOICE_ERROR_COPY[state.reason];
+    const copy = voiceErrorCopy(state.reason, locale);
     return frame(
       <Notice
         tone={copy.tone}
@@ -140,7 +142,7 @@ export function VoiceStrip(props: VoiceStripProps) {
             {close()}
             {copy.retry ? (
               <Button variant="secondary" size="sm" onClick={onRetry}>
-                Try again
+                {t("voiceStrip.tryAgain")}
               </Button>
             ) : null}
           </>
@@ -149,7 +151,7 @@ export function VoiceStrip(props: VoiceStripProps) {
         {copy.body(language)}
         {state.detail === undefined ? null : (
           <span data-voice-detail className="mt-1 block text-muted-foreground">
-            The system reported {state.detail}.
+            {t("voiceStrip.systemReported", { detail: state.detail })}
           </span>
         )}
       </Notice>,
@@ -160,10 +162,10 @@ export function VoiceStrip(props: VoiceStripProps) {
     return frame(
       <>
         <label className={cn("px-1", fieldLabelClass)} htmlFor={transcriptId}>
-          Transcript for {target}
+          {t("voiceStrip.transcriptLabel", { target })}
         </label>
         <p role="status" className="sr-only">
-          Transcript ready. Edit it, then type it into {target}.
+          {t("voiceStrip.transcriptReady", { target })}
         </p>
         <textarea
           id={transcriptId}
@@ -176,15 +178,13 @@ export function VoiceStrip(props: VoiceStripProps) {
           }}
           className={cn(inputClass, "h-auto resize-none py-1.5 leading-normal")}
         />
-        <p className="px-1 text-prose text-pretty text-muted-foreground">
-          Types at the cursor. Return in the terminal sends it.
-        </p>
+        <p className="px-1 text-prose text-pretty text-muted-foreground">{t("voiceStrip.transcriptHint")}</p>
         <div className="flex justify-end gap-2">
           <Button variant="ghost" size="sm" onClick={onCancel} className="coarse:flex-1">
-            Discard
+            {t("voiceStrip.discard")}
           </Button>
           <Button variant="primary" size="sm" disabled={!typed} onClick={onType} className="coarse:flex-[2]">
-            Type into {target}
+            {t("voiceStrip.typeInto", { target })}
           </Button>
         </div>
       </>,
@@ -193,10 +193,10 @@ export function VoiceStrip(props: VoiceStripProps) {
   const listening = state.kind === "listening";
   const status =
     state.kind === "preparing"
-      ? `Getting ${language} recognition for this device…`
+      ? t("voiceStrip.getting", { language })
       : listening
-        ? `Listening · ${language}`
-        : `Transcribing for ${target}…`;
+        ? t("voiceStrip.listening", { language })
+        : t("voiceStrip.transcribing", { target });
   return frame(
     <>
       <p className="flex items-center justify-between px-1 text-prose text-muted-foreground">
@@ -208,7 +208,7 @@ export function VoiceStrip(props: VoiceStripProps) {
         )}
       </p>
       <div className="flex items-center gap-2">
-        <IconButton label="Cancel dictation" icon={<X />} size="md" onClick={onCancel} />
+        <IconButton label={t("voiceStrip.cancelDictation")} icon={<X />} size="md" onClick={onCancel} />
         <span className="flex min-h-(--control) min-w-0 flex-1 items-center gap-2.5 rounded-md bg-raised px-2.5 py-1">
           {listening ? (
             <span className="relative flex size-4 shrink-0 items-center justify-center">
@@ -230,13 +230,13 @@ export function VoiceStrip(props: VoiceStripProps) {
           <span
             className={cn("line-clamp-2 min-w-0 flex-1 text-base break-words", !listening && "text-muted-foreground")}
           >
-            {listening ? state.text || "Speak now" : "Turning speech into text"}
+            {listening ? state.text || t("voiceStrip.speakNow") : t("voiceStrip.turningIntoText")}
           </span>
         </span>
         {state.kind === "preparing" ? null : (
           <Button variant="primary" size="md" loading={!listening} onClick={onStop}>
             <Square aria-hidden className="fill-current" />
-            Done
+            {t("voiceStrip.done")}
           </Button>
         )}
       </div>

@@ -55,6 +55,7 @@ import type { MachineIds } from "./tab-keys.ts";
 import { readDisplay } from "../terminal/display.ts";
 import { attachAhead, openingCallsOf } from "../terminal/opening-attach.ts";
 import type { Axis } from "@doriface/protocol/layout";
+import { useWorkspaceT, workspaceT } from "../i18n/catalogs/workspace.ts";
 import type { Layout, PaneTarget } from "./use-layout.ts";
 import type { TerminalEnd } from "../terminal/terminal-end.ts";
 import { SpaceDragProvider } from "./space-drop.tsx";
@@ -106,6 +107,7 @@ registerInspectorTab(FILES_TAB);
 registerInspectorTab(WORKTREES_TAB);
 
 export function DesktopShell(props: DesktopShellProps) {
+  const tWorkspace = useWorkspaceT();
   const {
     connection,
     terminals,
@@ -325,7 +327,7 @@ export function DesktopShell(props: DesktopShellProps) {
     <Menu
       align="end"
       disabled={cannotSplit}
-      trigger={<IconButton label="Split pane" icon={<Columns2 />} disabled={cannotSplit} />}
+      trigger={<IconButton label={tWorkspace("desktopShell.splitPane")} icon={<Columns2 />} disabled={cannotSplit} />}
     >
       <MenuItem
         icon={<Columns2 />}
@@ -333,7 +335,7 @@ export function DesktopShell(props: DesktopShellProps) {
         disabled={cannotSplit}
         onClick={() => onSplit("row")}
       >
-        Split right
+        {tWorkspace("desktopShell.splitRight")}
       </MenuItem>
       <MenuItem
         icon={<Rows2 />}
@@ -341,20 +343,20 @@ export function DesktopShell(props: DesktopShellProps) {
         disabled={cannotSplit}
         onClick={() => onSplit("column")}
       >
-        Split down
+        {tWorkspace("desktopShell.splitDown")}
       </MenuItem>
     </Menu>
   ) : (
     <>
       <IconButton
-        label="Split right"
+        label={tWorkspace("desktopShell.splitRight")}
         {...(splitRightKeys === undefined ? {} : { keys: splitRightKeys })}
         icon={<Columns2 />}
         disabled={cannotSplit}
         onClick={() => onSplit("row")}
       />
       <IconButton
-        label="Split down"
+        label={tWorkspace("desktopShell.splitDown")}
         {...(splitDownKeys === undefined ? {} : { keys: splitDownKeys })}
         icon={<Rows2 />}
         disabled={cannotSplit}
@@ -371,7 +373,7 @@ export function DesktopShell(props: DesktopShellProps) {
   const toggleExpanded = medium ? drawer : sidebar;
   const sidebarToggle = (
     <IconButton
-      label={toggleExpanded ? "Hide sidebar" : "Show sidebar"}
+      label={toggleExpanded ? tWorkspace("desktopShell.hideSidebar") : tWorkspace("desktopShell.showSidebar")}
       aria-expanded={toggleExpanded}
       {...(sidebarKeys === undefined ? {} : { keys: sidebarKeys })}
       icon={<PanelLeft />}
@@ -496,7 +498,7 @@ export function DesktopShell(props: DesktopShellProps) {
                 void layout.pinTab(key, pinned).catch((cause: unknown) =>
                   toasts.add({
                     type: "error",
-                    title: pinned ? "The tab was not pinned" : "The tab was not unpinned",
+                    title: pinned ? tWorkspace("desktopShell.tabPinFailed") : tWorkspace("desktopShell.tabUnpinFailed"),
                     description: cause instanceof Error ? cause.message : String(cause),
                   }),
                 )
@@ -545,7 +547,11 @@ export function DesktopShell(props: DesktopShellProps) {
                   {needsYou === null ? null : divider}
                   {inspector === null ? null : (
                     <IconButton
-                      label={inspectorOpen ? "Hide inspector" : "Show inspector"}
+                      label={
+                        inspectorOpen
+                          ? tWorkspace("desktopShell.hideInspector")
+                          : tWorkspace("desktopShell.showInspector")
+                      }
                       aria-expanded={inspectorOpen}
                       {...(inspectorKeys === undefined ? {} : { keys: inspectorKeys })}
                       icon={<PanelRight />}
@@ -565,7 +571,11 @@ export function DesktopShell(props: DesktopShellProps) {
               {layout.tabs.length > 0 ? null : nothingOpen ? (
                 <NoTerminal onNew={onNew} />
               ) : (
-                <QuietBusy label="Restoring your tabs" text="Restoring your tabs…" className="flex-1" />
+                <QuietBusy
+                  label={tWorkspace("desktopShell.restoringTabs")}
+                  text={workspaceT("desktopShell.loadingMessage")}
+                  className="flex-1"
+                />
               )}
               <div className="flex min-h-0 min-w-0 flex-1">
                 <SplitPanes

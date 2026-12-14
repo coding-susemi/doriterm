@@ -1,6 +1,7 @@
 import { Check, Copy } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "../lib/cn.ts";
+import { useUiT } from "../lib/i18n.ts";
 import { Button } from "./button.tsx";
 
 export interface TechnicalDetailsProps {
@@ -18,6 +19,7 @@ type CopyState = "idle" | "copied" | "selected";
  * monospace with a Copy button. A clipboard that refuses selects the text instead, so a long press or Ctrl+C still gets it.
  */
 export function TechnicalDetails({ details, label, className }: TechnicalDetailsProps) {
+  const t = useUiT();
   const [state, setState] = useState<CopyState>("idle");
   const block = useRef<HTMLPreElement>(null);
   useEffect(() => {
@@ -44,7 +46,7 @@ export function TechnicalDetails({ details, label, className }: TechnicalDetails
   return (
     <details data-slot="technical-details" className={cn("group mt-1", className)}>
       <summary className="w-fit cursor-pointer text-muted-foreground select-none hover:text-foreground">
-        Details
+        {t("techDetails.details")}
       </summary>
       <div className="mt-2 flex flex-wrap items-start gap-2 rounded-md border border-border bg-raised p-2">
         <pre
@@ -53,13 +55,19 @@ export function TechnicalDetails({ details, label, className }: TechnicalDetails
         >
           {details}
         </pre>
-        <Button variant="ghost" size="sm" className="ml-auto" aria-label={`Copy details: ${label}`} onClick={copy}>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="ml-auto"
+          aria-label={t("techDetails.copyAria", { label })}
+          onClick={copy}
+        >
           {state === "copied" ? <Check aria-hidden /> : <Copy aria-hidden />}
-          {state === "copied" ? "Copied" : "Copy"}
+          {state === "copied" ? t("techDetails.copied") : t("techDetails.copy")}
         </Button>
       </div>
       <span role="status" className="block text-xs text-muted-foreground">
-        {state === "selected" ? "Copying was refused: the details are selected." : null}
+        {state === "selected" ? t("techDetails.copyRefused") : null}
       </span>
     </details>
   );

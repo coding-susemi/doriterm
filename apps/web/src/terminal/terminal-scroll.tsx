@@ -23,6 +23,7 @@ import {
   scrollTopAtRow,
   scrollTopFor,
 } from "./scrollbar.ts";
+import { usePanelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 /** Herdr's thumb and rail: 4 px on a 1 px rail, 2 px in from the edge, in a lane at least 8 px wide. */
 const THUMB_WIDTH = 4;
@@ -359,14 +360,15 @@ export function TerminalScrollbar({ wt, scroll }: OverlayProps) {
  * whenever a write finds the view at the bottom). On the phone the pane already ends above the key bar.
  */
 export function JumpToBottom({ wt, scroll, clearance }: OverlayProps & { readonly clearance?: string }) {
+  const t = usePanelsRuntimeT();
   const { view, unread } = useScrollState(scroll);
   if (view === null || view.alt || !awayFromBottom(view.box)) return null;
-  const label = unread ? "Jump to bottom, new output below" : "Jump to bottom";
+  const label = unread ? t("terminal-scroll.jump-to-bottom-new-output-below") : t("terminal-scroll.jump-to-bottom");
   return (
     <button
       type="button"
       aria-label={label}
-      title="Jump to bottom"
+      title={t("terminal-scroll.jump-to-bottom")}
       data-jump-to-bottom
       data-unread={unread ? "" : undefined}
       className={cn(

@@ -34,4 +34,10 @@ describe("searching across settings (#1460)", () => {
     expect(found("   ")).toEqual(SECTIONS.map((section) => section.id));
     expect(found("zzz")).toEqual([]);
   });
+
+  test("Korean queries match language, terminal, and shortcut sections", () => {
+    expect(found("언어")).toEqual(["appearance", "voice"]);
+    expect(found("터미널")).toContain("terminal");
+    expect(found("단축키")).toEqual(["keyboard", "keybindings"]);
+  });
 });

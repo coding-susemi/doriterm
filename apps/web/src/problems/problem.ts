@@ -1,4 +1,6 @@
+import { localizedAge } from "../sessions/sessions-copy.ts";
 import { formatAge } from "../workspace/model.ts";
+import { panelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 /** What went wrong, read from hc's `why`, a mesh line's reason or a dialer's refusal (#3439). */
 export type Cause =
@@ -16,21 +18,21 @@ export type Cause =
   | "identity"
   | "unknown";
 
-const SUMMARY: Readonly<Record<Cause, string>> = {
-  offline: "Offline",
-  handshake: "Handshake refused",
-  reconnecting: "Connection interrupted",
-  "rate-limited": "Too many attempts",
-  settling: "Reconnecting",
-  budget: "Waiting to retry",
-  "not-member": "No longer in this mesh",
-  "no-uplink": "No relay connection",
-  "host-down": "Doriterm host not running",
-  timeout: "Not answering",
-  unpaired: "Needs pairing again",
-  identity: "Identity changed",
-  unknown: "Not reachable",
-};
+const SUMMARY = {
+  offline: "problem.offline",
+  handshake: "problem.handshake-refused",
+  reconnecting: "problem.connection-interrupted",
+  "rate-limited": "problem.too-many-attempts",
+  settling: "problem.reconnecting",
+  budget: "problem.waiting-to-retry",
+  "not-member": "problem.no-longer-in-this-mesh",
+  "no-uplink": "problem.no-relay-connection",
+  "host-down": "problem.doriterm-host-not-running",
+  timeout: "problem.not-answering",
+  unpaired: "problem.needs-pairing-again",
+  identity: "problem.identity-changed",
+  unknown: "problem.not-reachable",
+} as const satisfies Readonly<Record<Cause, string>>;
 
 /** No redial gets past these: a person pairs again, starts a host or adds the machine again. */
 const NEEDS_PERSON: ReadonlySet<Cause> = new Set(["not-member", "no-uplink", "host-down", "unpaired", "identity"]);
@@ -76,9 +78,11 @@ export function causeOf(why: string): Cause {
 /** "Retrying in 30s" under a minute, then in the age's own unit ("4m", "3h"); "Retrying now" once it is due. */
 export function retryText(at: number, now: number): string {
   const ms = at - now;
-  if (ms <= 0) return "Retrying now";
+  if (ms <= 0) return panelsRuntimeT("problem.retrying-now");
   const seconds = Math.ceil(ms / 1000);
-  return seconds < 60 ? `Retrying in ${seconds}s` : `Retrying in ${formatAge(now, at)}`;
+  return seconds < 60
+    ? panelsRuntimeT("problem.retrying-in-seconds-s", { seconds })
+    : panelsRuntimeT("problem.retrying-in-age", { age: localizedAge(formatAge(now, at)) });
 }
 
 export interface ProblemInput {
@@ -118,11 +122,13 @@ export function describeProblem(input: ProblemInput): Problem {
   const needsPerson = NEEDS_PERSON.has(cause);
   const age = input.since === undefined ? undefined : formatAge(input.since, input.now);
   const head =
-    cause === "offline" && age !== undefined && age !== "<1m" ? `${SUMMARY[cause]} for ${age}` : SUMMARY[cause];
+    cause === "offline" && age !== undefined && age !== "<1m"
+      ? panelsRuntimeT("problem.summary-for-age", { summary: panelsRuntimeT(SUMMARY[cause]), age: localizedAge(age) })
+      : panelsRuntimeT(SUMMARY[cause]);
   const at = needsPerson ? undefined : retryAt(input, why);
   const summary = at === undefined ? head : `${head} · ${retryText(at, input.now)}`;
   const lines = [
-    ...(why === "" ? [] : [`Reason: ${why}`]),
+    ...(why === "" ? [] : [panelsRuntimeT("problem.reason-reason", { reason: why })]),
     ...(input.facts ?? []).flatMap(([label, value]) => (value === null || value === "" ? [] : [`${label}: ${value}`])),
   ];
   return { summary, details: lines.length === 0 ? null : lines.join("\n"), cause, needsPerson };

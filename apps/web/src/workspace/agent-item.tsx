@@ -12,26 +12,28 @@ import {
 } from "@doriface/ui";
 import { Ellipsis, Pencil, Pin, PinOff, Power } from "lucide-react";
 import { memo, type PointerEvent } from "react";
+import { useWorkspaceT } from "../i18n/catalogs/workspace.ts";
 import { useAskSession } from "./session-context.ts";
 import { useTerminalGrab } from "./terminal-drag.tsx";
 import { usePin } from "./use-pin.ts";
 
 /** What can be done with an agent: its "..." menu and its right-click menu hold the same items. */
 export function AgentMenuItems({ agent }: { readonly agent: Agent }) {
+  const tWorkspace = useWorkspaceT();
   const pin = usePin();
   const ask = useAskSession();
   const pinned = agent.pinned === true;
   return (
     <>
       <MenuItem icon={pinned ? <PinOff /> : <Pin />} onClick={() => pin(agent.id, !pinned)}>
-        {pinned ? "Unpin" : "Pin to top"}
+        {pinned ? tWorkspace("agentItem.unpinAgent") : tWorkspace("agentItem.pinAgentToTop")}
       </MenuItem>
       <MenuItem icon={<Pencil />} onClick={() => ask({ kind: "rename", address: agent.id })}>
-        Rename…
+        {tWorkspace("agentItem.renameAgent")}
       </MenuItem>
       <MenuSeparator />
       <MenuItem icon={<Power />} destructive onClick={() => ask({ kind: "end", address: agent.id })}>
-        End session…
+        {tWorkspace("agentItem.endAgentSession")}
       </MenuItem>
     </>
   );
@@ -42,12 +44,17 @@ export function AgentMenuItems({ agent }: { readonly agent: Agent }) {
  * draws More alone: Pin is its menu's first item, and the row keeps its age and machine (#950, after #798/#808).
  */
 export function AgentActions({ agent }: { readonly agent: Agent }) {
+  const tWorkspace = useWorkspaceT();
   const pin = usePin();
   const pinned = agent.pinned === true;
   return (
     <>
       <IconButton
-        label={pinned ? `Unpin ${agent.name}` : `Pin ${agent.name} to the top`}
+        label={
+          pinned
+            ? tWorkspace("agentItem.unpinAgentAria", { name: agent.name })
+            : tWorkspace("agentItem.pinAgentToTopAria", { name: agent.name })
+        }
         // One pin shape at the resting pin's 14 px: Unpin draws that same pin filled, since PinOff's slashed body is drawn
         // smaller inside the same box and would shrink under the pointer (#1562). Only Unpin stands in for that pin; an
         // unpinned row's Pin to top keeps the actions' own size, the same as More beside it (#1555).
@@ -57,7 +64,13 @@ export function AgentActions({ agent }: { readonly agent: Agent }) {
       />
       <Menu
         align="end"
-        trigger={<IconButton label={`More for ${agent.name}`} icon={<Ellipsis />} className="size-6" />}
+        trigger={
+          <IconButton
+            label={tWorkspace("agentItem.agentMoreActionsAria", { name: agent.name })}
+            icon={<Ellipsis />}
+            className="size-6"
+          />
+        }
       >
         <AgentMenuItems agent={agent} />
       </Menu>

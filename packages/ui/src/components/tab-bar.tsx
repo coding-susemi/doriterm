@@ -1,5 +1,6 @@
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 import { cn } from "../lib/cn.ts";
+import { useUiT } from "../lib/i18n.ts";
 import { useTabActions } from "./tab-actions.ts";
 import { type TabDragOut, useTabDrag } from "./tab-drag.ts";
 import { DropCaret, DropIndicator, DropSlot, placement, type TabDropSlot } from "./tab-drop.tsx";
@@ -103,6 +104,7 @@ export function TabBar({
   dropSlot = null,
   className,
 }: TabBarProps) {
+  const t = useUiT();
   const bar = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const buttons = useRef(new Map<string, HTMLButtonElement>());
@@ -174,7 +176,7 @@ export function TabBar({
     const text =
       tab === undefined
         ? ""
-        : `Moved ${tab.title} to position ${at + 1} of ${tabs.length}${last.count % 2 === 0 ? "" : "\u00a0"}`;
+        : `${t("tabBar.moved", { title: tab.title, pos: at + 1, total: tabs.length })}${last.count % 2 === 0 ? "" : "\u00a0"}`;
     setSaid({ count: last.count, text });
   }
 
@@ -243,7 +245,7 @@ export function TabBar({
       <div
         ref={list}
         role="tablist"
-        aria-label="Tabs"
+        aria-label={t("tabBar.tabs")}
         // As herdr-app's strip: a notch of a vertical wheel selects the previous or next tab, wrapping at the ends as
         // tab.next and tab.prev do (#466 item 8); a trackpad's gesture and sideways wheels scroll the strip (#3671).
         onWheel={(event) => {

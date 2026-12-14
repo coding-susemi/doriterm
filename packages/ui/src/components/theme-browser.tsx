@@ -1,6 +1,7 @@
 import { Search } from "lucide-react";
 import { useDeferredValue, useId, useState } from "react";
 import { cn } from "../lib/cn.ts";
+import { useUiT } from "../lib/i18n.ts";
 import { fieldLabelClass, Input } from "./input.tsx";
 import { SegmentedControl } from "./segmented-control.tsx";
 import { ThemePicker, type ThemeOption } from "./theme-picker.tsx";
@@ -19,8 +20,6 @@ export interface ThemeBrowserProps {
   readonly className?: string;
 }
 
-const LABEL: Readonly<Record<ThemeKind, string>> = { dark: "Dark themes", light: "Light themes" };
-
 const matches = (option: ThemeOption, query: string): boolean =>
   query === "" || `${option.name} ${option.source}`.toLowerCase().includes(query);
 
@@ -29,6 +28,7 @@ const matches = (option: ThemeOption, query: string): boolean =>
  * that matches nothing in this list says so in place, beside how many the other list holds.
  */
 export function ThemeBrowser({ options, dark, light, defaultKind, onPick, className }: ThemeBrowserProps) {
+  const t = useUiT();
   const [kind, setKind] = useState<ThemeKind>(defaultKind);
   const [search, setSearch] = useState("");
   const searchId = useId();
@@ -39,13 +39,14 @@ export function ThemeBrowser({ options, dark, light, defaultKind, onPick, classN
   const other: ThemeKind = kind === "dark" ? "light" : "dark";
   const elsewhere = of(other).length;
   const pickName = (wanted: ThemeKind) =>
-    options.find((option) => option.id === (wanted === "dark" ? dark : light))?.name ?? "None";
+    options.find((option) => option.id === (wanted === "dark" ? dark : light))?.name ?? t("approval.none");
+  const kindLabel = (wanted: ThemeKind) => t(wanted === "dark" ? "themeBrowser.darkKind" : "themeBrowser.lightKind");
   return (
     <div className={cn("flex flex-col gap-3 py-3", className)}>
       <div className="flex flex-wrap items-end gap-2">
         <div className="flex min-w-[min(14rem,100%)] flex-1 flex-col gap-1">
           <label htmlFor={searchId} className={cn("px-0.5", fieldLabelClass)}>
-            Search themes
+            {t("themeBrowser.searchLabel")}
           </label>
           <div className="relative">
             <Search
@@ -55,7 +56,7 @@ export function ThemeBrowser({ options, dark, light, defaultKind, onPick, classN
             <Input
               id={searchId}
               type="search"
-              placeholder="Name or source, e.g. nord"
+              placeholder={t("themeBrowser.searchPlaceholder")}
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               className="pl-8"
@@ -63,32 +64,37 @@ export function ThemeBrowser({ options, dark, light, defaultKind, onPick, classN
           </div>
         </div>
         <SegmentedControl
-          label="Theme list"
+          label={t("themeBrowser.themeList")}
           value={kind}
           onValueChange={setKind}
           className="max-sm:w-full"
           options={[
-            { value: "dark", label: `Dark ${of("dark").length}` },
-            { value: "light", label: `Light ${of("light").length}` },
+            { value: "dark", label: t("themeBrowser.darkCount", { count: of("dark").length }) },
+            { value: "light", label: t("themeBrowser.lightCount", { count: of("light").length }) },
           ]}
         />
       </div>
       <p className="text-prose text-muted-foreground">
-        Dark: <span className="text-foreground">{pickName("dark")}</span>
+        {t("themeBrowser.darkPrefix")} <span className="text-foreground">{pickName("dark")}</span>
         <span aria-hidden> · </span>
-        Light: <span className="text-foreground">{pickName("light")}</span>
+        {t("themeBrowser.lightPrefix")} <span className="text-foreground">{pickName("light")}</span>
       </p>
       {shown.length === 0 ? (
         <p
           role="status"
           className="rounded-lg border border-border px-3 py-6 text-center text-prose text-muted-foreground"
         >
-          No {kind} theme matches “{search.trim()}”.
-          {elsewhere > 0 ? ` ${elsewhere} ${other} ${elsewhere === 1 ? "theme does" : "themes do"}.` : ""}
+          {t("themeBrowser.noMatch", { kind: kindLabel(kind), query: search.trim() })}
+          {elsewhere > 0
+            ? t(elsewhere === 1 ? "themeBrowser.elsewhereOne" : "themeBrowser.elsewhereMany", {
+                count: elsewhere,
+                other: kindLabel(other),
+              })
+            : ""}
         </p>
       ) : (
         <ThemePicker
-          label={LABEL[kind]}
+          label={t(kind === "dark" ? "themeBrowser.darkThemes" : "themeBrowser.lightThemes")}
           options={shown}
           value={kind === "dark" ? dark : light}
           onValueChange={(id) => onPick(id, kind)}

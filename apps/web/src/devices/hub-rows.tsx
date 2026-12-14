@@ -1,6 +1,7 @@
+import { useDevicesKeysT } from "../i18n/catalogs/devices-keys.ts";
 import { Button, TechnicalDetails, cn } from "@doriface/ui";
 import { Plus } from "lucide-react";
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { captionClass, cardClass } from "../settings/settings-layout.tsx";
 
 /** A row's state as words beside a dot of its tone: the dot is never the only way the state is told (HIG, color). */
@@ -44,7 +45,7 @@ export function Section({
   readonly count: number;
   readonly children: ReactNode;
 }) {
-  const id = `devices-${title.toLowerCase().replace(/\s+/g, "-")}`;
+  const id = useId();
   return (
     <section aria-labelledby={id} className="flex flex-col">
       <h2 id={id} className={cn(captionClass, "flex items-baseline justify-between")}>
@@ -123,19 +124,18 @@ export function HubHeader({
   readonly onPair: () => void;
   readonly onAdd: () => void;
 }) {
+  const t = useDevicesKeysT();
   return (
     <header className="flex flex-col gap-4 @xl/hub:flex-row @xl/hub:items-end @xl/hub:justify-between">
       <div className="flex min-w-0 flex-col gap-1">
-        {heading ? <h1 className="text-2xl font-semibold text-foreground">Devices</h1> : null}
-        <p className="text-prose text-muted-foreground [text-wrap:pretty]">
-          Machines whose terminals this window can show, and phones paired to it.
-        </p>
+        {heading ? <h1 className="text-2xl font-semibold text-foreground">{t("devices.title")}</h1> : null}
+        <p className="text-prose text-muted-foreground [text-wrap:pretty]">{t("devices.description")}</p>
       </div>
       <div className="flex shrink-0 flex-wrap gap-2">
-        <Button onClick={onPair}>Pair a phone</Button>
+        <Button onClick={onPair}>{t("devices.pairPhone")}</Button>
         <Button variant="primary" onClick={onAdd}>
           <Plus aria-hidden />
-          Add machine
+          {t("devices.addMachine")}
         </Button>
       </div>
     </header>

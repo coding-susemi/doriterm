@@ -1,3 +1,4 @@
+import { useSettingsExtraT } from "../i18n/catalogs/settings-extra.ts";
 import { Button, SettingRow } from "@doriface/ui";
 import { selectMembership, useBrowserMembership, useHeldMeshes } from "../mesh/membership-state.ts";
 
@@ -6,28 +7,34 @@ import { selectMembership, useBrowserMembership, useHeldMeshes } from "../mesh/m
  * and the one in view marked. Showing another puts its machines, its device row and its Leave in front.
  */
 export function MeshPicker() {
+  const st = useSettingsExtraT();
   const meshes = useHeldMeshes();
   const shown = useBrowserMembership();
   if (meshes.length < 2) return null;
   return (
-    <ul aria-label="Meshes" className="flex flex-col divide-y divide-border">
+    <ul aria-label={st("mesh-picker.meshes")} className="flex flex-col divide-y divide-border">
       {meshes.map(({ slot, view }) => (
         <li key={slot}>
           <SettingRow
             inline
             className="border-b-0"
-            title={<span className="min-w-0 [overflow-wrap:anywhere]">{`Mesh ${view.mesh}`}</span>}
+            title={
+              <span className="min-w-0 [overflow-wrap:anywhere]">{st("mesh-picker.mesh", { mesh: view.mesh })}</span>
+            }
             description={
               view.phase === "removed"
-                ? "This browser was removed from this mesh"
-                : `${view.machines.length} machines · as ${view.self?.name ?? "this browser"}`
+                ? st("mesh-picker.this-browser-was-removed-from-this-mesh")
+                : st("mesh-picker.machines-as", {
+                    length: view.machines.length,
+                    value2: view.self?.name ?? st("mesh-picker.this-browser"),
+                  })
             }
             control={
               view.mesh === shown.mesh ? (
-                <span className="text-sm text-muted-foreground">In view</span>
+                <span className="text-sm text-muted-foreground">{st("mesh-picker.in-view")}</span>
               ) : (
                 <Button size="sm" onClick={() => void selectMembership(slot)}>
-                  Show
+                  {st("mesh-picker.show")}
                 </Button>
               )
             }

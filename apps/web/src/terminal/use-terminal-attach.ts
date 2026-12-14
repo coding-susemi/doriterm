@@ -33,6 +33,7 @@ import {
 } from "./terminal-settle.ts";
 import { useReopenWhenMoved } from "./use-reopen-when-moved.ts";
 import type { HostSize } from "./host-size.ts";
+import { panelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 const encoder = new TextEncoder();
 
@@ -156,7 +157,12 @@ export function useTerminalAttach(sources: AttachSources): Attachment {
   // A restarted program keeps its terminal, so the note stays with it (unsent-notice.ts); an ended one has no terminal
   // left to say it beside, so a toast says it.
   const reportUnsent = (why: Unsent): void => {
-    const title = why === null ? "Typed input was not sent" : `Typed input was not sent because the program ${why}`;
+    const title =
+      why === null
+        ? panelsRuntimeT("use-terminal-attach.typed-input-was-not-sent")
+        : why === "restarted"
+          ? panelsRuntimeT("terminal.input-unsent-restarted")
+          : panelsRuntimeT("terminal.input-unsent-ended");
     if (why === "restarted") unsentInput.note(address, title);
     else toasts.add({ type: "warning", title });
   };

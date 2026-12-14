@@ -2,6 +2,7 @@ import type { MachineView, SkillKept, SkillUpdate } from "@doriface/protocol";
 import { useToastManager } from "@doriface/ui";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
+import { workspaceT } from "../i18n/catalogs/workspace.ts";
 import { skillLabel } from "../settings/agent-skill.ts";
 import { guardedLocalStorage, type StorageLike } from "../storage/guarded.ts";
 import type { HostInfoOf } from "./host-facts.ts";
@@ -31,7 +32,10 @@ export interface SkillNotice {
   readonly description: string;
 }
 
-const why = (kept: SkillKept): string => (kept === "edited" ? "changed by you" : "not installed by Doriterm");
+const why = (kept: SkillKept): string =>
+  kept === "edited"
+    ? workspaceT("skillUpdateToast.skillModifiedByUser")
+    : workspaceT("skillUpdateToast.skillNotInstalledByDoriterm");
 
 /**
  * The one notice for every machine whose skills an update could not reach. A successful update is never announced: it
@@ -41,15 +45,28 @@ export function skillNotice(failures: readonly MachineFailure[]): SkillNotice {
   const only = failures.length === 1 ? failures[0] : undefined;
   const where =
     only === undefined
-      ? `on ${failures.length} machines`
+      ? workspaceT("skillUpdateToast.multiDevice", { count: failures.length })
       : only.machine === null
-        ? "on this computer"
-        : `on ${only.machine}`;
+        ? workspaceT("skillUpdateToast.onThisDevice")
+        : workspaceT("skillUpdateToast.namedDevice", { name: only.machine });
   const lines = failures.map(({ machine, left }) => {
-    const copies = left.map(({ skill, dir, kept }) => `${skillLabel(skill)} in ${dir}, ${why(kept)}`).join("; ");
-    return only === undefined ? `${machine ?? "This computer"}: ${copies}.` : `${copies}.`;
+    const copies = left
+      .map(({ skill, dir, kept }) =>
+        workspaceT("skillUpdateToast.copyDetails", { skill: skillLabel(skill), directory: dir, reason: why(kept) }),
+      )
+      .join("; ");
+    return only === undefined
+      ? workspaceT("skillUpdateToast.skillUpdateDeviceDetails", {
+          value: machine ?? workspaceT("skillUpdateToast.thisDevice"),
+          copies,
+        })
+      : `${copies}.`;
   });
-  return { type: "warning", title: `Agent skills not updated ${where}`, description: lines.join(" ") };
+  return {
+    type: "warning",
+    title: workspaceT("skillUpdateToast.agentSkillsNotUpdated", { detail: where }),
+    description: lines.join(" "),
+  };
 }
 
 /** Machine failures merged by machine, a copy named once however many times it arrives. */
@@ -141,7 +158,7 @@ export function skillNotifier(toasts: Toasts, review: () => void): (fresh: reado
       // Polite and kept until dismissed: it asks for a look, never for the person's focus.
       priority: "low",
       timeout: 0,
-      actionProps: { children: "Review", onClick: review },
+      actionProps: { children: workspaceT("skillUpdateToast.review"), onClick: review },
       onRemove: () => {
         if (open?.id === id) open = null;
       },

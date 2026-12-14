@@ -3,28 +3,34 @@ import { CloseCode } from "@doriface/crypto";
 import { AttemptTimeoutError } from "./attempt-budget.ts";
 import { DeviceNotPairedError, LoopbackTokenError } from "./connect.ts";
 import { LoopbackAddressError } from "./loopback-address.ts";
+import { panelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 const BY_CODE: Readonly<Record<number, string>> = {
-  4400: "The secure connection to your host failed. If the host was set up again, pair this device again.",
-  4403: "Your host's identity was refused. Restart doriface-host on it.",
-  4404: "Your host isn't connected right now. Check that its computer is awake and doriface-host is running.",
-  4408: "Your host didn't answer in time. It may be busy or on a slow network.",
-  4429: "There were too many attempts in a short time. Wait a minute.",
+  4400: panelsRuntimeT("host-failure.the-secure-connection-to-your-host-failed-if"),
+  4403: panelsRuntimeT("host-failure.your-host-s-identity-was-refused-restart-doriface"),
+  4404: panelsRuntimeT("host-failure.your-host-isn-t-connected-right-now-check"),
+  4408: panelsRuntimeT("host-failure.your-host-didn-t-answer-in-time-it"),
+  4429: panelsRuntimeT("host-failure.there-were-too-many-attempts-in-a-short"),
 };
 
-const FALLBACK = "Your host isn't answering. Check that its computer is on and doriface-host is running.";
+const FALLBACK = panelsRuntimeT("host-failure.your-host-isn-t-answering-check-that-its");
 
 /** A core this client cannot use: which side to update, and how (#651). */
 function coreMismatch(mismatch: HcCoreMismatch): string {
   switch (mismatch.kind) {
     case "core-too-old":
-      return `Your host's herdr-core is ${mismatch.version}, and Doriterm needs ${mismatch.need} or newer. Run doriface-host --install-hc on that computer.`;
+      return panelsRuntimeT("host-failure.your-host-s-herdr-core-is-version-and", {
+        version: mismatch.version,
+        required: mismatch.need,
+      });
     case "core-older":
-      return `Your host's herdr-core is too old for Doriterm, which needs ${mismatch.need} or newer. Run doriface-host --install-hc on that computer.`;
+      return panelsRuntimeT("host-failure.your-host-s-herdr-core-is-too-old", { required: mismatch.need });
     case "core-missing":
-      return `Your host's herdr-core is missing ${mismatch.methods.join(", ")}, which Doriterm needs. Run doriface-host --install-hc on that computer.`;
+      return panelsRuntimeT("host-failure.your-host-s-herdr-core-is-missing-methods", {
+        methods: mismatch.methods.join(", "),
+      });
     case "core-newer":
-      return "Your host's herdr-core is newer than this Doriterm understands. Update Doriterm.";
+      return panelsRuntimeT("host-failure.your-host-s-herdr-core-is-newer-than");
   }
 }
 

@@ -1,3 +1,4 @@
+import { useFlowsT } from "../i18n/catalogs/flows.ts";
 import { Button, EmptyState } from "@doriface/ui";
 import { Link2Off } from "lucide-react";
 import { lazy, Suspense, useSyncExternalStore } from "react";
@@ -11,11 +12,18 @@ const JoinLanding = lazy(() => import("../pair/join-landing.tsx").then((module) 
 
 /** With a captured link (already gone from the URL), verify the host; without, ask for the link or code. */
 export function PairRoute() {
+  const t = useFlowsT();
   const link = useSyncExternalStore(pairingLink.subscribe, pairingLink.get);
   if (link === null)
     return (
       <Suspense
-        fallback={<QuietBusy label="Opening pairing" text="Opening pairing…" className="h-dvh bg-background" />}
+        fallback={
+          <QuietBusy
+            label={t("flows.routes.openingPairing")}
+            text={t("flows.routes.openingPairingBody")}
+            className="h-dvh bg-background"
+          />
+        }
       >
         <JoinLanding />
       </Suspense>
@@ -29,15 +37,15 @@ export function PairRoute() {
     <main className="grid min-h-dvh place-items-center p-6">
       <EmptyState
         icon={<Link2Off />}
-        title="This pairing link cannot be used"
+        title={t("flows.routes.unusablePairLink")}
         description={
           <>
-            {parsed.reason} Run <code>{command}</code> again and open the new link.
+            {parsed.reason} {t("flows.routes.newPairLink", { command })}
           </>
         }
         actions={
           <Button variant="primary" size="lg" render={<a href="/pair" />}>
-            Enter an invite
+            {t("flows.routes.enterInvite")}
           </Button>
         }
       />

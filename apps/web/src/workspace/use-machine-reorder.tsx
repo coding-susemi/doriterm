@@ -1,5 +1,6 @@
 import { RowDropCaret, RowDropIndicator, rowPlacement, useListDrag } from "@doriface/ui";
 import { type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { workspaceT } from "../i18n/catalogs/workspace.ts";
 import type { RowReorder } from "./machine-group.tsx";
 import { refocusMoved } from "./refocus-moved.ts";
 import type { MachineEntry } from "./machines.ts";
@@ -83,7 +84,12 @@ export function useMachineReorder(
       if (machine === undefined) return setAnnounced(null);
       // The count's parity changes the text each time, so a second move to the same place is still read out.
       const mark = announced.moved.count % 2 === 0 ? "" : "\u00a0";
-      const text = `Moved ${machine.name} to position ${at + 1} of ${entries.length}${mark}`;
+      const text = workspaceT("useMachineReorder.deviceReordered", {
+        name: machine.name,
+        position: at + 1,
+        count: entries.length,
+        mark,
+      });
       return setAnnounced({ ...announced, text, order });
     }
     if (announced.order !== order) setAnnounced(null);

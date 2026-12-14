@@ -1,3 +1,5 @@
+import { useFlowsT } from "../i18n/catalogs/flows.ts";
+import { useLocale } from "@doriface/ui";
 import { Button, cn } from "@doriface/ui";
 import { Check } from "lucide-react";
 import { useEffect, useRef } from "react";
@@ -15,7 +17,9 @@ export interface FirstRunGuideCardProps extends GuideFacts {
  */
 export function FirstRunGuideCard({ onNew, className, ...facts }: FirstRunGuideCardProps) {
   const guide = useGuide();
-  const steps = guideSteps(guide, facts);
+  const t = useFlowsT();
+  const locale = useLocale();
+  const steps = guideSteps(guide, facts, locale);
   // The agent the person opened, seen in the list: counted as it happens here, not again on a later render or reload.
   const seen = guide.status === "active" && steps.at(-1)?.state === "done";
   const wasSeen = useRef(seen);
@@ -27,21 +31,21 @@ export function FirstRunGuideCard({ onNew, className, ...facts }: FirstRunGuideC
   const finished = steps.every((step) => step.state === "done");
   const agentCurrent = steps.some((step) => step.id === "agent" && step.state === "current");
   const current = steps.findIndex((step) => step.state === "current");
-  const heading = finished ? "You're set" : "Getting started";
+  const heading = finished ? t("flows.pair.guideReady") : t("flows.pair.guideTitle");
   // Read out politely as it changes, so a step that completes, or the whole card, is heard and not only seen (#834).
   const announcement = finished
-    ? `${heading}: every step is done.`
-    : `Step ${current + 1} of ${steps.length}: ${steps[current]?.label ?? ""}`;
+    ? t("flows.pair.guideComplete", { heading })
+    : t("flows.pair.guideProgress", { current: current + 1, total: steps.length, label: steps[current]?.label ?? "" });
   return (
     <section
-      aria-label="Getting started"
+      aria-label={t("flows.pair.guideTitle")}
       className={cn("m-3 flex flex-col gap-3 rounded-lg border border-border bg-raised p-4 text-sm", className)}
     >
       <h2 className="font-semibold text-foreground">{heading}</h2>
       <p role="status" className="sr-only">
         {announcement}
       </p>
-      <ol aria-label="Getting started steps" className="flex flex-col gap-2">
+      <ol aria-label={t("flows.pair.guideSteps")} className="flex flex-col gap-2">
         {steps.map((step, index) => (
           <li
             key={step.id}
@@ -54,7 +58,7 @@ export function FirstRunGuideCard({ onNew, className, ...facts }: FirstRunGuideC
             )}
           >
             {step.state === "done" ? (
-              <Check aria-label="done" className="size-4 text-brand" />
+              <Check aria-label={t("flows.pair.doneAria")} className="size-4 text-brand" />
             ) : (
               <span data-numeric aria-hidden className="w-4 text-center">
                 {index + 1}
@@ -67,17 +71,17 @@ export function FirstRunGuideCard({ onNew, className, ...facts }: FirstRunGuideC
       <div className="flex gap-2">
         {finished ? (
           <Button variant="primary" onClick={() => guideStore.finish()}>
-            Done
+            {t("flows.pair.done")}
           </Button>
         ) : (
           <>
             {agentCurrent ? (
               <Button variant="primary" onClick={onNew}>
-                Start a terminal
+                {t("flows.pair.startTerminal")}
               </Button>
             ) : null}
             <Button variant="ghost" onClick={() => guideStore.skip()}>
-              Skip
+              {t("flows.pair.skip")}
             </Button>
           </>
         )}

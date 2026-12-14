@@ -1,6 +1,7 @@
 import type { ByteLink } from "@doriface/client";
 import { directForwardBridge } from "../desktop/bridge.ts";
 import { DirectFailure, openDirectLink } from "./direct-attempt.ts";
+import { panelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 /** Whether a plain `ws://` address to another machine can be reached at all here: only through the desktop shell (#449). */
 export function canForwardPlainWs(scope: object = globalThis): boolean {
@@ -13,7 +14,8 @@ export function canForwardPlainWs(scope: object = globalThis): boolean {
  */
 export async function openForwardedLink(target: string, signal: AbortSignal | undefined): Promise<ByteLink> {
   const bridge = directForwardBridge();
-  if (bridge === null) throw new DirectFailure("blocked", "this page can't open ws:// to another machine; use wss://");
+  if (bridge === null)
+    throw new DirectFailure("blocked", panelsRuntimeT("direct-forward.this-page-can-t-open-ws-to-another"));
   await bridge.setTarget(target);
   const answer = await bridge.forward();
   if ("refused" in answer) throw new DirectFailure("blocked", answer.refused);

@@ -1,3 +1,5 @@
+import { panelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
+
 export const ATTEMPT_DEADLINE_MS = 10_000;
 
 /** The ceiling the deadline grows to, so a path slower than the base still lands (#635). */
@@ -7,7 +9,11 @@ export class AttemptTimeoutError extends Error {
   override readonly name = "AttemptTimeoutError";
 
   constructor(deadlineMs: number) {
-    super(`The connection attempt did not finish within ${deadlineMs} ms.`);
+    super(
+      panelsRuntimeT("attempt-budget.the-connection-attempt-did-not-finish-within-milliseconds", {
+        milliseconds: deadlineMs,
+      }),
+    );
   }
 }
 

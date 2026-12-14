@@ -1,3 +1,4 @@
+import { flowsT } from "../i18n/catalogs/flows.ts";
 import type { CodeChord } from "../keys/trigger.ts";
 /** The desktop app's browser panes as the page uses them (apps/desktop/src/shared/browser.ts); null in a browser tab. */
 export interface PaneBox {
@@ -102,7 +103,7 @@ export function desktopBrowser(scope: object = globalThis): DesktopBrowser | nul
               Object(await Reflect.apply(Reflect.get(browser, "grant"), browser, [id, key])),
               "port",
             );
-            if (typeof port !== "number") throw new Error("the desktop app opened no port for the agent");
+            if (typeof port !== "number") throw new Error(flowsT("flows.browser.missingAgentPort"));
             return { port };
           },
           revoke: async (id: string) => void (await Reflect.apply(Reflect.get(browser, "revoke"), browser, [id])),

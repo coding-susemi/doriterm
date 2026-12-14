@@ -1,3 +1,4 @@
+import { useFlowsT } from "../i18n/catalogs/flows.ts";
 import { Button, EmptyState } from "@doriface/ui";
 import { Link } from "@tanstack/react-router";
 import { Monitor } from "lucide-react";
@@ -11,22 +12,20 @@ import { HostStartNotice } from "./host-start-notice.tsx";
 
 const JoinLanding = lazy(() => import("./join-landing.tsx").then((module) => ({ default: module.JoinLanding })));
 
-/** Pairing reaches the relay, so offline it is shown, disabled, with why; nothing else here needs a network. */
-const PAIR_NEEDS_NETWORK = "Pairing a host needs a network.";
-
 function PairAHost({
   offline,
   primary,
-  label = "Pair a host",
+  label,
 }: {
   readonly offline: boolean;
   readonly primary: boolean;
   readonly label?: string;
 }) {
+  const t = useFlowsT();
   if (offline) {
     return (
       <Button size="lg" disabled aria-describedby="pair-offline">
-        {label}
+        {label ?? t("flows.pair.pairHost")}
       </Button>
     );
   }
@@ -37,13 +36,14 @@ function PairAHost({
       render={<Link to="/pair" />}
       onClick={() => trackOnboardingStep("pair_a_host_chosen")}
     >
-      {label}
+      {label ?? t("flows.pair.pairHost")}
     </Button>
   );
 }
 
 /** First-run host setup in the desktop app, rendered synchronously when a desktop bridge is present. */
 function LocalFirstRun({ bridge, offline }: { readonly bridge: DesktopBridge; readonly offline: boolean }) {
+  const t = useFlowsT();
   const [starting, setStarting] = useState(false);
   const [failure, setFailure] = useState<HostStartFailure | null>(null);
   const attempts = useRef(0);
@@ -68,12 +68,12 @@ function LocalFirstRun({ bridge, offline }: { readonly bridge: DesktopBridge; re
     <main className="flex min-h-dvh flex-col items-center justify-center gap-6 px-4 py-10 md:px-6">
       <EmptyState
         icon={<Monitor />}
-        title="Use this computer or pair a host"
-        description="Doriterm can run the terminals and agents on this computer, or show the ones on another computer you pair."
+        title={t("flows.pair.firstRunTitle")}
+        description={t("flows.pair.firstRunBody")}
         actions={
           <>
             <Button variant="primary" size="lg" loading={starting} onClick={start}>
-              Use this computer
+              {t("flows.pair.useThisComputer")}
             </Button>
             <PairAHost offline={offline} primary={false} />
           </>
@@ -81,7 +81,7 @@ function LocalFirstRun({ bridge, offline }: { readonly bridge: DesktopBridge; re
       />
       {offline ? (
         <p id="pair-offline" className="text-prose text-muted-foreground">
-          {PAIR_NEEDS_NETWORK}
+          {t("flows.pair.hostNeedsNetwork")}
         </p>
       ) : null}
       {failure === null ? null : <HostStartNotice failure={failure} retrying={starting} onRetry={start} />}
@@ -94,11 +94,20 @@ function LocalFirstRun({ bridge, offline }: { readonly bridge: DesktopBridge; re
  * elsewhere, the command that starts pairing, which does need a network, so an offline device says so above it.
  */
 export function FirstRun({ offline = false }: { readonly offline?: boolean }) {
+  const t = useFlowsT();
   useEffect(() => trackOnboardingStep("entry_shown"), []);
   const bridge = desktopBridge();
   if (bridge !== null) return <LocalFirstRun bridge={bridge} offline={offline} />;
   return (
-    <Suspense fallback={<QuietBusy label="Opening setup" text="Opening setup…" className="h-dvh bg-background" />}>
+    <Suspense
+      fallback={
+        <QuietBusy
+          label={t("flows.pair.openingSetupTitle")}
+          text={t("flows.pair.openingSetup")}
+          className="h-dvh bg-background"
+        />
+      }
+    >
       <JoinLanding />
     </Suspense>
   );

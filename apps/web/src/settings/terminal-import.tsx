@@ -1,3 +1,4 @@
+import { settingsExtraT, useSettingsExtraT } from "../i18n/catalogs/settings-extra.ts";
 import { Badge, Button, Dialog } from "@doriface/ui";
 import { useState } from "react";
 import { terminalConfigStore } from "../ghostty/config-store.ts";
@@ -5,21 +6,24 @@ import { mergeConfig, parseGhosttyConfig, type LineStatus, type ParsedConfig } f
 import { download } from "./download.ts";
 import { serializeGhosttyConfig } from "../ghostty/serialize.ts";
 
-const STATUS: Readonly<
+function getStatus(): Readonly<
   Record<LineStatus, { readonly label: string; readonly tone: "done" | "neutral" | "working" | "blocked" }>
-> = {
-  applies: { label: "Applies", tone: "done" },
-  "new-terminals": { label: "New terminals", tone: "done" },
-  unsupported: { label: "Not applied", tone: "neutral" },
-  invalid: { label: "Invalid", tone: "blocked" },
-  unknown: { label: "Unknown", tone: "working" },
-};
+> {
+  return {
+    applies: { label: settingsExtraT("terminal-import.applies"), tone: "done" },
+    "new-terminals": { label: settingsExtraT("terminal-import.new-terminals"), tone: "done" },
+    unsupported: { label: settingsExtraT("terminal-import.not-applied"), tone: "neutral" },
+    invalid: { label: settingsExtraT("terminal-import.invalid"), tone: "blocked" },
+    unknown: { label: settingsExtraT("terminal-import.unknown"), tone: "working" },
+  };
+}
 
 function count(parsed: ParsedConfig, ...statuses: readonly LineStatus[]): number {
   return parsed.lines.filter((line) => statuses.includes(line.status)).length;
 }
 
 export function ImportPreview({ parsed, onClose }: { readonly parsed: ParsedConfig; readonly onClose: () => void }) {
+  const st = useSettingsExtraT();
   const applied = count(parsed, "applies", "new-terminals");
   const skipped = count(parsed, "invalid", "unknown");
   return (
@@ -28,13 +32,18 @@ export function ImportPreview({ parsed, onClose }: { readonly parsed: ParsedConf
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      title="Import this Ghostty config?"
-      description={`${applied} ${applied === 1 ? "key applies" : "keys apply"}, ${count(parsed, "unsupported")} kept but not applied, ${skipped} skipped.`}
+      title={st("terminal-import.import-this-ghostty-config")}
+      description={st("terminal-import.kept-but-not-applied-skipped", {
+        applied: applied,
+        value2: applied === 1 ? st("terminal-import.key-applies") : st("terminal-import.keys-apply"),
+        value3: count(parsed, "unsupported"),
+        skipped: skipped,
+      })}
       className="w-[min(36rem,calc(100%-2rem))]"
       actions={
         <>
           <Button variant="ghost" onClick={onClose}>
-            Cancel
+            {st("terminal-import.cancel")}
           </Button>
           <Button
             variant="primary"
@@ -44,7 +53,7 @@ export function ImportPreview({ parsed, onClose }: { readonly parsed: ParsedConf
               onClose();
             }}
           >
-            Import
+            {st("terminal-import.import")}
           </Button>
         </>
       }
@@ -59,7 +68,7 @@ export function ImportPreview({ parsed, onClose }: { readonly parsed: ParsedConf
             <span title={`${line.key} = ${line.value}`} className="min-w-0 flex-1 truncate text-foreground">
               {line.key} = {line.value}
             </span>
-            <Badge tone={STATUS[line.status].tone}>{STATUS[line.status].label}</Badge>
+            <Badge tone={getStatus()[line.status].tone}>{getStatus()[line.status].label}</Badge>
             {line.reason === undefined ? null : (
               <span className="basis-full pl-9 font-sans text-prose text-muted-foreground">{line.reason}</span>
             )}
@@ -72,6 +81,7 @@ export function ImportPreview({ parsed, onClose }: { readonly parsed: ParsedConf
 
 /** Choose a Ghostty config file to preview, or download the current settings as one. */
 export function ImportExport({ readOnly }: { readonly readOnly: boolean }) {
+  const st = useSettingsExtraT();
   const [parsed, setParsed] = useState<ParsedConfig | null>(null);
   const pick = (): void => {
     const input = document.createElement("input");
@@ -85,7 +95,7 @@ export function ImportExport({ readOnly }: { readonly readOnly: boolean }) {
   return (
     <div className="contents">
       <Button size="sm" disabled={readOnly} onClick={pick}>
-        Import Ghostty config…
+        {st("terminal-import.import-ghostty-config")}
       </Button>
       <Button
         size="sm"
@@ -95,7 +105,7 @@ export function ImportExport({ readOnly }: { readonly readOnly: boolean }) {
           )
         }
       >
-        Export
+        {st("terminal-import.export")}
       </Button>
       {parsed === null ? null : <ImportPreview parsed={parsed} onClose={() => setParsed(null)} />}
     </div>

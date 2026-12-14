@@ -1,4 +1,5 @@
 import { useOverlayTransition } from "../transitions/overlay.ts";
+import { useWorkspaceT } from "../i18n/catalogs/workspace.ts";
 import { Sidebar, type SidebarProps } from "./sidebar.tsx";
 
 type DrawerProps = Omit<SidebarProps, "rail" | "onExpand" | "drawer"> & { readonly onClose: () => void };
@@ -8,13 +9,14 @@ type DrawerProps = Omit<SidebarProps, "rail" | "onExpand" | "drawer"> & { readon
  * in, and leaves the same way back on the exit curve.
  */
 export function SidebarDrawer({ onClose, ...sidebar }: DrawerProps) {
+  const tWorkspace = useWorkspaceT();
   const { scrim, surface, arrival } = useOverlayTransition("leading");
   return (
     <>
       <button
         ref={scrim}
         type="button"
-        aria-label="Close sidebar"
+        aria-label={tWorkspace("sidebarDrawer.closeSidebar")}
         className={`${arrival} absolute inset-0 z-30 bg-black/30 [--arrive-from:none]`}
         onClick={onClose}
       />

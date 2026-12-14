@@ -1,10 +1,12 @@
+import type { Locale } from "@doriface/i18n";
+import { devicesKeysT as t } from "../i18n/catalogs/devices-keys.ts";
 import { type HostInfo, type MachineView, systemName } from "@doriface/protocol";
 import type { DesktopPairedDevice } from "../desktop/pair-bridge.ts";
 import { meshLineHostId } from "../mesh/groups.ts";
 import { describeProblem, type Problem } from "../problems/problem.ts";
 import type { MachineEntry } from "../workspace/machines.ts";
 import { formatAge } from "../workspace/model.ts";
-import { COUNTING, type ShownCount } from "./machine-counts.ts";
+import { type ShownCount } from "./machine-counts.ts";
 
 /** hc's four machine states, the only ones the hub shows (design, Devices hub: "a fifth state the SDK cannot report"). */
 export type MachineStateName = "connected" | "connecting" | "needs_login" | "unreachable";
@@ -17,12 +19,12 @@ const isMachineState = (state: string): state is MachineStateName => STATES.has(
 export const machineStateOf = (state: string): MachineStateName => (isMachineState(state) ? state : "connecting");
 
 /** "2h ago", "3 days ago", or "just now" under a minute (mockup 04). */
-export function ago(sinceMs: number, nowMs: number): string {
+export function ago(sinceMs: number, nowMs: number, locale?: Locale): string {
   const age = formatAge(sinceMs, nowMs);
-  if (age === "<1m") return "just now";
-  if (!age.endsWith("d")) return `${age} ago`;
-  const days = Number(age.slice(0, -1));
-  return `${plural(days, "day")} ago`;
+  if (age === "<1m") return t("devices.age.now", undefined, locale);
+  const count = Number(age.slice(0, -1));
+  const unit = age.endsWith("m") ? "minute" : age.endsWith("h") ? "hour" : count === 1 ? "day" : "days";
+  return t(`devices.age.${unit}`, { count }, locale);
 }
 
 /** A connected machine's 1-minute load, when its core reports one (hc does not yet: the row then counts its spaces). */
@@ -34,12 +36,12 @@ function loadOf(view: MachineView | undefined): number | undefined {
 /** A line hc reaches through `doriface-host connect` goes over the relay (the mesh's own form, quoted path or not). */
 const RELAY_LINE = /(^|[\\/'"\s])doriface-host(\.exe)?['"]?\s+connect\b/;
 
-export const STATE_LABEL: Readonly<Record<MachineStateName, string>> = {
-  connected: "Connected",
-  connecting: "Connecting",
-  needs_login: "Needs login",
-  unreachable: "Unreachable",
-};
+export const machineStateKey = {
+  connected: "devices.state.connected",
+  connecting: "devices.state.connecting",
+  needs_login: "devices.state.needs_login",
+  unreachable: "devices.state.unreachable",
+} as const satisfies Record<MachineStateName, string>;
 
 /** The badge tone for each state: connected reads done, connecting working, a login blocked, unreachable quiet. */
 export const STATE_TONE: Readonly<Record<MachineStateName, "done" | "working" | "blocked" | "neutral">> = {
@@ -88,14 +90,12 @@ export interface MachineRow {
 /** This machine; a relay line; ssh; or a provider's own command, which the hub does not name. */
 export type MachineRoute = "local" | "relay" | "ssh" | "other";
 
-export const ROUTE_LABEL: Readonly<Record<MachineRoute, string>> = {
-  local: "this machine",
-  relay: "via relay",
-  ssh: "ssh",
-  other: "",
-};
-
-const plural = (count: number, word: string): string => `${count} ${word}${count === 1 ? "" : "s"}`;
+const ROUTE_KEY = {
+  local: "devices.thisMachine",
+  relay: "devices.viaRelay",
+  ssh: null,
+  other: null,
+} as const;
 
 /** How a machine is reached: over the relay or ssh; any other line (a provider's command) is "other". */
 function routeOf(entry: MachineEntry, view: MachineView | undefined): MachineRoute {
@@ -119,36 +119,57 @@ function sublineOf(
   info: HostInfo | undefined,
   state: MachineStateName,
   now: number,
+  locale?: Locale,
 ): string {
   const os = info === undefined ? undefined : systemName(info);
   const arch = info?.arch;
-  if (entry.local) return ["This machine", os].filter((part) => part !== undefined).join(" · ");
+  if (entry.local)
+    return [t("devices.thisMachine", undefined, locale), os].filter((part) => part !== undefined).join(" · ");
   const seen =
-    state === "unreachable" && typeof view?.since_ms === "number" ? `last seen ${ago(view.since_ms, now)}` : undefined;
+    state === "unreachable" && typeof view?.since_ms === "number"
+      ? t("devices.lastSeen", { when: ago(view.since_ms, now, locale) }, locale)
+      : undefined;
   // With no word from its host, the row keeps what hc says: the hc version it last saw there.
   const version = info === undefined && seen === undefined ? hcVersionOf(view) : undefined;
-  return [os, arch, seen ?? ROUTE_LABEL[routeOf(entry, view)], version]
+  const route = routeOf(entry, view);
+  const routeKey = ROUTE_KEY[route];
+  return [
+    os,
+    arch,
+    seen ?? (routeKey === null ? (route === "ssh" ? "ssh" : "") : t(routeKey, undefined, locale)),
+    version,
+  ]
     .filter((part) => part !== undefined && part !== "")
     .join(" · ");
 }
 
-const DETAIL_BY_STATE: Readonly<Record<Exclude<MachineStateName, "connected">, string>> = {
-  connecting: "Reaching it now",
-  needs_login: "Sign in to reach it",
-  unreachable: "Asleep or offline",
-};
+const DETAIL_BY_STATE = {
+  connecting: "devices.detail.connecting",
+  needs_login: "devices.detail.needsLogin",
+  unreachable: "devices.detail.unreachable",
+} as const satisfies Record<Exclude<MachineStateName, "connected">, string>;
 
 /** "2 terminals · 3 spaces" (or · load, when hc gives it), leaving out a count not known yet; nothing known: COUNTING. */
-function countedDetail(count: Partial<Pick<ShownCount, "spaces" | "terminals">> | undefined, load: number | undefined) {
+function countedDetail(
+  count: Partial<Pick<ShownCount, "spaces" | "terminals">> | undefined,
+  load: number | undefined,
+  locale?: Locale,
+) {
   const parts = [
-    count?.terminals === undefined ? undefined : plural(count.terminals, "terminal"),
+    count?.terminals === undefined
+      ? undefined
+      : t(
+          count.terminals === 1 ? "devices.detail.terminal" : "devices.detail.terminals",
+          { count: count.terminals },
+          locale,
+        ),
     load !== undefined
-      ? `load ${load.toFixed(1)}`
+      ? t("devices.detail.load", { value: load.toFixed(1) }, locale)
       : count?.spaces === undefined
         ? undefined
-        : plural(count.spaces, "space"),
+        : t(count.spaces === 1 ? "devices.detail.space" : "devices.detail.spaces", { count: count.spaces }, locale),
   ].filter((part) => part !== undefined);
-  return parts.length === 0 ? COUNTING : parts.join(" · ");
+  return parts.length === 0 ? t("devices.detail.counting", undefined, locale) : parts.join(" · ");
 }
 
 /** Machine rows in the order the sidebar lists them (`entries`), this machine first. */
@@ -158,6 +179,7 @@ export function machineRows(
   counts: ReadonlyMap<string | null, Pick<ShownCount, "spaces" | "terminals" | "first">>,
   now: number,
   hostOf: (machine: string | null) => HostInfo | undefined = () => undefined,
+  locale?: Locale,
 ): MachineRow[] {
   return entries.map((entry) => {
     const machine = entry.local ? null : entry.name;
@@ -174,23 +196,23 @@ export function machineRows(
             now,
             since: typeof view?.since_ms === "number" ? view.since_ms : undefined,
             facts: [
-              ["Machine", entry.name],
-              ["Version", view?.version ?? null],
+              [t("devices.fact.machine", undefined, locale), entry.name],
+              [t("devices.fact.version", undefined, locale), view?.version ?? null],
             ],
           });
     const detail =
       state === "connected"
-        ? countedDetail(count, load)
+        ? countedDetail(count, load, locale)
         : state === "unreachable" && problem !== undefined
           ? problem.summary
-          : DETAIL_BY_STATE[state];
+          : t(DETAIL_BY_STATE[state], undefined, locale);
     return {
       id: entry.id,
       machine,
       name: entry.name,
       local: entry.local,
       state,
-      subline: sublineOf(entry, view, hostOf(machine), state, now),
+      subline: sublineOf(entry, view, hostOf(machine), state, now, locale),
       detail,
       action: ACTION_OF[state],
       space: count?.first,
@@ -204,22 +226,25 @@ export function machineRows(
 }
 
 /** The sidebar entry's count: the machines that answer now, out of all listed. */
-export function reachableMachines(entries: readonly MachineEntry[]): {
+export function reachableMachines(
+  entries: readonly MachineEntry[],
+  locale?: Locale,
+): {
   readonly value: number;
   readonly spoken: string;
 } {
   const value = entries.filter((entry) => entry.state === "connected").length;
-  return { value, spoken: `${value} of ${entries.length} machines reachable` };
+  return { value, spoken: t("devices.reachable", { value, total: entries.length }, locale) };
 }
 
 /** A paired device's chip: whether it holds a session now, or "paired" when its host does not say. */
 export type DeviceStateName = "online" | "idle" | "paired";
 
-export const DEVICE_STATE_LABEL: Readonly<Record<DeviceStateName, string>> = {
-  online: "Online",
-  idle: "Idle",
-  paired: "Paired",
-};
+export const deviceStateKey = {
+  online: "devices.state.online",
+  idle: "devices.state.idle",
+  paired: "devices.state.paired",
+} as const satisfies Record<DeviceStateName, string>;
 
 /** A device on now reads done; idle and paired stay quiet. */
 export const DEVICE_STATE_TONE: Readonly<Record<DeviceStateName, "done" | "neutral">> = {
@@ -228,7 +253,7 @@ export const DEVICE_STATE_TONE: Readonly<Record<DeviceStateName, "done" | "neutr
   paired: "neutral",
 };
 
-const ACCESS_LABEL = { control: "Can type into lanes", read: "Read only" } as const;
+const ACCESS_LABEL = { control: "devices.access.control", read: "devices.access.read" } as const;
 
 export interface DeviceRow {
   readonly id: string;
@@ -242,18 +267,24 @@ export interface DeviceRow {
 }
 
 /** Paired phones and browsers: what they run in, when they paired, what they may do and whether they are on now. */
-export function deviceRows(devices: readonly DesktopPairedDevice[], now: number): DeviceRow[] {
+export function deviceRows(devices: readonly DesktopPairedDevice[], now: number, locale?: Locale): DeviceRow[] {
   return devices.map((device) => {
     const at = Date.parse(device.pairedAt);
-    const when = Number.isNaN(at) ? undefined : `paired ${ago(at, now)}`;
+    const when = Number.isNaN(at) ? undefined : t("devices.pairedWhen", { when: ago(at, now, locale) }, locale);
     const parts = device.origin === undefined ? [device.client ?? device.id, when] : [device.origin, device.client];
     return {
       id: device.id,
       name: device.name,
       subline: parts.filter((part) => part !== undefined).join(" · "),
-      detail: device.access === undefined ? "" : ACCESS_LABEL[device.access],
+      detail: device.access === undefined ? "" : t(ACCESS_LABEL[device.access], undefined, locale),
       state: device.online === undefined ? "paired" : device.online ? "online" : "idle",
       browser: device.origin !== undefined || /browser|chrome|safari|firefox/i.test(device.name),
     };
   });
 }
+
+export const machineStateLabel = (state: MachineStateName, locale?: Locale): string =>
+  t(machineStateKey[state], undefined, locale);
+
+export const deviceStateLabel = (state: DeviceStateName, locale?: Locale): string =>
+  t(deviceStateKey[state], undefined, locale);

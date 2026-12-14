@@ -6,6 +6,7 @@ import {
 } from "./desktop-recognizer.ts";
 import { Fake } from "./dictation-rig.ts";
 import { Dictation, type DictationOptions, type DictationState } from "./dictation.ts";
+import { panelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 type StartAnswer = { readonly session: number } | { readonly refused: string };
 
@@ -92,7 +93,7 @@ export function desktop(shell: Shell, lang = "ko-KR", answers: ServerAnswers = {
   /** The shell answers the start; resolves once the recognizer opened its session (its `start` event). */
   const open = (answer?: { readonly session: number }): Promise<void> => {
     const recognizer = made.at(-1);
-    if (recognizer === undefined) throw new Error("no recognizer was made");
+    if (recognizer === undefined) throw new Error(panelsRuntimeT("desktop-rig.no-recognizer-was-made"));
     const opened = new Promise<void>((resolve) =>
       recognizer.addEventListener("start", () => resolve(), { once: true }),
     );

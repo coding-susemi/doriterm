@@ -1,6 +1,8 @@
 import { type MouseEvent, useCallback, useEffect, useRef } from "react";
 import { cn } from "../lib/cn.ts";
+import { useLocale } from "../lib/i18n.ts";
 import type { ExtraKey } from "./extra-keys-bar.tsx";
+import { extraKeyName } from "./extra-keys-defaults.tsx";
 
 /** A mousedown that would move focus off the terminal would also drop the soft keyboard. */
 export function keepFocus(event: MouseEvent): void {
@@ -30,6 +32,7 @@ export interface KeyButtonProps {
  * follows a hold sends nothing, so opening a panel never latches a modifier by accident.
  */
 export function KeyButton({ entry, latched, onKey, onHold }: KeyButtonProps) {
+  const locale = useLocale();
   const timer = useRef<number | null>(null);
   const held = useRef(false);
   const stop = useCallback((): void => {
@@ -49,7 +52,7 @@ export function KeyButton({ entry, latched, onKey, onHold }: KeyButtonProps) {
   return (
     <button
       type="button"
-      aria-label={entry.name}
+      aria-label={extraKeyName(entry, locale)}
       aria-pressed={entry.modifier === true ? latched : undefined}
       onMouseDown={keepFocus}
       onPointerDown={start}

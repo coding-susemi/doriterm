@@ -1,4 +1,5 @@
 import type { ByteLink, Unsubscribe } from "@doriface/client";
+import { panelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 type DataListener = (bytes: Uint8Array) => void;
 type CloseListener = (error: Error | undefined) => void;
@@ -43,7 +44,7 @@ export function openWebSocketLink(
   const { timeoutMs = 10_000, signal, pingIntervalMs } = options;
   return new Promise((resolve, reject) => {
     if (signal?.aborted === true) {
-      reject(new LinkAbortedError(`the ${url} attempt was cancelled`));
+      reject(new LinkAbortedError(panelsRuntimeT("ws-link.the-url-attempt-was-cancelled", { url })));
       return;
     }
     const socket = new WebSocket(url, [...protocols]);
@@ -61,13 +62,17 @@ export function openWebSocketLink(
     const timer = setTimeout(() => {
       stop();
       socket.close();
-      reject(new Error(`no answer from ${url} within ${timeoutMs} ms`));
+      reject(
+        new Error(
+          panelsRuntimeT("ws-link.no-answer-from-url-within-milliseconds-ms", { url, milliseconds: timeoutMs }),
+        ),
+      );
     }, timeoutMs);
     const onAbort = (): void => {
       stop();
       ended = true;
       socket.close();
-      if (!opened) reject(new LinkAbortedError(`the ${url} attempt was cancelled`));
+      if (!opened) reject(new LinkAbortedError(panelsRuntimeT("ws-link.the-url-attempt-was-cancelled", { url })));
     };
     signal?.addEventListener("abort", onAbort, { once: true });
 
@@ -91,7 +96,7 @@ export function openWebSocketLink(
       opened = true;
       if (signal?.aborted === true) {
         socket.close();
-        reject(new LinkAbortedError(`the ${url} attempt was cancelled`));
+        reject(new LinkAbortedError(panelsRuntimeT("ws-link.the-url-attempt-was-cancelled", { url })));
         return;
       }
       if (pingIntervalMs !== undefined)
@@ -112,7 +117,7 @@ export function openWebSocketLink(
       if (ended) return;
       ended = true;
       const error = event.code === 1000 ? undefined : new LinkCloseError(event.code, event.reason);
-      if (!opened) reject(error ?? new Error("closed before opening"));
+      if (!opened) reject(error ?? new Error(panelsRuntimeT("ws-link.closed-before-opening")));
       for (const listener of closes) listener(error);
     });
   });

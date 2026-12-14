@@ -1,6 +1,7 @@
 import { Dictation, type DictationState } from "./dictation.ts";
 import type { RecognizerClass, Support } from "./recognizer.ts";
 import type { Engine } from "./voice-settings.ts";
+import { panelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 type Availability = "available" | "downloadable" | "downloading" | "unavailable";
 
@@ -91,7 +92,7 @@ export function rig(options: {
     state: () => dictation.state,
     last: () => {
       const fake = made.at(-1);
-      if (fake === undefined) throw new Error("no recognizer was made");
+      if (fake === undefined) throw new Error(panelsRuntimeT("dictation-rig.no-recognizer-was-made"));
       return fake;
     },
   };

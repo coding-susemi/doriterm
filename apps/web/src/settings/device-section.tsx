@@ -1,3 +1,4 @@
+import { settingsExtraT, useSettingsExtraT } from "../i18n/catalogs/settings-extra.ts";
 import { Button, SegmentedControl, SettingRow, Switch } from "@doriface/ui";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -15,22 +16,27 @@ import type { DisplayMode } from "../terminal/prediction-display.ts";
 import { predictionModeStore, usePredictionMode } from "../terminal/prediction-mode.ts";
 import { trackOnboardingStep } from "../telemetry/track.ts";
 
-const PREDICT_MODES = [
-  { value: "adaptive", label: "On slow links" },
-  { value: "always", label: "Always" },
-  { value: "never", label: "Off" },
-] as const;
+function getPredictModes() {
+  return [
+    { value: "adaptive", label: settingsExtraT("device-section.on-slow-links") },
+    { value: "always", label: settingsExtraT("device-section.always") },
+    { value: "never", label: settingsExtraT("device-section.off") },
+  ] as const;
+}
 import { BrowserInvite } from "./browser-invite.tsx";
 
 /** The bundle this app runs: its version and, for a deployed build, its commit, so a Home Screen app can be told apart. */
 function buildStamp(): string {
   const sha = String(import.meta.env["VITE_BUILD_SHA"] ?? "");
   const version = String(import.meta.env["VITE_BUILD_VERSION"] ?? "");
-  return sha === "" ? `Doriterm ${version}, local build` : `Doriterm ${version} (${sha.slice(0, 7)})`;
+  return sha === ""
+    ? settingsExtraT("device-section.doriterm-local-build", { version: version })
+    : `Doriterm ${version} (${sha.slice(0, 7)})`;
 }
 
 /** Settings that belong to this browser or device rather than to an account: the screen, and installing the app. */
 export function DeviceSection() {
+  const st = useSettingsExtraT();
   const keepAwake = useKeepAwake();
   const predictMode = usePredictionMode();
   const offer = useInstallOffer();
@@ -50,11 +56,11 @@ export function DeviceSection() {
       <SettingRow
         key="keep-awake"
         inline
-        title="Keep the screen awake"
-        description="While a terminal is on screen. Released when you switch away."
+        title={st("device-section.keep-the-screen-awake")}
+        description={st("device-section.while-a-terminal-is-on-screen-released")}
         control={
           <Switch
-            aria-label="Keep the screen awake"
+            aria-label={st("device-section.keep-the-screen-awake")}
             checked={keepAwake}
             onCheckedChange={(checked) => keepAwakeStore.set(checked)}
           />
@@ -63,12 +69,12 @@ export function DeviceSection() {
     ),
     <SettingRow
       key="predict-typing"
-      title="Show typing before the host echoes it"
-      description="Draws what you type at once, underlined while the link is slow, and replaces it with the host's own text when it arrives."
+      title={st("device-section.show-typing-before-the-host-echoes-it")}
+      description={st("device-section.draws-what-you-type-at-once-underlined")}
       control={
         <SegmentedControl<DisplayMode>
-          label="Show typing before the host echoes it"
-          options={PREDICT_MODES}
+          label={st("device-section.show-typing-before-the-host-echoes-it")}
+          options={getPredictModes()}
           value={predictMode}
           onValueChange={(mode) => predictionModeStore.set(mode)}
         />
@@ -78,15 +84,15 @@ export function DeviceSection() {
       <SettingRow
         key="install"
         inline
-        title="Install Doriterm"
-        description="Opens in its own window, from the Dock or the home screen."
+        title={st("device-section.install-doriterm")}
+        description={st("device-section.opens-in-its-own-window-from-the")}
         control={
           <Button
             onClick={() =>
               void install(offer.prompt).then((accepted) => accepted && trackOnboardingStep("install_offer_accepted"))
             }
           >
-            Install
+            {st("device-section.install")}
           </Button>
         }
       />
@@ -95,8 +101,8 @@ export function DeviceSection() {
     ) : offer?.kind === "ios" ? (
       <SettingRow
         key="install"
-        title="Add to Home Screen"
-        description="In Safari, tap Share, then Add to Home Screen. Doriterm then opens in its own window and pairs once as a device of its own: iOS keeps a Home Screen app's storage apart from Safari's."
+        title={st("device-section.add-to-home-screen")}
+        description={st("device-section.in-safari-tap-share-then-add-to")}
         control={null}
       />
     ) : null,
@@ -106,11 +112,11 @@ export function DeviceSection() {
       <SettingRow
         key="edge-probe"
         inline
-        title="Show the top-edge readout"
-        description="A line at the bottom of the screen that says what iOS finds at the top edge, for a screenshot when the top of the app looks blurred."
+        title={st("device-section.show-the-top-edge-readout")}
+        description={st("device-section.a-line-at-the-bottom-of-the")}
         control={
           <Switch
-            aria-label="Show the top-edge readout"
+            aria-label={st("device-section.show-the-top-edge-readout")}
             checked={edgeProbe}
             onCheckedChange={(on) => setEdgeProbe(on)}
           />
@@ -120,22 +126,22 @@ export function DeviceSection() {
     <SettingRow
       key="guide"
       inline
-      title="Getting started"
-      description="The first-run steps: start an agent and find it in the agents list."
+      title={st("device-section.getting-started")}
+      description={st("device-section.the-first-run-steps-start-an-agent")}
       control={
         <Button render={<Link to="/" />} onClick={() => guideStore.start()}>
-          Show again
+          {st("device-section.show-again")}
         </Button>
       }
     />,
     <SettingRow
       key="timings"
       inline
-      title="Timings on this device"
-      description="How long taps, terminals and loads took here, by build, to copy into a report. Kept on this device only."
-      control={<Button render={<Link to="/perf" />}>Open</Button>}
+      title={st("device-section.timings-on-this-device")}
+      description={st("device-section.how-long-taps-terminals-and-loads-took")}
+      control={<Button render={<Link to="/perf" />}>{st("device-section.open")}</Button>}
     />,
-    <SettingRow key="build" title="Build" description={buildStamp()} control={null} />,
+    <SettingRow key="build" title={st("device-section.build")} description={buildStamp()} control={null} />,
   ].filter((row) => row !== null);
   return <div className="flex flex-col">{rows}</div>;
 }

@@ -1,3 +1,4 @@
+import { devicesKeysT as t } from "../i18n/catalogs/devices-keys.ts";
 import { JOINER_EXPECTS, MeshLines, byDeadline } from "@doriface/mesh/join";
 import { type BrowserIdentity, loadBrowserIdentity } from "../mesh/identity.ts";
 import { connectionStore } from "../connection/store.ts";
@@ -49,10 +50,7 @@ async function talkTo(member: MemberTarget, context: RosterContext): Promise<voi
   const secure = await openRosterSession({ ...member, relayUrl }, context.identity);
   const lines = new MeshLines(secure, JOINER_EXPECTS);
   try {
-    const late =
-      context.action === "leave"
-        ? "The machine did not confirm leaving in time."
-        : "The roster did not arrive in time.";
+    const late = context.action === "leave" ? t("mesh.leaveTimeout") : t("mesh.rosterTimeout");
     await byDeadline(exchangeRoster(lines, context), Date.now() + 30_000, late);
   } finally {
     lines.close(1000, "roster complete");
@@ -274,13 +272,13 @@ export async function leaveMembership(
   deps: RosterDeps = BROWSER_ROSTER,
 ): Promise<void> {
   const bundle = deps.bundle(slot);
-  if (bundle === undefined || bundle.snapshot().phase !== "joined") throw new Error("This browser is not in a mesh.");
+  if (bundle === undefined || bundle.snapshot().phase !== "joined") throw new Error(t("mesh.notInMesh"));
   const target = entries.find(
     (entry) =>
       entry.state.phase === "open" &&
       bundle.snapshot().machines.some((member) => member.hostId === entry.target.hostId),
   );
-  if (target === undefined) throw new Error("No machine is reachable. You can forget this mesh here.");
+  if (target === undefined) throw new Error(t("mesh.forgetMesh"));
   await deps.talk(target.target, {
     identity: await deps.identity(slot),
     bundle,

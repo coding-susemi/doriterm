@@ -1,3 +1,5 @@
+import { getLocale, type Locale } from "@doriface/i18n";
+import { flowsT } from "../i18n/catalogs/flows.ts";
 import type { HcConnection } from "@doriface/client";
 import type { Terminal } from "@doriface/protocol";
 import type { ConnectionState } from "../connection/store.ts";
@@ -30,15 +32,24 @@ export function linkUp(entries: readonly { readonly state: ConnectionState }[], 
 }
 
 /** What the pane's polite live region says as the strip appears. */
-export const WAITING_ANNOUNCEMENT = "The agent is waiting for input. Enter, Escape and the arrow keys answer it.";
+export function waitingAnnouncement(locale: Locale = getLocale()): string {
+  return flowsT("flows.approval.waitingAnnouncement", undefined, locale);
+}
+
+// Keep the English constant for callers that rely on the original export.
+export const WAITING_ANNOUNCEMENT = waitingAnnouncement("en");
 
 /** The keys offered, in the order a person answers with them: accept, back out, then move a menu's cursor. */
-export const WAITING_KEYS = [
-  { key: "enter", label: "Enter", name: "Enter" },
-  { key: "esc", label: "Esc", name: "Escape" },
-  { key: "up", label: "↑", name: "Arrow up" },
-  { key: "down", label: "↓", name: "Arrow down" },
-] as const;
+export const WAITING_KEYS = waitingKeys("en");
+
+export function waitingKeys(locale: Locale = getLocale()) {
+  return [
+    { key: "enter", label: "Enter", name: flowsT("flows.approval.enter", undefined, locale) },
+    { key: "esc", label: "Esc", name: flowsT("flows.approval.escape", undefined, locale) },
+    { key: "up", label: "↑", name: flowsT("flows.approval.up", undefined, locale) },
+    { key: "down", label: "↓", name: flowsT("flows.approval.down", undefined, locale) },
+  ] as const;
+}
 
 /** How far above the cursor a prompt's words may sit (a `read` that put the cursor on the line under its question). */
 const PROMPT_REACH = 2;

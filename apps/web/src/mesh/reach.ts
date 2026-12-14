@@ -14,8 +14,8 @@ export function reachOf(member: Pick<MeshMemberStatus, "line" | "presence">): Re
   return member.presence ? "open-session" : "no-session";
 }
 
-export const REACH_LABEL: Readonly<Record<Reach, string>> = {
-  "this-host": "this host",
-  "open-session": "session open now",
-  "no-session": "no session now",
-};
+export const REACH_KEY = {
+  "this-host": "mesh.reach.self",
+  "open-session": "mesh.reach.open",
+  "no-session": "mesh.reach.closed",
+} as const satisfies Record<Reach, string>;

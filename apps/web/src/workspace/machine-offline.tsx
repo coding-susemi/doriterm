@@ -1,6 +1,7 @@
 import { Button, EmptyState, cn } from "@doriface/ui";
 import { Unplug, WifiOff } from "lucide-react";
 import { type ReactNode, use, useRef, useSyncExternalStore } from "react";
+import { useWorkspaceT } from "../i18n/catalogs/workspace.ts";
 import { runAction } from "../keys/dispatcher.ts";
 import { NO_TERMINALS } from "../roster/terminals-state.ts";
 import { machineCause } from "./machine-cause.ts";
@@ -58,6 +59,7 @@ export function KeepScreenOffline({
  * row, not here, so the pane keeps to the two ways back (#2456, #3195).
  */
 export function MachineOffline({ machine, className }: MachineOfflineProps) {
+  const tWorkspace = useWorkspaceT();
   const { views, retry } = useMachinesContext();
   const live = use(LiveTerminalsContext);
   const read = (): number | undefined => stillRunning(live?.state ?? NO_TERMINALS, machine);
@@ -76,10 +78,14 @@ export function MachineOffline({ machine, className }: MachineOfflineProps) {
         actions={
           <>
             {cause?.retryless === true ? null : (
-              <RetryButton variant="primary" label="Reconnect" onRetry={() => retry(machine)} />
+              <RetryButton
+                variant="primary"
+                label={tWorkspace("machineOffline.reconnect")}
+                onRetry={() => retry(machine)}
+              />
             )}
             <Button variant="ghost" onClick={() => void runAction("app.devices")}>
-              Open Devices
+              {tWorkspace("machineOffline.openDevices")}
             </Button>
           </>
         }

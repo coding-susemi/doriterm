@@ -1,20 +1,23 @@
+import { settingsExtraT } from "../i18n/catalogs/settings-extra.ts";
 import type { ConnectionPath } from "../connection/connect.ts";
 import type { DirectReason } from "../connection/direct-attempt.ts";
 import { directPathAvailable } from "../connection/direct-switch.ts";
 
 /** Each reason a direct attempt can fail, in the words that say what happened; every variant is named so none falls back. */
-const REASONS: Readonly<Record<DirectReason, string>> = {
-  blocked: "This page may not open a direct link, so the relay carries it.",
-  "unusable-address": "The saved direct address is not usable, so the relay carries it.",
-  "no-answer": "The direct link did not answer, so the relay carries it.",
-  "could-not-connect": "The direct link could not be opened, so the relay carries it.",
-  "authentication-failed": "The direct link failed its security check, so the relay carries it.",
-};
+function getReasons(): Readonly<Record<DirectReason, string>> {
+  return {
+    blocked: settingsExtraT("session-path.this-page-may-not-open-a-direct"),
+    "unusable-address": settingsExtraT("session-path.the-saved-direct-address-is-not-usable"),
+    "no-answer": settingsExtraT("session-path.the-direct-link-did-not-answer-so"),
+    "could-not-connect": settingsExtraT("session-path.the-direct-link-could-not-be-opened"),
+    "authentication-failed": settingsExtraT("session-path.the-direct-link-failed-its-security-check"),
+  };
+}
 
 /** The same carried path in one word, for the phone header's route chip; the long label is its tooltip. */
 export function sessionPathWord(path: ConnectionPath, directPath: boolean = directPathAvailable()): string {
-  if (path === "loopback") return "Local";
-  return directPath && path === "direct" ? "Direct" : "Relay";
+  if (path === "loopback") return settingsExtraT("session-path.local");
+  return directPath && path === "direct" ? settingsExtraT("session-path.direct") : settingsExtraT("session-path.relay");
 }
 
 /**
@@ -30,13 +33,16 @@ export function sessionPathLabel(
   directReason?: DirectReason,
   directPath: boolean = directPathAvailable(),
 ): string {
-  if (!directPath) return path === "loopback" ? "On this computer" : "Through the relay";
+  if (!directPath)
+    return path === "loopback"
+      ? settingsExtraT("session-path.on-this-computer")
+      : settingsExtraT("session-path.through-the-relay");
   switch (path) {
     case "direct":
-      return "Direct to this host on this network";
+      return settingsExtraT("session-path.direct-to-this-host-on-this-network");
     case "loopback":
-      return "On this computer";
+      return settingsExtraT("session-path.on-this-computer");
     case "relay":
-      return directReason === undefined ? "Through the relay" : REASONS[directReason];
+      return directReason === undefined ? settingsExtraT("session-path.through-the-relay") : getReasons()[directReason];
   }
 }

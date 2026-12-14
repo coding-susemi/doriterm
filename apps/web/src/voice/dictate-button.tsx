@@ -2,6 +2,7 @@ import { IconButton, cn } from "@doriface/ui";
 import { Mic, MicOff } from "lucide-react";
 import type { Ref } from "react";
 import type { Voice } from "./use-dictation.ts";
+import { usePanelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 export interface DictateButtonProps {
   readonly voice: Voice;
@@ -16,13 +17,18 @@ export interface DictateButtonProps {
  * stays in place, crossed out and named as unavailable; pressing it says why.
  */
 export function DictateButton({ voice, target, size = "md", ref, className }: DictateButtonProps) {
+  const t = usePanelsRuntimeT();
   const { state, unavailable, toggle } = voice;
   const open = state.kind !== "idle";
   return (
     <IconButton
       ref={ref}
       data-voice-mic
-      label={unavailable === null ? `Dictate into ${target}` : "Dictation unavailable"}
+      label={
+        unavailable === null
+          ? t("dictate-button.dictate-into-target", { target })
+          : t("dictate-button.dictation-unavailable")
+      }
       icon={unavailable === null ? <Mic /> : <MicOff />}
       size={size}
       pressed={open}

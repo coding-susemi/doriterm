@@ -1,6 +1,7 @@
 import { Badge, buttonVariants, cn } from "@doriface/ui";
 import { Link } from "@tanstack/react-router";
 import { Inbox, LayoutGrid, MonitorSmartphone, Settings } from "lucide-react";
+import { useWorkspaceT } from "../i18n/catalogs/workspace.ts";
 import { usePendingUpdate } from "../update/update-store.ts";
 import { agentStatus } from "./attention.ts";
 import type { Session } from "./model.ts";
@@ -13,11 +14,12 @@ export const needsYouCount = (terminals: readonly Session[]): number =>
 
 /** The phone lists' Settings, the round gear at the header's end; a dot on it says an update is ready (P1). */
 export function PhoneSettingsButton() {
+  const tWorkspace = useWorkspaceT();
   const update = usePendingUpdate();
   return (
     <Link
       to="/settings"
-      aria-label={update === null ? "Settings" : "Settings, update ready"}
+      aria-label={update === null ? tWorkspace("hostDownHelp.settings") : tWorkspace("phoneTabBar.settingsUpdateReady")}
       className={cn(buttonVariants({ variant: "ghost" }), "relative size-(--control) rounded-full bg-selected px-0")}
     >
       <Settings aria-hidden />
@@ -41,18 +43,24 @@ export function PhoneTabBar({
   readonly terminals: readonly Session[];
   readonly onSection: (next: PhoneSection) => void;
 }) {
+  const tWorkspace = useWorkspaceT();
   const needsYou = needsYouCount(terminals);
   return (
     <BottomBar
-      label="Sections"
+      label={tWorkspace("phoneTabBar.navigationSections")}
       current={section}
       onTab={onSection}
       tabs={[
         {
           value: "agents",
-          label: "Agents",
+          label: tWorkspace("agentsGroup.agentsAria"),
           icon: <Inbox />,
-          name: needsYou === 0 ? "Agents" : `Agents, ${needsYou} need${needsYou === 1 ? "s" : ""} you`,
+          name:
+            needsYou === 0
+              ? tWorkspace("agentsGroup.agentsAria")
+              : needsYou === 1
+                ? tWorkspace("attention.agentsOne", { count: needsYou })
+                : tWorkspace("attention.agentsMany", { count: needsYou }),
           mark:
             needsYou === 0 ? undefined : (
               <Badge tone="blocked" className="absolute top-0 right-0 h-4 min-w-4 justify-center rounded-full px-1">
@@ -62,8 +70,8 @@ export function PhoneTabBar({
               </Badge>
             ),
         },
-        { value: "spaces", label: "Spaces", icon: <LayoutGrid /> },
-        { value: "devices", label: "Devices", icon: <MonitorSmartphone /> },
+        { value: "spaces", label: tWorkspace("phoneTabBar.spaces"), icon: <LayoutGrid /> },
+        { value: "devices", label: tWorkspace("newTabMenu.devicesTab"), icon: <MonitorSmartphone /> },
       ]}
     />
   );

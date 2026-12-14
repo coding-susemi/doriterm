@@ -3,6 +3,7 @@ import type { Terminal } from "@doriface/protocol";
 import { CommandPalette } from "@doriface/ui";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect, useMemo } from "react";
+import { useWorkspaceT } from "../i18n/catalogs/workspace.ts";
 import { resolveKeymap } from "../keys/keymap.ts";
 import { useOverrides } from "../keys/keymap-store.ts";
 import { runAction } from "../keys/dispatcher.ts";
@@ -60,6 +61,7 @@ export function Palette({
   onOpenTerminal,
   onClose,
 }: PaletteProps) {
+  const tWorkspace = useWorkspaceT();
   const terminals = useShown(listed);
   useEffect(() => trackFeatureUsed("command_palette"), []);
   const active = useOverlayActive(onClose);
@@ -126,7 +128,7 @@ export function Palette({
       <div
         role="dialog"
         aria-modal
-        aria-label="Command palette"
+        aria-label={tWorkspace("palette.commandPalette")}
         ref={surface}
         onKeyDown={(event) => {
           if (event.key !== "Escape") return;
@@ -138,7 +140,12 @@ export function Palette({
         <CommandPalette
           commands={commands}
           quietGroups={mode === "all" ? QUIET_GROUPS : []}
-          {...(mode === "all" ? {} : { placeholder: mode === "files" ? "Open a file" : "Open a changed file's diff" })}
+          {...(mode === "all"
+            ? {}
+            : {
+                placeholder:
+                  mode === "files" ? tWorkspace("palette.openFile") : tWorkspace("palette.openChangedFileDiff"),
+              })}
           onRun={run}
           onCancel={onClose}
         />

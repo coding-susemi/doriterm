@@ -12,6 +12,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { useWorkspaceT } from "../i18n/catalogs/workspace.ts";
 import type { Keymap } from "../keys/defaults.ts";
 import { resolveKeymap } from "../keys/keymap.ts";
 import { useOverrides } from "../keys/keymap-store.ts";
@@ -147,6 +148,7 @@ interface GroupMenuProps {
 }
 
 function GroupMenu({ handle, reorder, button, keymap, remove }: GroupMenuProps) {
+  const tWorkspace = useWorkspaceT();
   const keys = reorderKeys(currentPlatform(), keymap);
   return (
     <ContextMenu trigger={handle} open={reorder.menuOpen} onOpenChange={reorder.onMenuOpen} finalFocus={button}>
@@ -156,7 +158,7 @@ function GroupMenu({ handle, reorder, button, keymap, remove }: GroupMenuProps) 
         {...(keys.up === undefined ? {} : { keys: keys.up })}
         onClick={() => reorder.onMove(reorder.index - 1)}
       >
-        Move up
+        {tWorkspace("machineGroup.moveUp")}
       </MenuItem>
       <MenuItem
         icon={<ArrowDown />}
@@ -164,7 +166,7 @@ function GroupMenu({ handle, reorder, button, keymap, remove }: GroupMenuProps) 
         {...(keys.down === undefined ? {} : { keys: keys.down })}
         onClick={() => reorder.onMove(reorder.index + 1)}
       >
-        Move down
+        {tWorkspace("machineGroup.moveDown")}
       </MenuItem>
       {remove === undefined ? null : (
         <>

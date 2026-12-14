@@ -1,3 +1,5 @@
+import { getLocale, type Locale } from "@doriface/i18n";
+import { settingsExtraT } from "../i18n/catalogs/settings-extra.ts";
 import { BUILTIN_PALETTES, LIBRARY_CREDITS, LIBRARY_PALETTES, type Palette } from "@doriface/ui";
 import type { Kind } from "./schema.ts";
 
@@ -102,48 +104,73 @@ export function parsePadding(value: string): readonly [number, number] | null {
 }
 
 /** Checks one value against its key's kind. */
-export function checkValue(kind: Kind, value: string): Checked {
+export function checkValue(kind: Kind, value: string, locale: Locale = getLocale()): Checked {
   switch (kind.type) {
     case "text":
       return OK;
     case "number":
     case "integer": {
-      if (!NUMBER.test(value)) return bad("expects a number");
+      if (!NUMBER.test(value)) return bad(settingsExtraT("values.expects-a-number", undefined, locale));
       const number = Number(value);
-      if (kind.type === "integer" && !Number.isInteger(number)) return bad("expects a whole number");
-      return number < kind.min || number > kind.max ? bad(`expects ${kind.min} to ${kind.max}`) : OK;
+      if (kind.type === "integer" && !Number.isInteger(number))
+        return bad(settingsExtraT("values.expects-a-whole-number", undefined, locale));
+      return number < kind.min || number > kind.max
+        ? bad(settingsExtraT("values.expects-to", { min: kind.min, max: kind.max }, locale))
+        : OK;
     }
     case "bool":
-      return value === "true" || value === "false" ? OK : bad("expects true or false");
+      return value === "true" || value === "false"
+        ? OK
+        : bad(settingsExtraT("values.expects-true-or-false", undefined, locale));
     case "optional-bool":
-      return value === "" || value === "true" || value === "false" ? OK : bad("expects true, false or nothing");
+      return value === "" || value === "true" || value === "false"
+        ? OK
+        : bad(settingsExtraT("values.expects-true-false-or-nothing", undefined, locale));
     case "enum":
-      return kind.values.includes(value) ? OK : bad(`expects one of ${kind.values.join(", ")}`);
+      return kind.values.includes(value)
+        ? OK
+        : bad(settingsExtraT("values.expects-one-of", { value1: kind.values.join(", ") }, locale));
     case "color":
       if (kind.cellColors && (value === "cell-foreground" || value === "cell-background")) return OK;
-      return parseColor(value) === null ? bad("expects #RRGGBB (named X11 colors are not supported here)") : OK;
+      return parseColor(value) === null
+        ? bad(settingsExtraT("values.expects-rrggbb-named-x11-colors-are-not", undefined, locale))
+        : OK;
     case "metric":
-      return parseMetric(value) === null ? bad("expects a number of pixels or a percentage") : OK;
+      return parseMetric(value) === null
+        ? bad(settingsExtraT("values.expects-a-number-of-pixels-or-a", undefined, locale))
+        : OK;
     case "palette": {
       const entry = parsePaletteEntry(value);
-      if (entry === null) return bad("expects N=#RRGGBB with N from 0 to 255");
-      return entry.index > 15 ? bad("this renderer themes palette 0-15 only") : OK;
+      if (entry === null) return bad(settingsExtraT("values.expects-n-rrggbb-with-n-from-0", undefined, locale));
+      return entry.index > 15
+        ? bad(settingsExtraT("values.this-renderer-themes-palette-0-15-only", undefined, locale))
+        : OK;
     }
     case "feature":
       return value.split(",").every((part) => featureToCss(part) !== null)
         ? OK
-        : bad("expects features like -calt or ss01");
+        : bad(settingsExtraT("values.expects-features-like-calt-or-ss01", undefined, locale));
     case "variation":
-      return variationToCss(value) === null ? bad("expects id=value, e.g. wght=600") : OK;
+      return variationToCss(value) === null
+        ? bad(settingsExtraT("values.expects-id-value-e-g-wght-600", undefined, locale))
+        : OK;
     case "theme": {
       const theme = parseTheme(value);
-      if (theme === null) return bad("expects a theme name or light:X,dark:Y");
+      if (theme === null) return bad(settingsExtraT("values.expects-a-theme-name-or-light-x", undefined, locale));
       const missing = [theme.light, theme.dark].find((name) => builtinTheme(name) === null);
       return missing === undefined
         ? OK
-        : bad(`"${missing}" is not a theme Doriterm has: one of ${THEME_NAMES.join(", ")} or a theme from Appearance`);
+        : bad(
+            settingsExtraT(
+              "values.is-not-a-theme-doriterm-has-one",
+              { missing: missing, value2: THEME_NAMES.join(", ") },
+              locale,
+            ),
+          );
     }
     case "padding":
-      return parsePadding(value) === null ? bad("expects pixels, or two values like 4,8") : OK;
+      return parsePadding(value) === null
+        ? bad(settingsExtraT("values.expects-pixels-or-two-values-like-4", undefined, locale))
+        : OK;
   }
 }

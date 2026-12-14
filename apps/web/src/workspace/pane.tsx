@@ -2,6 +2,7 @@ import type { HcConnection } from "@doriface/client";
 import { ContextMenu } from "@doriface/ui";
 import { SquareTerminal } from "lucide-react";
 import type { ReactNode } from "react";
+import { useWorkspaceT, workspaceT } from "../i18n/catalogs/workspace.ts";
 import { ApprovalOverlay } from "../approval/approval-overlay.tsx";
 import { RegionBoundary } from "../crash/region-boundary.tsx";
 import { useTerminal } from "../roster/use-terminal.ts";
@@ -40,6 +41,7 @@ export interface PaneProps extends PaneFrameActions {
  * and the tab strip carries its session actions. Inside a split the frame's header names its terminal.
  */
 export function Pane(props: PaneProps) {
+  const tWorkspace = useWorkspaceT();
   const {
     connection,
     terminal,
@@ -73,7 +75,7 @@ export function Pane(props: PaneProps) {
       live={terminal.state === "live"}
       focused={focused}
       claimed={claimed}
-      label={`${title} output`}
+      label={tWorkspace("pane.terminalOutputLabel", { title })}
       onEnd={onEnd}
       onEnded={() => onEnded(terminal.address, terminal.pid ?? null)}
       onPort={onPort}
@@ -85,7 +87,7 @@ export function Pane(props: PaneProps) {
       kind="terminal"
       title={title}
       icon={<SquareTerminal aria-hidden className="size-3.5 shrink-0" />}
-      label={`${title} terminal`}
+      label={tWorkspace("pane.terminalLabel", { title })}
       focused={focused}
       split={split}
       zoomed={zoomed}
@@ -115,8 +117,8 @@ export function Pane(props: PaneProps) {
       <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
         <RegionBoundary
           region={`pane:${terminal.address}`}
-          title="This terminal could not be drawn"
-          detail="The program keeps running on the host."
+          title={tWorkspace("pane.terminalRenderFailed")}
+          detail={workspaceT("terminal.programKeepsRunning")}
         >
           <KeepScreenOffline
             address={terminal.address}

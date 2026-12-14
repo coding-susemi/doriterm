@@ -1,3 +1,4 @@
+import { settingsExtraT, useSettingsExtraT } from "../i18n/catalogs/settings-extra.ts";
 import { Button, SettingRow, TechnicalDetails } from "@doriface/ui";
 import { Monitor, Server } from "lucide-react";
 import type { MemberEntry } from "../connection/mesh-connections.ts";
@@ -19,20 +20,21 @@ export function MeshDevice({
   readonly online: number;
   readonly onLeave: () => void;
 }) {
+  const st = useSettingsExtraT();
   return (
     <SettingRow
       title={name}
       description={
         <>
-          <span className="block">{installed ? "Home-screen app" : "Browser"}</span>
-          <span className="block">{`Member of ${mesh} · ${online} machines online`}</span>
+          <span className="block">{installed ? st("mesh-device.home-screen-app") : st("mesh-device.browser")}</span>
+          <span className="block">{st("mesh-device.member-of-machines-online", { mesh: mesh, online: online })}</span>
           <details className="mt-1">
-            <summary className="cursor-pointer">Details</summary>
+            <summary className="cursor-pointer">{st("mesh-device.details")}</summary>
             <span className="font-mono [overflow-wrap:anywhere]">{fingerprint}</span>
           </details>
         </>
       }
-      control={<Button onClick={onLeave}>Leave this mesh</Button>}
+      control={<Button onClick={onLeave}>{st("mesh-device.leave-this-mesh")}</Button>}
     />
   );
 }
@@ -50,14 +52,16 @@ export function sortedMachines(entries: readonly MemberEntry[]): readonly Member
 function stateOf(entry: MemberEntry): string {
   switch (entry.state.phase) {
     case "open":
-      return "Online";
+      return settingsExtraT("mesh-device.online");
     case "connecting":
-      return "Connecting";
+      return settingsExtraT("mesh-device.connecting");
     case "failed":
-      return entry.state.settling === true ? "Settling" : "Offline";
+      return entry.state.settling === true
+        ? settingsExtraT("mesh-device.settling")
+        : settingsExtraT("mesh-device.offline");
     case "host-failed":
     case "unconfigured":
-      return "Offline";
+      return settingsExtraT("mesh-device.offline");
   }
 }
 
@@ -73,10 +77,11 @@ export function MeshMachineList({
   readonly retry: (hostId: string) => void;
   readonly openMember?: (hostId: string) => void;
 }) {
+  const st = useSettingsExtraT();
   // A browser in one mesh says so once, on its device row; in several, every machine names the mesh it is in (#2861).
   const meshes = new Set(entries.flatMap((entry) => entry.target.meshId ?? []));
   return (
-    <ul aria-label="Machines" className="flex flex-col divide-y divide-border">
+    <ul aria-label={st("mesh-device.machines")} className="flex flex-col divide-y divide-border">
       {sortedMachines(entries).map((entry) => (
         <AgentSkill
           key={entry.target.hostId}
@@ -99,13 +104,19 @@ export function MeshMachineList({
                 }
                 description={
                   <>
-                    {ownComputer === entry.target.hostId ? <span className="block">This machine</span> : null}
-                    {meshes.size > 1 && entry.target.meshId !== undefined ? (
-                      <span className="block [overflow-wrap:anywhere]">{`Mesh ${entry.target.meshId}`}</span>
+                    {ownComputer === entry.target.hostId ? (
+                      <span className="block">{st("mesh-device.this-machine")}</span>
                     ) : null}
-                    <span>{`${stateOf(entry)} · Relay`}</span>
+                    {meshes.size > 1 && entry.target.meshId !== undefined ? (
+                      <span className="block [overflow-wrap:anywhere]">
+                        {st("mesh-device.mesh", { meshId: entry.target.meshId })}
+                      </span>
+                    ) : null}
+                    <span>{st("mesh-device.relay", { value1: stateOf(entry) })}</span>
                     {entry.state.phase !== "open" && entry.lastSeen !== undefined ? (
-                      <span className="block">{`Last seen ${formatAge(entry.lastSeen, Date.now())} ago`}</span>
+                      <span className="block">
+                        {st("mesh-device.last-seen-ago", { value1: formatAge(entry.lastSeen, Date.now()) })}
+                      </span>
                     ) : null}
                     {entry.state.phase === "host-failed" ? (
                       <>
@@ -124,11 +135,11 @@ export function MeshMachineList({
                     <span className="flex flex-wrap justify-end gap-2">
                       {skill.action}
                       {openMember === undefined ? null : (
-                        <Button onClick={() => openMember(entry.target.hostId)}>Open</Button>
+                        <Button onClick={() => openMember(entry.target.hostId)}>{st("mesh-device.open")}</Button>
                       )}
                     </span>
                   ) : entry.state.phase === "failed" ? (
-                    <Button onClick={() => retry(entry.target.hostId)}>Try now</Button>
+                    <Button onClick={() => retry(entry.target.hostId)}>{st("mesh-device.try-now")}</Button>
                   ) : null
                 }
               />

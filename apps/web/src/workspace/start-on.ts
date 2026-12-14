@@ -1,4 +1,5 @@
 import { HcRpcError, type TerminalRunParams } from "@doriface/protocol";
+import { workspaceT } from "../i18n/catalogs/workspace.ts";
 
 export interface RunFailure {
   readonly machine: string;
@@ -11,8 +12,8 @@ export type Started =
   | { readonly ok: false; readonly failure: RunFailure };
 
 const ADVICE: Readonly<Record<string, (machine: string) => string>> = {
-  unavailable: (machine) => `${machine} is not connected`,
-  machine_unknown: (machine) => `${machine} is no longer added here`,
+  unavailable: (machine) => workspaceT("startOn.deviceNotConnected", { machine }),
+  machine_unknown: (machine) => workspaceT("startOn.deviceNoLongerRegistered", { machine }),
 };
 
 /**
@@ -48,7 +49,7 @@ export function failureNotice(
   core: string,
 ): { readonly title: string; readonly description: string } {
   return {
-    title: "Could not open a new tab",
-    description: reconnecting ? `Reconnecting to ${core}; try again once it is back.` : failure.message,
+    title: workspaceT("startOn.openTabFailed"),
+    description: reconnecting ? workspaceT("startOn.reconnectingRetry", { core }) : failure.message,
   };
 }

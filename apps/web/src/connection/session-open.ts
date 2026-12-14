@@ -11,12 +11,13 @@ import {
 } from "@doriface/crypto";
 import { deviceKeyFor, type RelayDeps } from "./relay-deps.ts";
 import type { ConnectionSettings } from "./settings.ts";
+import { panelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 /** The host no longer knows this device (revoked, or its state was reset): retrying cannot help, pairing again can. */
 export class DeviceNotPairedError extends Error {
   override readonly name = "DeviceNotPairedError";
   constructor() {
-    super("The host does not know this device anymore. Pair it again.");
+    super(panelsRuntimeT("session-open.the-host-does-not-know-this-device-anymore"));
   }
 }
 

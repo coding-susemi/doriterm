@@ -1,6 +1,7 @@
 import { Input, cn } from "@doriface/ui";
 import { ChevronRight, Search } from "lucide-react";
 import { useId, type ComponentProps, type ReactNode } from "react";
+import { useWebT } from "../i18n/index.ts";
 
 /**
  * Settings' one scale (#2878) and one shape (#2914): every section heads, groups, spaces and lines up its rows through
@@ -193,6 +194,7 @@ export function SearchRow({
   readonly className?: string;
 } & Omit<ComponentProps<typeof Input>, "id" | "type" | "value" | "onValueChange" | "placeholder" | "className">) {
   const id = useId();
+  const t = useWebT();
   return (
     <div
       className={cn(
@@ -205,7 +207,8 @@ export function SearchRow({
         htmlFor={id}
         className="shrink-0 text-(length:--settings-row-title) leading-[1.375rem] text-muted-foreground"
       >
-        Search<span className="sr-only"> {name}</span>
+        {t("settings.search")}
+        <span className="sr-only"> {name}</span>
       </label>
       <Input
         {...field}

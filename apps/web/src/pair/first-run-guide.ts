@@ -1,3 +1,5 @@
+import { getLocale, type Locale } from "@doriface/i18n";
+import { flowsT } from "../i18n/catalogs/flows.ts";
 import { useSyncExternalStore } from "react";
 import { guardedLocalStorage, type StorageLike } from "../storage/guarded.ts";
 import { trackOnboardingStep } from "../telemetry/track.ts";
@@ -123,7 +125,7 @@ export interface GuideFacts {
 }
 
 /** The three steps in order, each done by its own event; the first one not done is current. */
-export function guideSteps(state: GuideState, facts: GuideFacts): readonly GuideStep[] {
+export function guideSteps(state: GuideState, facts: GuideFacts, locale: Locale = getLocale()): readonly GuideStep[] {
   // The list step is about the terminal this device opened, not any live one the host already had (#834). A record
   // from before #834 names none, so for it any live terminal still counts.
   const address = state.key === null ? undefined : tabAddress(state.key, facts.ids);
@@ -131,9 +133,9 @@ export function guideSteps(state: GuideState, facts: GuideFacts): readonly Guide
   const done = [true, state.opened, state.opened && facts.listVisible && listed];
   const current = done.indexOf(false);
   const labels = [
-    ["pair", "Pair this device"],
-    ["agent", "Start an agent, or open one"],
-    ["list", "See it in the agents list"],
+    ["pair", flowsT("flows.pair.pairDeviceTitle", undefined, locale)],
+    ["agent", flowsT("flows.pair.guideAgent", undefined, locale)],
+    ["list", flowsT("flows.pair.guideList", undefined, locale)],
   ] as const;
   return labels.map(([id, label], index) => ({
     id,

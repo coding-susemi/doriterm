@@ -19,6 +19,7 @@ import {
   updateTreeState,
 } from "./files-state.ts";
 import { FilesTreeBody, useMachineHome } from "./files-tree-body.tsx";
+import { usePanelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 const RAIL_MIN_WIDTH = 480;
 
@@ -54,6 +55,7 @@ export interface FilesViewProps {
 
 /** Multi-machine Files explorer: machine rail/chip, width-folded breadcrumbs, filter, and lazy tree (#3421). */
 export function FilesView({ connection, folder, on, saved, save, openPanel }: FilesViewProps) {
+  const t = usePanelsRuntimeT();
   const containerRef = useRef<HTMLDivElement>(null);
   const paneWidth = usePaneWidth(containerRef);
   const wide = paneWidth !== null && paneWidth >= RAIL_MIN_WIDTH;
@@ -199,12 +201,12 @@ export function FilesView({ connection, folder, on, saved, save, openPanel }: Fi
                   <RetryButton
                     size="sm"
                     variant="primary"
-                    label="Reconnect"
+                    label={t("files-view.reconnect")}
                     onRetry={() => retry(unavailable.machine)}
                   />
                 ) : (
-                  <Button size="sm" onClick={() => void openPanel("doriterm.devices", "Devices", {})}>
-                    Open Devices
+                  <Button size="sm" onClick={() => void openPanel("doriterm.devices", t("files-view.devices"), {})}>
+                    {t("files-view.open-devices")}
                   </Button>
                 )
               }

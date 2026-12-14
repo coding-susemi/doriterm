@@ -1,5 +1,6 @@
 import { bridgeMethod } from "./bridge.ts";
 import { pairedDeviceOf, type DesktopPairedDevice } from "./pair-bridge.ts";
+import { panelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 /** Every device this computer has stored; `unavailable` says why this app cannot ask its host at all. */
 export type DesktopDevicesAnswer =
@@ -76,12 +77,14 @@ export function desktopDevices(scope: object = globalThis): DesktopDevices | nul
   return {
     list: async () => {
       const answer = devicesAnswer(await list());
-      if (answer === undefined) throw new Error("the desktop app answered with no device list");
+      if (answer === undefined)
+        throw new Error(panelsRuntimeT("device-bridge.the-desktop-app-answered-with-no-device-list"));
       return answer;
     },
     revoke: async (id) => {
       const answer = revokeAnswer(await revoke(id));
-      if (answer === undefined) throw new Error("the desktop app answered with no revoke result");
+      if (answer === undefined)
+        throw new Error(panelsRuntimeT("device-bridge.the-desktop-app-answered-with-no-revoke-result"));
       return answer;
     },
   };

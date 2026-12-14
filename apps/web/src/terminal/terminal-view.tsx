@@ -62,12 +62,14 @@ import { usePtySize } from "./use-pty-size.ts";
 import { usePtyFitScale } from "./pty-fit-scale.ts";
 import { useCursor } from "./use-cursor.ts";
 import { useTerminalSizing } from "./use-terminal-sizing.ts";
+import { usePanelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 /** What moves a terminal's box while its grid and host size wait (grid-hold.ts). */
 const MOVES = [DIVIDER_DRAG, WINDOW_RESIZE, LAYOUT_MOVE] as const;
 
 /** One libghostty terminal attached to one hc channel; output credit returns once it is written. */
 export function TerminalView(props: TerminalViewProps) {
+  const t = usePanelsRuntimeT();
   const { connection, address, pid, live, focused, label, className, transformInput, onPort, onEnd } = props;
   const {
     closeLabel = "Close tab",
@@ -262,7 +264,7 @@ export function TerminalView(props: TerminalViewProps) {
   if (attachment.restarting) {
     return (
       <p role="status" className={cn("min-h-0 flex-1 bg-term-bg p-4 text-prose text-term-fg", className)}>
-        The program in this terminal is restarting…
+        {t("terminal-view.the-program-in-this-terminal-is-restarting")}
       </p>
     );
   }
@@ -335,8 +337,8 @@ export function TerminalView(props: TerminalViewProps) {
         <QuietBusy
           busy={attachment.opening}
           surface="terminal"
-          label="Opening terminal"
-          text="Opening…"
+          label={t("terminal-view.opening-terminal")}
+          text={t("terminal-view.opening")}
           className="absolute inset-0 z-10 bg-term-bg"
         />
         <ResizeVeil veil={veil} />

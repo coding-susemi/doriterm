@@ -29,5 +29,9 @@ class VoiceStore {
 export const voiceStore = new VoiceStore();
 
 export function useVoiceSettings(): VoiceSettings {
-  return useSyncExternalStore(voiceStore.subscribe, () => voiceStore.value);
+  return useSyncExternalStore(
+    voiceStore.subscribe,
+    () => voiceStore.value,
+    () => voiceStore.value,
+  );
 }

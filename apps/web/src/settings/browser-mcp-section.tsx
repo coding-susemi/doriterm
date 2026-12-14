@@ -1,3 +1,4 @@
+import { useSettingsExtraT } from "../i18n/catalogs/settings-extra.ts";
 import { Button } from "@doriface/ui";
 import { useEffect, useRef, useState } from "react";
 import { listBrowserMcpTerminals, openBrowserMcp } from "../connection/browser-mcp.ts";
@@ -12,9 +13,10 @@ export function browserMcpOffered(place: { readonly joinedBrowser: boolean; read
 }
 
 export function BrowserMcpSection() {
+  const st = useSettingsExtraT();
   const active = useRef<AbortController | null>(null);
   const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState("Pair this browser with a host, then list its terminals.");
+  const [status, setStatus] = useState(st("browser-mcp-section.pair-this-browser-with-a-host-then"));
   const [terminals, setTerminals] = useState<readonly string[]>([]);
   useEffect(() => () => active.current?.abort(), []);
 
@@ -26,18 +28,25 @@ export function BrowserMcpSection() {
     const settings = connectionStore.settings;
     setTerminals([]);
     setBusy(true);
-    setStatus(`Connecting to ${settings.hostName || "the paired host"}…`);
+    setStatus(
+      st("browser-mcp-section.connecting-to", {
+        value1: settings.hostName || st("browser-mcp-section.the-paired-host"),
+      }),
+    );
     try {
       const link = await openBrowserMcp(settings, signal);
       const addresses = await listBrowserMcpTerminals(link, signal);
       if (controller.signal.aborted) return;
       setTerminals(addresses);
-      setStatus(`${addresses.length} terminals on ${settings.hostName || "the paired host"}. Disconnected.`);
+      setStatus(
+        st("browser-mcp-section.terminals-on-disconnected", {
+          length: addresses.length,
+          value2: settings.hostName || st("browser-mcp-section.the-paired-host"),
+        }),
+      );
     } catch {
       if (!controller.signal.aborted) {
-        setStatus(
-          "Could not list terminals. Check that the host is online, MCP is on, and this browser is still paired.",
-        );
+        setStatus(st("browser-mcp-section.could-not-list-terminals-check-that-the"));
       }
     } finally {
       active.current = null;
@@ -48,7 +57,7 @@ export function BrowserMcpSection() {
   return (
     <div className="flex flex-col items-start gap-2">
       <Button size="sm" disabled={busy} onClick={() => void list()}>
-        List terminals via MCP
+        {st("browser-mcp-section.list-terminals-via-mcp")}
       </Button>
       <p role="status" className="text-prose text-muted-foreground">
         {status}

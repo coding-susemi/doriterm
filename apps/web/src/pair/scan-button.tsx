@@ -1,3 +1,5 @@
+import { getLocale, type Locale } from "@doriface/i18n";
+import { flowsT, useFlowsT } from "../i18n/catalogs/flows.ts";
 import { Button, Notice } from "@doriface/ui";
 import { Camera } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -9,14 +11,16 @@ interface ScanFailureNotice {
   readonly body: string;
 }
 
-function noticeOf(cause: unknown): ScanFailureNotice {
+function noticeOf(cause: unknown, locale: Locale = getLocale()): ScanFailureNotice {
   if (cause instanceof ScanError) {
-    if (cause.failure === "timeout") return { title: "No QR code was read", body: cause.message };
-    if (cause.failure === "unsupported") return { title: "This browser cannot scan codes", body: cause.message };
-    return { title: "The camera could not read the code", body: cause.message };
+    if (cause.failure === "timeout")
+      return { title: flowsT("flows.pair.noQr", undefined, locale), body: cause.message };
+    if (cause.failure === "unsupported")
+      return { title: flowsT("flows.pair.noQrSupport", undefined, locale), body: cause.message };
+    return { title: flowsT("flows.pair.qrCameraFailure", undefined, locale), body: cause.message };
   }
   return {
-    title: "The camera did not start",
+    title: flowsT("flows.pair.qrCameraStartFailure", undefined, locale),
     body: cause instanceof Error ? cause.message : String(cause),
   };
 }
@@ -31,6 +35,7 @@ function isStopped(cause: unknown, signal: AbortSignal): boolean {
  */
 export function ScanButton({ onText }: { readonly onText: (text: string) => void }) {
   const [open, setOpen] = useState(false);
+  const t = useFlowsT();
   const [failure, setFailure] = useState<ScanFailureNotice | null>(null);
   const video = useRef<HTMLVideoElement | null>(null);
   const deliver = useRef(onText);
@@ -81,7 +86,7 @@ export function ScanButton({ onText }: { readonly onText: (text: string) => void
           }}
         >
           <Camera aria-hidden className="size-4" />
-          Scan the QR code
+          {t("flows.pair.scanQr")}
         </Button>
       </div>
     );
@@ -92,14 +97,14 @@ export function ScanButton({ onText }: { readonly onText: (text: string) => void
         ref={video}
         muted
         playsInline
-        aria-label="Camera preview, looking for the host's QR code"
+        aria-label={t("flows.pair.cameraPreview")}
         className="aspect-square w-full rounded-xl bg-black object-cover"
       />
       <p role="status" className="text-center text-prose text-muted-foreground">
-        Point the camera at the host&apos;s QR code.
+        {t("flows.pair.aimCamera")}
       </p>
       <Button variant="ghost" onClick={stop}>
-        Stop scanning
+        {t("flows.pair.stopScanning")}
       </Button>
     </div>
   );

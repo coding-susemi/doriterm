@@ -22,6 +22,7 @@
     "@doriface/client": "workspace:*",
     "@doriface/crypto": "workspace:*",
     "@doriface/ghostty-wasm": "workspace:*",
+    "@doriface/i18n": "workspace:*",
     "@doriface/mesh": "workspace:*",
     "@doriface/protocol": "workspace:*",
     "@doriface/relay-client": "workspace:*",

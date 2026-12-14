@@ -1,3 +1,4 @@
+import { devicesKeysT as t } from "../i18n/catalogs/devices-keys.ts";
 import { base64urlEncode } from "@doriface/crypto";
 import { ed25519, x25519 } from "@noble/curves/ed25519.js";
 import type { KeyValueStore } from "../storage/idb.ts";
@@ -63,8 +64,8 @@ export async function slotAuthority(storage: KeyValueStore, keys: KeyValueStore,
   const generation =
     record.memberships.find((held) => held.keySlot === slot)?.generation ??
     record.slots.flatMap((claim) => (claim.slot === slot && claim.phase === "enrolling" ? [claim.generation] : []))[0];
-  if (retiring(record, slot)) refuse("This mesh identity is being removed from this browser.");
-  if (generation === undefined && slot !== DEFAULT_SLOT) refuse("This mesh identity is not enrolled on this browser.");
+  if (retiring(record, slot)) refuse(t("mesh.beingRemoved"));
+  if (generation === undefined && slot !== DEFAULT_SLOT) refuse(t("mesh.notEnrolled"));
   const stored = async (name: KeyName) => publicOf(name, await keys.get(name));
   const current = async (loaded: PublicHalves): Promise<boolean> => {
     const names = KEY_NAMES.filter((name) => loaded[name] !== undefined);
@@ -75,14 +76,13 @@ export async function slotAuthority(storage: KeyValueStore, keys: KeyValueStore,
     current,
     check: async (name, publicKey) => {
       const now = await storedRecord(storage);
-      if (retiring(now, slot)) refuse("This mesh identity is being removed from this browser.");
+      if (retiring(now, slot)) refuse(t("mesh.beingRemoved"));
       const entry = generation === undefined ? undefined : entryAt(now, slot, generation);
-      if (generation !== undefined && entry === undefined)
-        refuse("This mesh identity was left or replaced on this browser.");
+      if (generation !== undefined && entry === undefined) refuse(t("mesh.leftOrReplaced"));
       const recorded = entry?.[RECORDED[name]];
       const mine = base64urlEncode(publicKey);
       if ((await stored(name)) !== mine || (recorded !== undefined && recorded !== mine)) {
-        refuse("This key is not this browser's key for that mesh any more.");
+        refuse(t("mesh.oldKey"));
       }
     },
     bind: async (loaded) => {
@@ -94,15 +94,13 @@ export async function slotAuthority(storage: KeyValueStore, keys: KeyValueStore,
       // Already recorded, and the same keys: nothing to write. Any other key at this generation is refused.
       const settled = (entry: { readonly signPub?: string | undefined; readonly devicePub?: string | undefined }) =>
         pubs.every(([field, pub]) => {
-          if (entry[field] !== undefined && entry[field] !== pub)
-            refuse("This key is not this browser's key for that mesh.");
+          if (entry[field] !== undefined && entry[field] !== pub) refuse(t("mesh.differentKey"));
           return entry[field] === pub;
         });
       const seen = entryAt(await storedRecord(storage), slot, generation);
       if (seen !== undefined && settled(seen)) return;
       await changeRecord(storage, (now) => {
-        const entry =
-          entryAt(now, slot, generation) ?? refuse("This mesh identity was left or replaced on this browser.");
+        const entry = entryAt(now, slot, generation) ?? refuse(t("mesh.leftOrReplaced"));
         settled(entry);
         const next = Object.fromEntries(pubs);
         const memberships = now.memberships.map((held) => (held === entry ? { ...held, ...next } : held));

@@ -34,6 +34,7 @@ import {
 } from "./visibility-watch.ts";
 import { resumeOnWake, unprovenLinks } from "./wake.ts";
 import { WakeProbe, type WakeProbing } from "./wake-probe.ts";
+import { panelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 /** How a live link ended: the close code its socket gave, and whether this client closed it itself (a wake check). */
 export interface LinkDrop {
@@ -345,7 +346,7 @@ export class ConnectionStore {
       }
       const closedFor = this.#closedFor;
       this.#closedFor = null;
-      const reason = error ?? closedFor ?? new Error("the host closed the connection");
+      const reason = error ?? closedFor ?? new Error(panelsRuntimeT("store.the-host-closed-the-connection"));
       const drop = { code: closeCodeOf(error), byClient: closedFor !== null };
       this.#retry(reason, this.#stable ? 0 : attempt + 1, drop);
     });
@@ -421,7 +422,7 @@ export class ConnectionStore {
     const delay = this.#delayFor(attempt, false);
     this.#set({
       phase: "failed",
-      error: new Error("No network. Reconnects when the network is back."),
+      error: new Error(panelsRuntimeT("store.no-network-reconnects-when-the-network-is-back")),
       retryInMs: delay,
       retryAt: Date.now() + delay,
       stale: this.#stale,
@@ -529,7 +530,7 @@ export class ConnectionStore {
     const delay = this.#delayFor(attempt, hostOffline);
     this.#set({
       phase: "failed",
-      error: settling ? new Error("Settling: waiting for this machine to learn this browser's membership.") : error,
+      error: settling ? new Error(panelsRuntimeT("store.settling-waiting-for-this-machine-to-learn-this")) : error,
       ...(settling ? { settling: true } : {}),
       retryInMs: delay,
       retryAt: Date.now() + delay,

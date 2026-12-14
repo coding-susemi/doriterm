@@ -9,6 +9,7 @@ import { connectionStore } from "../connection/store.ts";
 import { useActionHandler } from "../keys/dispatcher.ts";
 import { ShortcutsHelp } from "../keys/shortcuts-dialog.tsx";
 import type { Axis } from "@doriface/protocol/layout";
+import { useWorkspaceT, workspaceT } from "../i18n/catalogs/workspace.ts";
 import { closesTab, type TerminalEnd } from "../terminal/terminal-end.ts";
 import { CloseTabDialog } from "./close-tab-dialog.tsx";
 import { stillClosing } from "./close-set.ts";
@@ -97,6 +98,7 @@ export function Workspace({ connection }: WorkspaceProps) {
 const readKey = (machine: string | null): string => (machine === null ? "local" : `machine:${machine}`);
 
 function WorkspaceScreen({ connection }: WorkspaceProps) {
+  const tWorkspace = useWorkspaceT();
   const fed = useTerminals(connection);
   useForgetEndedNotes(TERMINAL_NOTES, fed.loaded, fed.terminals);
   const {
@@ -127,7 +129,7 @@ function WorkspaceScreen({ connection }: WorkspaceProps) {
           type: "error",
           ...orderNotSaved(cause),
           actionProps: {
-            children: "Retry",
+            children: workspaceT("workspace.retry"),
             onClick: () => {
               toasts.close(id);
               void move(core, to);
@@ -142,7 +144,8 @@ function WorkspaceScreen({ connection }: WorkspaceProps) {
   // A write the link dropped under is made again once it is back (use-layout.ts), so only a write refused on a live link
   // says it failed.
   const failed = useCallback(
-    (message: string) => toasts.add({ type: "error", title: "The layout was not saved", description: message }),
+    (message: string) =>
+      toasts.add({ type: "error", title: tWorkspace("workspace.layoutNotSaved"), description: message }),
     [toasts],
   );
   // Only whether the session is up: a state change that leaves it so (a round trip measured) draws nothing here (#2607).
@@ -155,8 +158,8 @@ function WorkspaceScreen({ connection }: WorkspaceProps) {
     (message: string) =>
       toasts.add({
         type: "error",
-        title: "The tab selection was not saved",
-        description: `${message.replace(/\.$/, "")}. This window keeps it until it reloads.`,
+        title: tWorkspace("workspace.tabSelectionNotSaved"),
+        description: tWorkspace("workspace.unsavedChangesKeptUntilReload", { value: message.replace(/\.$/, "") }),
       }),
     [toasts],
   );
@@ -232,11 +235,11 @@ function WorkspaceScreen({ connection }: WorkspaceProps) {
     (reason: DropReason) =>
       toasts.add({
         type: "error",
-        title: "What you typed was not sent",
+        title: tWorkspace("workspace.terminalInputNotSent"),
         description:
           reason === "failed"
-            ? "The new terminal did not start, so the keys typed for it went nowhere."
-            : "The new terminal took too long to open, so the keys typed for it were dropped.",
+            ? tWorkspace("workspace.terminalStartFailedInputLost")
+            : tWorkspace("workspace.terminalStartTimedOutInputDiscarded"),
       }),
     [toasts],
   );
@@ -383,7 +386,11 @@ function WorkspaceScreen({ connection }: WorkspaceProps) {
       const labels = { [PIN_LABEL]: pinned ? "1" : "" };
       connection.call("terminal.label", { terminal: address, labels }).catch((error: unknown) => {
         const reason = error instanceof Error ? error.message : String(error);
-        toasts.add({ type: "error", title: pinned ? "Could not pin it" : "Could not unpin it", description: reason });
+        toasts.add({
+          type: "error",
+          title: pinned ? tWorkspace("workspace.pinFailed") : tWorkspace("workspace.unpinFailed"),
+          description: reason,
+        });
       });
     },
     [connection, toasts],
@@ -655,7 +662,7 @@ function WorkspaceScreen({ connection }: WorkspaceProps) {
                 <textarea
                   ref={typeAhead.catcher}
                   {...CATCHER_ATTRIBUTES}
-                  aria-label="New terminal starting: what you type goes to it"
+                  aria-label={tWorkspace("workspace.terminalStartingInputAria")}
                   tabIndex={-1}
                   className="sr-only"
                   autoCapitalize="off"

@@ -1,12 +1,15 @@
+import { settingsExtraT, useSettingsExtraT } from "../i18n/catalogs/settings-extra.ts";
 import { Input, SegmentedControl, SettingRow } from "@doriface/ui";
 import { useState } from "react";
 import { type ConnectionMode, type ConnectionSettings, DEV_BUILD } from "../connection/settings.ts";
 import { connectionStore } from "../connection/store.ts";
 
-const MODES = [
-  { value: "relay", label: "Relay" },
-  { value: "loopback", label: "Loopback dev" },
-] as const;
+function getModes() {
+  return [
+    { value: "relay", label: settingsExtraT("connection-section.relay") },
+    { value: "loopback", label: settingsExtraT("connection-section.loopback-dev") },
+  ] as const;
+}
 
 type TextField = "loopbackUrl" | "token";
 
@@ -58,6 +61,7 @@ export function useConnectionForm(store: ConnectionFormStore = connectionStore):
  * and a dev build reads another relay and a direct address only from saved settings (`doriface.connection`).
  */
 export function ConnectionSection() {
+  const st = useSettingsExtraT();
   const form = useConnectionForm();
   const { draft } = form;
   const row = (id: TextField, title: string, description: string, secret = false) => (
@@ -89,8 +93,8 @@ export function ConnectionSection() {
 
   const relay = (
     <SettingRow
-      title="Relay"
-      description="Works from anywhere and only forwards encrypted traffic."
+      title={st("connection-section.relay")}
+      description={st("connection-section.works-from-anywhere-and-only-forwards-encrypted")}
       control={<span className="font-mono text-prose text-muted-foreground">{relayHost(draft.relayUrl)}</span>}
     />
   );
@@ -100,8 +104,17 @@ export function ConnectionSection() {
       relay
     ) : (
       <>
-        {row("loopbackUrl", "Gateway", "The /v1/hc address doriface-host prints.")}
-        {row("token", "Token", "Printed by doriface-host --print-token.", true)}
+        {row(
+          "loopbackUrl",
+          st("connection-section.gateway"),
+          st("connection-section.the-v1-hc-address-doriface-host-prints"),
+        )}
+        {row(
+          "token",
+          st("connection-section.token"),
+          st("connection-section.printed-by-doriface-host-print-token"),
+          true,
+        )}
       </>
     );
   }
@@ -109,16 +122,16 @@ export function ConnectionSection() {
   return (
     <>
       <SettingRow
-        title="Connect through"
+        title={st("connection-section.connect-through")}
         description={
           draft.mode === "relay"
-            ? "The relay works from anywhere and only forwards encrypted traffic."
-            : "Talks to doriface-host on this machine in plain text. For development only."
+            ? st("connection-section.the-relay-works-from-anywhere-and-only")
+            : st("connection-section.talks-to-doriface-host-on-this-machine")
         }
         control={
           <SegmentedControl<ConnectionMode>
-            label="Connect through"
-            options={MODES}
+            label={st("connection-section.connect-through")}
+            options={getModes()}
             value={draft.mode}
             onValueChange={(mode) => form.commit("mode", mode)}
           />
@@ -128,8 +141,17 @@ export function ConnectionSection() {
         relay
       ) : (
         <>
-          {row("loopbackUrl", "Gateway", "The /v1/hc address doriface-host prints.")}
-          {row("token", "Token", "Printed by doriface-host --print-token.", true)}
+          {row(
+            "loopbackUrl",
+            st("connection-section.gateway"),
+            st("connection-section.the-v1-hc-address-doriface-host-prints"),
+          )}
+          {row(
+            "token",
+            st("connection-section.token"),
+            st("connection-section.printed-by-doriface-host-print-token"),
+            true,
+          )}
         </>
       )}
     </>

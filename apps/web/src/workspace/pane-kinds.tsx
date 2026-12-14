@@ -21,6 +21,7 @@ import { BrowserPane } from "../browser/browser-pane.tsx";
 import { shownAddress } from "../browser/browser-bridge.ts";
 import type { PaneGrant } from "../browser/use-agent-grant.ts";
 import type { BrowserEndpoint } from "@doriface/protocol/panels";
+import { workspaceT } from "../i18n/catalogs/workspace.ts";
 import { CHANGES_MOD } from "../changes/changes-kind.ts";
 import { DiffPane } from "../changes/diff-pane.tsx";
 import { DevicesHub } from "../devices/devices-hub.tsx";
@@ -124,17 +125,17 @@ const diff: PaneKind = {
   id: "diff",
   icon: GitBranch,
   draws: (mod, props) => mod === CHANGES_MOD && text(props, "folder") !== null,
-  title: (_mod, props) => text(props, "path") ?? "Changes",
+  title: (_mod, props) => text(props, "path") ?? workspaceT("paneKinds.changes"),
   body: (ctx) => {
     const folder = text(ctx.props, "folder") ?? "";
     const path = text(ctx.props, "path");
     if (path === null)
       return (
         <section
-          aria-label="Changes panel"
+          aria-label={workspaceT("paneKinds.changesPanel")}
           className="flex min-h-0 min-w-0 flex-1 items-center justify-center p-4 text-sm text-muted-foreground"
         >
-          <p>Pick a file in Changes to see its diff.</p>
+          <p>{workspaceT("paneKinds.selectFileToViewDiff")}</p>
         </section>
       );
     return (
@@ -159,7 +160,7 @@ const files: PaneKind = {
   id: "files",
   icon: FolderOpen,
   draws: (mod, props) => mod === PANEL_MODS.files && readFilesState(props) !== null,
-  title: (_mod, props) => fileName((text(props, "folder") ?? "").replace(/\/+$/, "")) || "Files",
+  title: (_mod, props) => fileName((text(props, "folder") ?? "").replace(/\/+$/, "")) || workspaceT("paneKinds.files"),
   body: (ctx) => {
     const saved = readFilesState(ctx.props) ?? undefined;
     const folder = saved?.folder ?? "";
@@ -182,7 +183,7 @@ const browser: PaneKind = {
   id: "browser",
   icon: Globe,
   draws: (mod, props) => mod === BROWSER_MOD && text(props, "url") !== null,
-  title: (_mod, props) => shownAddress(text(props, "url") ?? "") || "New page",
+  title: (_mod, props) => shownAddress(text(props, "url") ?? "") || workspaceT("paneKinds.newPage"),
   body: (ctx) => (
     <BrowserPane
       id={`${ctx.tab}/${ctx.pane}`}
@@ -203,7 +204,7 @@ const devices: PaneKind = {
   id: "devices",
   icon: MonitorSmartphone,
   draws: (mod) => mod === DEVICES_MOD,
-  title: () => "Devices",
+  title: () => workspaceT("newTabMenu.devicesTab"),
   body: (ctx) => <DevicesHub heading={!ctx.titled} />,
 };
 
@@ -211,7 +212,7 @@ const sessions: PaneKind = {
   id: "sessions",
   icon: History,
   draws: (mod) => mod === PANEL_MODS.sessions,
-  title: () => "Sessions",
+  title: () => workspaceT("newTabMenu.sessionsTab"),
   body: (ctx) => (
     <SessionsPanel
       connection={ctx.connection}
@@ -233,18 +234,15 @@ const awayTerminal: PaneKind = {
   id: "away-terminal",
   icon: SquareTerminal,
   draws: (mod) => mod === REMOTE_TERMINAL_MOD,
-  title: () => "Terminal",
+  title: () => workspaceT("newTabMenu.terminalTab"),
   body: (ctx) => (
     <section
-      aria-label="Terminal on another machine"
+      aria-label={workspaceT("paneKinds.terminalOnAnotherDevice")}
       className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-3 p-4 text-center text-sm text-muted-foreground"
     >
-      <p className="max-w-measure">
-        This terminal runs on a machine this computer has not added. It keeps running there; add that machine in
-        Settings to use it here.
-      </p>
+      <p className="max-w-measure">{workspaceT("paneKinds.terminalDeviceNotAdded")}</p>
       <Button size="sm" onClick={() => ctx.actions.closePanel(ctx.tab, ctx.pane)}>
-        Close panel
+        {workspaceT("paneKinds.closePanel")}
       </Button>
     </section>
   ),
@@ -258,16 +256,16 @@ const unknown: PaneKind = {
   title: (mod) => (mod.startsWith("doriterm.") ? mod.slice("doriterm.".length) : mod),
   body: (ctx) => (
     <section
-      aria-label={`${ctx.mod} panel`}
+      aria-label={workspaceT("paneKinds.panelLabel", { panel: ctx.mod })}
       className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-3 p-4 text-center text-sm text-muted-foreground"
     >
       <p className="max-w-measure">
         {ctx.mod.startsWith("doriterm.")
-          ? `This version of Doriterm can't show the ${ctx.mod.slice("doriterm.".length)} panel. Update Doriterm, or open it on another device.`
-          : `herdr-app's ${ctx.mod} panel opens in herdr-app.`}
+          ? workspaceT("paneKinds.panelRequiresUpdate", { panel: ctx.mod.slice("doriterm.".length) })
+          : workspaceT("paneKinds.panelOpensInHerdrApp", { panel: ctx.mod })}
       </p>
       <Button size="sm" onClick={() => ctx.actions.closePanel(ctx.tab, ctx.pane)}>
-        Close panel
+        {workspaceT("paneKinds.closePanel")}
       </Button>
     </section>
   ),

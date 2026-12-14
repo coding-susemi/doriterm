@@ -1,6 +1,7 @@
 import { ed25519 } from "@noble/curves/ed25519.js";
 import { base64urlEncode, generateKeyPair } from "@doriface/crypto";
 import { refusesToClone, type KeyValueStore } from "../storage/idb.ts";
+import { panelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 export interface CardKey {
   readonly publicKey: Uint8Array;
@@ -29,7 +30,7 @@ function usable(stored: Stored, subtle: SubtleCrypto | null): CardKey {
       sign: async (message) => ed25519.sign(message, stored.privateKey),
     };
   }
-  if (subtle === null) throw new Error("The saved card key needs WebCrypto Ed25519.");
+  if (subtle === null) throw new Error(panelsRuntimeT("card-key.the-saved-card-key-needs-webcrypto-ed25519"));
   return {
     kind: "webcrypto",
     publicKey: stored.publicKey,

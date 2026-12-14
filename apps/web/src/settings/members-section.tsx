@@ -1,3 +1,4 @@
+import { settingsExtraT, useSettingsExtraT } from "../i18n/catalogs/settings-extra.ts";
 import { Button, Notice, SettingRow, TechnicalDetails, cn } from "@doriface/ui";
 import { Monitor, Server } from "lucide-react";
 import type { ReactNode } from "react";
@@ -6,13 +7,15 @@ import { connectionStore, useConnectionSettings, useMeshMembers } from "../conne
 import { RetryButton } from "../workspace/retry-button.tsx";
 import { showMachine } from "../mesh/membership-state.ts";
 
-const WORDS: Readonly<Record<MemberEntry["state"]["phase"], string>> = {
-  open: "Connected",
-  connecting: "Connecting",
-  unconfigured: "Not set up",
-  "host-failed": "Did not start",
-  failed: "Offline",
-};
+function getWords(): Readonly<Record<MemberEntry["state"]["phase"], string>> {
+  return {
+    open: settingsExtraT("members-section.connected"),
+    connecting: settingsExtraT("members-section.connecting"),
+    unconfigured: settingsExtraT("members-section.not-set-up"),
+    "host-failed": settingsExtraT("members-section.did-not-start"),
+    failed: settingsExtraT("members-section.offline"),
+  };
+}
 
 const PROBLEMS = new Set(["failed", "host-failed"]);
 
@@ -61,7 +64,7 @@ function stateLine(entry: MemberEntry): ReactNode {
   const problem = PROBLEMS.has(state.phase);
   return (
     <>
-      <span className={cn(problem && "text-status-blocked-text")}>{WORDS[state.phase]}</span>
+      <span className={cn(problem && "text-status-blocked-text")}>{getWords()[state.phase]}</span>
       {state.phase === "failed" ? (
         <TechnicalDetails details={state.error.message} label={entry.target.hostName || entry.target.hostId} />
       ) : null}
@@ -80,9 +83,10 @@ export function MemberConnections({
   readonly members: readonly MemberEntry[];
   readonly selectedHostId: string;
 }) {
+  const st = useSettingsExtraT();
   return (
     // Named so a screen reader can tell this list from the Machines list under it (#1170).
-    <ul aria-label="Connections" className="flex flex-col divide-y divide-border">
+    <ul aria-label={st("members-section.connections")} className="flex flex-col divide-y divide-border">
       {members.map((entry) => {
         const action = rowAction(entry, selectedHostId);
         return (
@@ -109,7 +113,7 @@ export function MemberConnections({
                       void showMachine(entry.target.hostId);
                     }}
                   >
-                    Switch to this machine
+                    {st("members-section.switch-to-this-machine")}
                   </Button>
                 )
               }
@@ -129,6 +133,7 @@ export function MemberConnections({
  * everything about it.
  */
 export function MembersSection() {
+  const st = useSettingsExtraT();
   const members = useMeshMembers();
   const selectedHostId = useConnectionSettings().hostId;
   const summary = summarizeMembers(members);
@@ -137,8 +142,8 @@ export function MembersSection() {
     <div className="flex flex-col gap-3">
       <MemberConnections members={members} selectedHostId={selectedHostId} />
       {summary.open === summary.total ? null : (
-        <Notice tone="info" title="One machine down is one machine down">
-          Each machine has its own connection, so the others stay usable while one is away.
+        <Notice tone="info" title={st("members-section.one-machine-down-is-one-machine-down")}>
+          {st("members-section.each-machine-has-its-own-connection-so")}
         </Notice>
       )}
     </div>

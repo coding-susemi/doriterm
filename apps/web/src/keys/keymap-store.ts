@@ -1,3 +1,4 @@
+import { devicesKeysT as t } from "../i18n/catalogs/devices-keys.ts";
 import { useSyncExternalStore } from "react";
 import { deviceStore, memoryStore, type KeyValueStore } from "../storage/idb.ts";
 import { checkBinding, NO_OVERRIDES, type Overrides } from "./keymap.ts";
@@ -9,7 +10,7 @@ export const KEYMAP_VERSION = 2;
 /** The stored keymap is a newer build's: this one reads its defaults and writes nothing. */
 export class NewerKeymapError extends Error {
   constructor() {
-    super("The keymap was saved by a newer version of Doriterm; it is left as it is.");
+    super(t("keys.newerKeymap"));
     this.name = "NewerKeymapError";
   }
 }
@@ -135,9 +136,17 @@ export class KeymapStore {
 export const keymapStore = new KeymapStore(typeof indexedDB === "undefined" ? memoryStore() : deviceStore);
 
 export function useOverrides(store: KeymapStore = keymapStore): Overrides {
-  return useSyncExternalStore(store.subscribe, () => store.overrides);
+  return useSyncExternalStore(
+    store.subscribe,
+    () => store.overrides,
+    () => store.overrides,
+  );
 }
 
 export function useKeymapError(store: KeymapStore = keymapStore): Error | null {
-  return useSyncExternalStore(store.subscribe, () => store.error);
+  return useSyncExternalStore(
+    store.subscribe,
+    () => store.error,
+    () => store.error,
+  );
 }

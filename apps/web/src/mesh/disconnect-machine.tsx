@@ -1,8 +1,9 @@
+import { devicesKeysT, useDevicesKeysT } from "../i18n/catalogs/devices-keys.ts";
 import { Button, Dialog, Notice, Skeleton } from "@doriface/ui";
 import { useEffect, useState } from "react";
 import type { MeshRevoke, RevokeRef } from "../desktop/mesh-revoke.ts";
 
-export const disconnectLabel = (name: string): string => `Disconnect ${name}\u2026`;
+export const disconnectLabel = (name: string): string => devicesKeysT("devices.disconnectNamed", { name });
 
 type Step =
   | { readonly kind: "previewing" }
@@ -33,6 +34,7 @@ export interface DisconnectMachineDialogProps {
  * the default, and Disconnect writes exactly that plan. A refusal stays in the question, in the host's words.
  */
 export function DisconnectMachineDialog({ name, member, revoke, onClose, onDone }: DisconnectMachineDialogProps) {
+  const t = useDevicesKeysT();
   const ref = member ?? name;
   const [step, setStep] = useState<Step>({ kind: "previewing" });
   useEffect(() => {
@@ -74,12 +76,12 @@ export function DisconnectMachineDialog({ name, member, revoke, onClose, onDone 
         // A revoke on its way cannot be taken back: the question stays until the host answers.
         if (!open && step.kind !== "writing") onClose();
       }}
-      title={`Disconnect ${name}?`}
-      description={`${name} leaves this mesh at once and can't reconnect until it's paired again.`}
+      title={t("mesh.disconnectQuestion", { name })}
+      description={t("mesh.disconnectDescription", { name })}
       actions={
         <>
           <Button variant="ghost" onClick={onClose} disabled={step.kind === "writing"}>
-            Cancel
+            {t("mesh.cancel")}
           </Button>
           <Button
             variant="destructive"
@@ -87,7 +89,7 @@ export function DisconnectMachineDialog({ name, member, revoke, onClose, onDone 
             disabled={plan === undefined}
             onClick={submit}
           >
-            Disconnect
+            {t("mesh.disconnect")}
           </Button>
         </>
       }
@@ -95,11 +97,11 @@ export function DisconnectMachineDialog({ name, member, revoke, onClose, onDone 
       {step.kind === "previewing" ? <Skeleton className="h-5 w-2/3 rounded-md" /> : null}
       {leaving.length === 0 ? null : (
         <p data-disconnect-also className="text-prose text-muted-foreground">
-          {`Also leaving with it: ${leaving.join(", ")}.`}
+          {t("mesh.disconnectAlso", { names: leaving.join(", ") })}
         </p>
       )}
       {step.kind === "refused" ? (
-        <Notice tone="error" title={`${name} was not disconnected`}>
+        <Notice tone="error" title={t("mesh.disconnectFailed", { name })}>
           {step.reason}
         </Notice>
       ) : null}
@@ -117,6 +119,7 @@ export interface DisconnectMachineButtonProps {
 
 /** Disconnect… on a mesh member's row, online or offline, with its own confirmation; its accessible name names it. */
 export function DisconnectMachineButton({ name, member, revoke, onDone, size = "sm" }: DisconnectMachineButtonProps) {
+  const t = useDevicesKeysT();
   const [asking, setAsking] = useState(false);
   return (
     <>
@@ -124,10 +127,10 @@ export function DisconnectMachineButton({ name, member, revoke, onDone, size = "
         variant="ghost"
         size={size}
         className="text-destructive"
-        aria-label={disconnectLabel(name)}
+        aria-label={t("devices.disconnectNamed", { name })}
         onClick={() => setAsking(true)}
       >
-        Disconnect…
+        {t("devices.disconnectMore")}
       </Button>
       <DisconnectMachineDialog
         name={asking ? name : null}

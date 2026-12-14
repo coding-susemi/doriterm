@@ -8,6 +8,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
+import { useWorkspaceT, workspaceT } from "../i18n/catalogs/workspace.ts";
 import { useActionKeys } from "../keys/use-action-keys.ts";
 
 /** What every pane does in its tab, whatever it shows: the frame's header and keys call these. */
@@ -37,21 +38,21 @@ const PaneButtons = memo(function PaneButtons({
   return (
     <span className="ml-auto flex shrink-0 items-center">
       <IconButton
-        label="Split right"
+        label={workspaceT("paneFrame.splitPaneRight")}
         icon={<Columns2 />}
         className={small}
         {...(right === undefined ? {} : { keys: right })}
         onClick={() => onSplit("row")}
       />
       <IconButton
-        label="Split down"
+        label={workspaceT("paneFrame.splitPaneDown")}
         icon={<Rows2 />}
         className={small}
         {...(down === undefined ? {} : { keys: down })}
         onClick={() => onSplit("column")}
       />
       <IconButton
-        label={zoomed ? "Show every pane" : "Zoom pane"}
+        label={zoomed ? workspaceT("paneFrame.showAllPanes") : workspaceT("paneFrame.maximizePane")}
         icon={zoomed ? <Minimize2 /> : <Maximize2 />}
         className={small}
         pressed={zoomed}
@@ -59,7 +60,7 @@ const PaneButtons = memo(function PaneButtons({
         onClick={onZoom}
       />
       <IconButton
-        label="Close pane"
+        label={workspaceT("paneFrame.closePane")}
         icon={<X />}
         className={small}
         {...(close === undefined ? {} : { keys: close })}
@@ -104,6 +105,7 @@ export interface PaneFrameProps extends PaneFrameActions {
  * title, the drag grip and Split right, Split down, Zoom and Close. The kind draws only its body.
  */
 export function PaneFrame(props: PaneFrameProps) {
+  const tWorkspace = useWorkspaceT();
   const { kind, title, icon, focused, split, label, zoomed, onSplit, onZoom, onClose, onGrab, children } = props;
   const driver = props.driver ?? null;
   const header = (
@@ -125,10 +127,10 @@ export function PaneFrame(props: PaneFrameProps) {
       </h2>
       {driver === null ? null : (
         <span role="status" data-slot="pane-driver" className="flex min-w-0 items-center gap-1.5">
-          <Badge tone="working">Agent</Badge>
-          <span className="min-w-0 truncate">{`${driver.name} is driving this pane`}</span>
+          <Badge tone="working">{tWorkspace("paneFrame.agent")}</Badge>
+          <span className="min-w-0 truncate">{tWorkspace("paneFrame.paneControlledBy", { name: driver.name })}</span>
           <Button size="sm" variant="ghost" className="h-6 px-1.5 text-xs" onClick={driver.onTakeBack}>
-            Take back
+            {tWorkspace("paneFrame.reclaimPaneControl")}
           </Button>
         </span>
       )}

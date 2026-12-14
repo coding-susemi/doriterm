@@ -1,4 +1,5 @@
 import type { MouseEvent } from "react";
+import { useWorkspaceT } from "../i18n/catalogs/workspace.ts";
 import { focusInPlace, terminalInput } from "./focus-targets.ts";
 
 const LINK =
@@ -11,13 +12,14 @@ function jump(event: MouseEvent<HTMLAnchorElement>, go: () => void): void {
 
 /** The first Tab stops on the page: jump past the sidebar into the terminal, or to the sidebar lists. */
 export function SkipLinks({ onSidebar }: { readonly onSidebar: () => void }) {
+  const tWorkspace = useWorkspaceT();
   return (
     <>
       <a href="#terminal" className={LINK} onClick={(event) => jump(event, () => focusInPlace(terminalInput()))}>
-        Skip to terminal
+        {tWorkspace("skipLinks.skipToTerminal")}
       </a>
       <a href="#sidebar" className={LINK} onClick={(event) => jump(event, onSidebar)}>
-        Skip to sidebar
+        {tWorkspace("skipLinks.skipToSidebar")}
       </a>
     </>
   );

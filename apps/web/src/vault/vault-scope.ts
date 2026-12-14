@@ -6,6 +6,7 @@ import { memberCards } from "../mesh/bundle-view.ts";
 import type { MeshContext } from "../mesh/mesh-context.ts";
 import type { VaultScope } from "./mesh-vault.ts";
 import type { VaultReplica } from "./vault-sync.ts";
+import { panelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 const replicaOn = (connection: HcConnection, on: string | null): VaultReplica => ({
   on,
@@ -19,7 +20,8 @@ const replicaOn = (connection: HcConnection, on: string | null): VaultReplica =>
 
 /** The connected core and every machine it has a live line to: each keeps its own copy of the vault document. */
 async function replicasOver(state: ConnectionState): Promise<readonly VaultReplica[]> {
-  if (state.phase !== "open") throw new Error("Doriterm is not connected to a machine right now");
+  if (state.phase !== "open")
+    throw new Error(panelsRuntimeT("vault-scope.doriterm-is-not-connected-to-a-machine-right"));
   const { connection } = state;
   const { machines } = await connection.call("machine.list");
   const live = machines.filter((machine) => machine.state === "connected").map((machine) => machine.name);

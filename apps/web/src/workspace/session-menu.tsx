@@ -1,6 +1,7 @@
 import { IconButton, Menu, MenuItem } from "@doriface/ui";
 import { Ellipsis, Pencil, Power } from "lucide-react";
 import { type RefObject, useRef } from "react";
+import { useWorkspaceT } from "../i18n/catalogs/workspace.ts";
 import { useAskSession } from "./session-context.ts";
 
 export interface SessionMenuProps {
@@ -39,14 +40,15 @@ export function useSessionMenuFocus(): {
 
 /** What can be done with a terminal's session: its "..." menu and a split pane header's right-click hold the same items. */
 export function SessionMenuItems({ address }: { readonly address: string }) {
+  const tWorkspace = useWorkspaceT();
   const ask = useAskSession();
   return (
     <>
       <MenuItem icon={<Pencil />} onClick={() => ask({ kind: "rename", address })}>
-        Rename…
+        {tWorkspace("agentItem.renameAgent")}
       </MenuItem>
       <MenuItem icon={<Power />} destructive onClick={() => ask({ kind: "end", address })}>
-        End session…
+        {tWorkspace("agentItem.endAgentSession")}
       </MenuItem>
     </>
   );
@@ -54,7 +56,8 @@ export function SessionMenuItems({ address }: { readonly address: string }) {
 
 /** The actions on a terminal's session: rename it, or end its program. */
 export function SessionMenu({ address, title }: SessionMenuProps) {
-  const label = `Session actions for ${title}`;
+  const tWorkspace = useWorkspaceT();
+  const label = tWorkspace("phoneSessionSheet.sessionActionsFor", { title });
   const { popupRef, finalFocus } = useSessionMenuFocus();
   return (
     <Menu

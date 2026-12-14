@@ -14,6 +14,7 @@ import { LiveTerminalsContext } from "../workspace/use-shown.ts";
 import { isBrowsing } from "./browse-mode.ts";
 import { confirmed, FileChecks } from "./file-links.ts";
 import { type CellAt, type CellSource, linkAt, showsOtherTarget, type TerminalLink } from "./links.ts";
+import { usePanelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 /** The key that makes a click open a link, as in Ghostty: Cmd on a Mac, Ctrl elsewhere. */
 const opensLinks = (event: MouseEvent | KeyboardEvent): boolean =>
@@ -87,6 +88,7 @@ export function TerminalLinks({
   readonly address: string;
   readonly connection: HcConnection;
 }) {
+  const t = usePanelsRuntimeT();
   const { openFile, openUrl } = useMachinesContext();
   const machine = machineOf(address) ?? null;
   const live = use(LiveTerminalsContext);
@@ -233,11 +235,17 @@ export function TerminalLinks({
           {hover.link.target}
         </span>
       ) : null}
-      <PointMenu at={offer === null ? null : { x: offer.x, y: offer.y }} onClose={close} label="Link">
+      <PointMenu
+        at={offer === null ? null : { x: offer.x, y: offer.y }}
+        onClose={close}
+        label={t("terminal-links.link")}
+      >
         {link === undefined ? null : (
           <>
             <MenuCaption>
-              {link.href === null && link.path === undefined ? `Does not open: ${link.target}` : link.target}
+              {link.href === null && link.path === undefined
+                ? t("terminal-links.does-not-open-target", { target: link.target })
+                : link.target}
             </MenuCaption>
             {link.path === undefined ? null : (
               <MenuItem
@@ -247,7 +255,7 @@ export function TerminalLinks({
                   close();
                 }}
               >
-                Open in viewer
+                {t("terminal-links.open-in-viewer")}
               </MenuItem>
             )}
             {link.path !== undefined ? null : (
@@ -259,7 +267,7 @@ export function TerminalLinks({
                   close();
                 }}
               >
-                Open link
+                {t("terminal-links.open-link")}
               </MenuItem>
             )}
             <MenuItem
@@ -269,7 +277,7 @@ export function TerminalLinks({
                 close();
               }}
             >
-              Copy link
+              {t("terminal-links.copy-link")}
             </MenuItem>
           </>
         )}

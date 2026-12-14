@@ -9,6 +9,7 @@ import {
   pinEdit,
   placePinned,
 } from "@doriface/protocol/layout";
+import { workspaceT } from "../i18n/catalogs/workspace.ts";
 import { loadView, rememberSeen, saveView, tabKey, type Seen, type View } from "../layout/view.ts";
 import { trackFeatureUsed } from "../telemetry/track.ts";
 import { type PaneAt, splitWrite, stillInView, transientSplitWrite, viewInstead, written } from "./pane-writes.ts";
@@ -422,7 +423,7 @@ export function useLayout(
           const landing = splitLanding(placed, gone);
           if (landing === "own-tab") {
             addTab(address);
-            told("The pane you split had closed, so the new terminal opened in a new tab.");
+            told(workspaceT("useLayout.splitPaneClosedNewTab"));
           }
           if (landing === "here") keepHere(address);
           return placed;
@@ -480,7 +481,8 @@ export function useLayout(
     async (key: string, name: string): Promise<void> => {
       const tab = tabs.find((each) => each.key === key);
       const layout = tab === undefined ? undefined : layouts.find((each) => each.machine === tab.machine);
-      if (tab === undefined || tab.transient || layout === undefined) throw new Error("This tab is not saved yet.");
+      if (tab === undefined || tab.transient || layout === undefined)
+        throw new Error(workspaceT("useLayout.tabNotSaved"));
       if (layout.readOnly !== null) throw new Error(layout.readOnly);
       await layout.edit((doc) => (doc === null ? null : renameDocTab(doc, tab.id, name)));
     },
@@ -490,9 +492,10 @@ export function useLayout(
     async (key: string, pinned: boolean): Promise<void> => {
       const tab = tabs.find((each) => each.key === key);
       const layout = tab === undefined ? undefined : layouts.find((each) => each.machine === tab.machine);
-      if (tab === undefined || tab.transient || layout === undefined) throw new Error("This tab is not saved yet.");
+      if (tab === undefined || tab.transient || layout === undefined)
+        throw new Error(workspaceT("useLayout.tabNotSaved"));
       if (layout.readOnly !== null) throw new Error(layout.readOnly);
-      if (layout.editPins === undefined) throw new Error("The pins of this machine cannot take changes now.");
+      if (layout.editPins === undefined) throw new Error(workspaceT("useLayout.devicePinsChangeUnavailable"));
       const pins = layout.pins ?? new Set<string>();
       const live = tabs.filter((each) => each.machine === tab.machine && !each.transient).map((each) => each.id);
       await Promise.all([

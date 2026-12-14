@@ -1,4 +1,5 @@
 import type { HostStartFailure } from "./bridge.ts";
+import { panelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 export interface HostStartCopy {
   readonly cause: string;
@@ -12,7 +13,7 @@ export const HERDR_CORE_URL = "https://github.com/herdrdev/herdr-core";
 const listOf = (items: readonly string[]): string =>
   items.length === 1 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} and ${items.at(-1) ?? ""}`;
 
-const AGAIN = "If it keeps happening, Details shows what the host printed.";
+const again = () => panelsRuntimeT("host-start-copy.if-it-keeps-happening-details-shows-what-the");
 
 /** The words for a failed start, from its code alone: the host's own output stays behind Details. */
 export function hostStartCopy(failure: HostStartFailure): HostStartCopy {
@@ -21,57 +22,73 @@ export function hostStartCopy(failure: HostStartFailure): HostStartCopy {
     case "hc-binary-missing":
       return path === undefined || !/[\\/]/.test(path)
         ? {
-            cause: "herdr-core was not found on this computer.",
+            cause: panelsRuntimeT("host-start-copy.herdr-core-was-not-found-on-this-computer"),
             // The folders the shell searched on this platform; a desktop app started from the Dock or Start menu reads no
             // HC_BIN, so installing into one of them is the step that works.
             next:
               searched === undefined || searched.length === 0
-                ? "Doriterm looks for hc on your PATH. Install herdr-core there, then retry."
-                : `Doriterm looks for hc on your PATH and in ${listOf(searched)}. Install herdr-core in one of them, then retry.`,
+                ? panelsRuntimeT("host-start-copy.doriterm-looks-for-hc-on-your-path-install")
+                : panelsRuntimeT("host-start-copy.doriterm-looks-for-hc-on-your-path-and", { paths: listOf(searched) }),
             install: true,
           }
         : {
-            cause: `herdr-core was not found at ${path}.`,
-            next: "Install herdr-core there, or point HC_BIN at the hc you have, then retry.",
+            cause: panelsRuntimeT("host-start-copy.herdr-core-was-not-found-at-path", { path }),
+            next: panelsRuntimeT("host-start-copy.install-herdr-core-there-or-point-hc-bin"),
             install: true,
           };
     case "hc-version-failed":
       return failure.version !== undefined
         ? {
-            cause: `${path ?? "hc"} is herdr-core ${failure.version}, older than Doriterm supports.`,
-            next: "Update herdr-core, or point HC_BIN at a newer hc, then retry.",
+            cause: panelsRuntimeT("host-start-copy.path-is-herdr-core-version-older-than-doriterm", {
+              path: path ?? "hc",
+              version: failure.version,
+            }),
+            next: panelsRuntimeT("host-start-copy.update-herdr-core-or-point-hc-bin-at"),
             install: true,
           }
         : {
-            cause: `${path ?? "hc"} did not answer as herdr-core.`,
-            next: "Install or update herdr-core, or point HC_BIN at the right hc, then retry.",
+            cause: panelsRuntimeT("host-start-copy.path-did-not-answer-as-herdr-core", { path: path ?? "hc" }),
+            next: panelsRuntimeT("host-start-copy.install-or-update-herdr-core-or-point-hc"),
             install: true,
           };
     case "permission-denied":
       return path !== undefined
         ? {
-            cause: `Doriterm may not run ${path}.`,
-            next: "Make the file executable, or point HC_BIN at another hc, then retry.",
+            cause: panelsRuntimeT("host-start-copy.doriterm-may-not-run-path", { path }),
+            next: panelsRuntimeT("host-start-copy.make-the-file-executable-or-point-hc-bin"),
           }
-        : { cause: `Doriterm may not listen on ${address ?? "its port"}.`, next: `Retry. ${AGAIN}` };
+        : {
+            cause: panelsRuntimeT("host-start-copy.doriterm-may-not-listen-on-address", {
+              address: address ?? panelsRuntimeT("host-start-copy.its-port"),
+            }),
+            next: panelsRuntimeT("host-start-copy.retry-details", { details: again() }),
+          };
     case "port-in-use":
       return {
-        cause: `${address ?? "The host's port"} is already in use.`,
-        next: "Close the program using it, then retry.",
+        cause: panelsRuntimeT("host-start-copy.address-is-already-in-use", {
+          address: address ?? panelsRuntimeT("host-start-copy.host-port"),
+        }),
+        next: panelsRuntimeT("host-start-copy.close-the-program-using-it-then-retry"),
       };
     case "already-running":
       return {
-        cause: "Another Doriterm host is already running on this computer.",
-        next: "Quit it (another Doriterm window, or doriface-host in a terminal), then retry.",
+        cause: panelsRuntimeT("host-start-copy.another-doriterm-host-is-already-running-on-this"),
+        next: panelsRuntimeT("host-start-copy.quit-it-another-doriterm-window-or-doriface-host"),
       };
     case "host-spawn-failed":
       return {
-        cause: "Doriterm could not run its host program.",
-        next: "Reinstall Doriterm, then retry. If it keeps happening, Details shows why it could not run.",
+        cause: panelsRuntimeT("host-start-copy.doriterm-could-not-run-its-host-program"),
+        next: panelsRuntimeT("host-start-copy.reinstall-doriterm-then-retry-if-it-keeps-happening"),
       };
     case "host-timeout":
-      return { cause: "The host took too long to start.", next: `Retry. ${AGAIN}` };
+      return {
+        cause: panelsRuntimeT("host-start-copy.the-host-took-too-long-to-start"),
+        next: panelsRuntimeT("host-start-copy.retry-details", { details: again() }),
+      };
     default:
-      return { cause: "The host stopped while it was starting.", next: `Retry. ${AGAIN}` };
+      return {
+        cause: panelsRuntimeT("host-start-copy.the-host-stopped-while-it-was-starting"),
+        next: panelsRuntimeT("host-start-copy.retry-details", { details: again() }),
+      };
   }
 }

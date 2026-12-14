@@ -24,7 +24,7 @@ export { ShowGate, type ShowTiming } from "./lib/show-gate.ts";
 export { INDICATOR_MIN_MS, INDICATOR_TIMING, useShownAfter } from "./lib/use-shown-after.ts";
 export { AgentFold, type AgentFoldProps } from "./components/agent-fold.tsx";
 export { AgentMark, type AgentMarkProps } from "./components/agent-mark.tsx";
-export { AGENT_MARKS, hasAgentMark, type AgentMarkEntry } from "./components/agent-marks.ts";
+export { AGENT_MARKS, agentMarkLabel, hasAgentMark, type AgentMarkEntry } from "./components/agent-marks.ts";
 export { AgentCard, type AgentCardProps } from "./components/agent-card.tsx";
 export { AgentRow, type Agent, type AgentRowProps } from "./components/agent-row.tsx";
 export { PinnedMark } from "./components/agent-row-parts.tsx";
@@ -139,6 +139,7 @@ export { Spinner, DelayedSpinner, type SpinnerProps } from "./components/spinner
 export {
   STATUS_LABEL,
   STATUS_ORDER,
+  statusLabel,
   statusRank,
   StatusChip,
   StatusIndicator,
@@ -173,10 +174,11 @@ export { ThemeBrowser, type ThemeBrowserProps, type ThemeKind } from "./componen
 export { ThemePicker, type ThemeOption, type ThemePickerProps } from "./components/theme-picker.tsx";
 export { ToastProvider, ToastViewport, useToastManager, type ToastViewportProps } from "./components/toast.tsx";
 export { Tooltip, TooltipProvider, type TooltipProps } from "./components/tooltip.tsx";
-export { VOICE_ERROR_COPY, type VoiceError } from "./components/voice-copy.ts";
+export { VOICE_ERROR_COPY, voiceErrorCopy, type VoiceError, type VoiceErrorCopy } from "./components/voice-copy.ts";
 export { VoiceServerConsent, type VoiceServerConsentProps } from "./components/voice-server-consent.tsx";
 export { VoiceStrip, type VoiceState, type VoiceStripProps } from "./components/voice-strip.tsx";
 export * from "./theme/index.ts";
+export { UI_CATALOG, uiT, useLocale, useUiT, type UiKey } from "./lib/i18n.ts";
 export { scrollsByPixels } from "./lib/wheel-device.ts";
 export {
   enclosingSource,

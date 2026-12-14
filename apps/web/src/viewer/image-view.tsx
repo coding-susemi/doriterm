@@ -15,6 +15,7 @@ import {
   type Size,
   stepZoom,
 } from "./viewer-zoom.ts";
+import { usePanelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 const WHEEL_SETTLE_MS = 200;
 const isCommand = (event: KeyboardEvent) => event.metaKey || event.ctrlKey;
@@ -37,6 +38,7 @@ export function ImageView({
   readonly size: number;
   readonly control: ViewerControl;
 }) {
+  const t = usePanelsRuntimeT();
   const [box, boxSize] = useBoxSize();
   const [natural, setNatural] = useState<Size | null>(null);
   const [live, setLive] = useState<number | null>(null);
@@ -136,13 +138,13 @@ export function ImageView({
           className="aria-pressed:bg-selected aria-pressed:text-foreground"
           onClick={() => setZoom("fit")}
         >
-          Fit
+          {t("image-view.fit")}
         </Button>
         <Button
           variant="ghost"
           size="sm"
           aria-pressed={!fitted}
-          aria-label={`Zoom ${percent(factor)}, show actual size`}
+          aria-label={t("image-view.zoom-zoom-show-actual-size", { zoom: percent(factor) })}
           className="tabular-nums aria-pressed:bg-selected aria-pressed:text-foreground"
           onClick={() => setZoom("actual")}
         >
@@ -154,7 +156,7 @@ export function ImageView({
         data-slot="viewer-image"
         data-viewer-keys=""
         role="group"
-        aria-label={`${fileName(path)} at ${percent(factor)}`}
+        aria-label={t("image-view.name-at-zoom", { name: fileName(path), zoom: percent(factor) })}
         tabIndex={0}
         onKeyDown={onKeyDown}
         onWheel={onWheel}

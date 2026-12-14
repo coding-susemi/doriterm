@@ -1,5 +1,6 @@
 import type { SonioxKey } from "../vault/mesh-vault.ts";
 import type { Recognizer, RecognizerClass } from "./recognizer.ts";
+import { panelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 export interface SonioxSocket extends EventTarget {
   send(data: string | ArrayBuffer): void;
@@ -33,8 +34,9 @@ export const isSonioxHost = (host: string): boolean => host === "soniox.com" || 
 /** Soniox's real-time endpoint for a Base URL: `api.soniox.com` streams at `stt-rt.soniox.com`; https only. */
 export function sonioxSocketUrl(baseUrl: string): string {
   const url = new URL(baseUrl);
-  if (url.protocol !== "https:") throw new Error("the Soniox Base URL must be https");
-  if (!isSonioxHost(url.hostname)) throw new Error("the Soniox Base URL must be a soniox.com address");
+  if (url.protocol !== "https:") throw new Error(panelsRuntimeT("soniox-recognizer.the-soniox-base-url-must-be-https"));
+  if (!isSonioxHost(url.hostname))
+    throw new Error(panelsRuntimeT("soniox-recognizer.the-soniox-base-url-must-be-a-soniox"));
   const host = url.host === "api.soniox.com" ? "stt-rt.soniox.com" : url.host;
   return `wss://${host}/transcribe-websocket`;
 }

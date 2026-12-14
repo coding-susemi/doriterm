@@ -1,3 +1,4 @@
+import { devicesKeysT as t } from "../i18n/catalogs/devices-keys.ts";
 import {
   isJsonObject,
   type JsonValue,
@@ -215,7 +216,7 @@ export class MeshReader {
   async answer(request: JoinRequest, verdict: Verdict): Promise<void> {
     const { nonce, code } = request.join;
     if (verdict === "approve" && (code === undefined || !/^\d{3} \d{3}$/.test(code))) {
-      throw new Error("Update this client to approve with the join code.");
+      throw new Error(t("mesh.approveUpdate"));
     }
     const on = request.machine?.name;
     if (on !== undefined) await this.#heldInThisMesh(on);
@@ -234,7 +235,7 @@ export class MeshReader {
     const own = parseMeshStatus(ours.value);
     const held = parseMeshStatus(theirs.value);
     if (own === undefined || held === undefined || !sameMesh(own, held)) {
-      throw new Error(`${on} is not in this mesh now, so its joins are not answered from here.`);
+      throw new Error(t("mesh.cannotAnswer", { name: on }));
     }
   }
 }

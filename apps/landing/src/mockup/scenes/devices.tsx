@@ -94,7 +94,7 @@ export function DevicesScene() {
         <HubHeader heading onPair={noop} onAdd={noop} />
         <SegmentedControl
           label="Show devices as"
-          options={HUB_VIEWS}
+          options={HUB_VIEWS.map((value) => ({ value, label: value === "map" ? "Map" : "List" }))}
           value="map"
           onValueChange={noop}
           className="self-start"

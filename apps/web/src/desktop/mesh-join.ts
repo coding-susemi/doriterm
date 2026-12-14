@@ -1,4 +1,5 @@
 import { bridgeMethod } from "./bridge.ts";
+import { panelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 /** What joining this computer's host did (#3416), mirrored from apps/desktop/src/shared/mesh-join.ts. */
 export type MeshJoinAnswer =
@@ -14,7 +15,10 @@ const answerOf = (value: unknown): MeshJoinAnswer => {
   const refused = field("refused");
   const reason = field("reason");
   if (refused === "invalid" || refused === "gesture") return { refused };
-  return { refused: "failed", reason: typeof reason === "string" ? reason : "the desktop app returned no answer" };
+  return {
+    refused: "failed",
+    reason: typeof reason === "string" ? reason : panelsRuntimeT("mesh-join.the-desktop-app-returned-no-answer"),
+  };
 };
 
 /**
@@ -31,7 +35,7 @@ export function desktopMeshJoin(scope: object = globalThis): ((link: string) => 
 /** Words for a refusal; null when this computer joined. */
 export function meshJoinProblem(answer: MeshJoinAnswer): string | null {
   if (!("refused" in answer)) return null;
-  if (answer.refused === "gesture") return "Click Join this computer again.";
-  if (answer.refused === "invalid") return "This invite does not add a computer. Ask for one from the Computer tab.";
-  return answer.reason ?? "This computer's host could not join.";
+  if (answer.refused === "gesture") return panelsRuntimeT("mesh-join.click-join-this-computer-again");
+  if (answer.refused === "invalid") return panelsRuntimeT("mesh-join.this-invite-does-not-add-a-computer-ask");
+  return answer.reason ?? panelsRuntimeT("mesh-join.this-computer-s-host-could-not-join");
 }

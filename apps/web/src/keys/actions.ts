@@ -1,7 +1,20 @@
+import type { Locale } from "@doriface/i18n";
+import { devicesKeysT as t, type DevicesKeysKey } from "../i18n/catalogs/devices-keys.ts";
 export type Scope = "app" | "terminal";
 
 /** How Settings > Keybindings and the shortcuts dialog head each scope's group. */
-export const SCOPE_LABEL: Readonly<Record<Scope, string>> = { app: "App", terminal: "Terminal" };
+export function actionGroupLabel(scope: Scope, locale?: Locale): string {
+  return t(`keys.scope.${scope}`, undefined, locale);
+}
+
+export const SCOPE_LABEL: Readonly<Record<Scope, string>> = {
+  get app() {
+    return actionGroupLabel("app");
+  },
+  get terminal() {
+    return actionGroupLabel("terminal");
+  },
+};
 
 export interface ActionDef {
   /** Our id, herdr-app style: `tab.new`, `pane.go:left`, `send:<text>`. */
@@ -12,95 +25,109 @@ export interface ActionDef {
   readonly ghostty?: string;
 }
 
-const app = (id: string, label: string, ghostty?: string): ActionDef =>
-  ghostty === undefined ? { id, scope: "app", label } : { id, scope: "app", label, ghostty };
-const term = (id: string, label: string, ghostty?: string): ActionDef =>
-  ghostty === undefined ? { id, scope: "terminal", label } : { id, scope: "terminal", label, ghostty };
+const LABEL_KEYS = new WeakMap<ActionDef, DevicesKeysKey>();
+
+function defineAction(id: string, scope: Scope, key: DevicesKeysKey, ghostty?: string): ActionDef {
+  const action: ActionDef = {
+    id,
+    scope,
+    get label() {
+      return actionLabel(action);
+    },
+    ...(ghostty === undefined ? {} : { ghostty }),
+  };
+  LABEL_KEYS.set(action, key);
+  return action;
+}
+
+const app = (id: string, key: DevicesKeysKey, ghostty?: string): ActionDef => defineAction(id, "app", key, ghostty);
+const term = (id: string, key: DevicesKeysKey, ghostty?: string): ActionDef =>
+  defineAction(id, "terminal", key, ghostty);
 
 /** New tab, read directly where a surface shows its label (the phone header button). */
-export const NEW_TAB: ActionDef = app("tab.new", "New tab", "new_tab");
+export const NEW_TAB: ActionDef = app("tab.new", "keys.action.tab.new", "new_tab");
 
 export const ACTIONS: readonly ActionDef[] = [
   NEW_TAB,
-  app("tab.close", "Close tab", "close_tab"),
-  app("tab.next", "Next tab", "next_tab"),
-  app("tab.prev", "Previous tab", "previous_tab"),
+  app("tab.close", "keys.action.tab.close", "close_tab"),
+  app("tab.next", "keys.action.tab.next", "next_tab"),
+  app("tab.prev", "keys.action.tab.prev", "previous_tab"),
   ...Array.from({ length: 9 }, (_, index) =>
-    app(`tab.select:${index + 1}`, `Go to tab ${index + 1}`, `goto_tab:${index + 1}`),
+    app(`tab.select:${index + 1}`, "keys.action.tab.select", `goto_tab:${index + 1}`),
   ),
-  app("tab.last", "Go to last tab", "last_tab"),
-  app("tab.rename", "Rename tab…"),
-  app("tab.move:left", "Move tab left", "move_tab:-1"),
-  app("tab.move:right", "Move tab right", "move_tab:1"),
-  app("pane.split:right", "Split right", "new_split:right"),
-  app("pane.split:down", "Split down", "new_split:down"),
-  app("pane.close", "Close pane", "close_surface"),
-  app("pane.go:left", "Focus pane left", "goto_split:left"),
-  app("pane.go:right", "Focus pane right", "goto_split:right"),
-  app("pane.go:up", "Focus pane up", "goto_split:up"),
-  app("pane.go:down", "Focus pane down", "goto_split:down"),
-  app("pane.swap:left", "Swap pane left"),
-  app("pane.swap:right", "Swap pane right"),
-  app("pane.swap:up", "Swap pane up"),
-  app("pane.swap:down", "Swap pane down"),
-  app("pane.resize:left", "Move the pane's edge left", "resize_split:left,10"),
-  app("pane.resize:right", "Move the pane's edge right", "resize_split:right,10"),
-  app("pane.resize:up", "Move the pane's edge up", "resize_split:up,10"),
-  app("pane.resize:down", "Move the pane's edge down", "resize_split:down,10"),
-  app("pane.equalize", "Equalize panes", "equalize_splits"),
-  app("pane.zoom", "Zoom pane", "toggle_split_zoom"),
-  app("agent.next", "Next agent"),
-  app("agent.prev", "Previous agent"),
+  app("tab.last", "keys.action.tab.last", "last_tab"),
+  app("tab.rename", "keys.action.tab.rename"),
+  app("tab.move:left", "keys.action.tab.move.left", "move_tab:-1"),
+  app("tab.move:right", "keys.action.tab.move.right", "move_tab:1"),
+  app("pane.split:right", "keys.action.pane.split.right", "new_split:right"),
+  app("pane.split:down", "keys.action.pane.split.down", "new_split:down"),
+  app("pane.close", "keys.action.pane.close", "close_surface"),
+  app("pane.go:left", "keys.action.pane.go.left", "goto_split:left"),
+  app("pane.go:right", "keys.action.pane.go.right", "goto_split:right"),
+  app("pane.go:up", "keys.action.pane.go.up", "goto_split:up"),
+  app("pane.go:down", "keys.action.pane.go.down", "goto_split:down"),
+  app("pane.swap:left", "keys.action.pane.swap.left"),
+  app("pane.swap:right", "keys.action.pane.swap.right"),
+  app("pane.swap:up", "keys.action.pane.swap.up"),
+  app("pane.swap:down", "keys.action.pane.swap.down"),
+  app("pane.resize:left", "keys.action.pane.resize.left", "resize_split:left,10"),
+  app("pane.resize:right", "keys.action.pane.resize.right", "resize_split:right,10"),
+  app("pane.resize:up", "keys.action.pane.resize.up", "resize_split:up,10"),
+  app("pane.resize:down", "keys.action.pane.resize.down", "resize_split:down,10"),
+  app("pane.equalize", "keys.action.pane.equalize", "equalize_splits"),
+  app("pane.zoom", "keys.action.pane.zoom", "toggle_split_zoom"),
+  app("agent.next", "keys.action.agent.next"),
+  app("agent.prev", "keys.action.agent.prev"),
   // No default chord, as with Dictate: any free one would collide with a terminal program (#1448).
-  app("agent.waiting", "Open the next agent that needs you"),
-  app("layout.toggle:sidebar", "Show or hide the sidebar"),
+  app("agent.waiting", "keys.action.agent.waiting"),
+  app("layout.toggle:sidebar", "keys.action.layout.toggle.sidebar"),
   // Not Ghostty's `inspector:toggle`, which opens its terminal inspector: this is the space's Files/Changes column (#3130).
-  app("layout.toggle:inspector", "Show or hide the inspector"),
-  app("layout.focus:sidebar", "Move focus between the terminal and the sidebar"),
-  app("layout.filter:sidebar", "Filter the sidebar"),
-  app("session.rename", "Rename session…"),
-  app("session.end", "End session…"),
-  app("space.rename", "Rename space…"),
+  app("layout.toggle:inspector", "keys.action.layout.toggle.inspector"),
+  app("layout.focus:sidebar", "keys.action.layout.focus.sidebar"),
+  app("layout.filter:sidebar", "keys.action.layout.filter.sidebar"),
+  app("session.rename", "keys.action.session.rename"),
+  app("session.end", "keys.action.session.end"),
+  app("space.rename", "keys.action.space.rename"),
   // herdr-app's space chords: a number chord selects a space and the bracket pair cycles through them, from a focused
   // terminal too, as herdr-app's global bindings do (#1922).
-  ...Array.from({ length: 9 }, (_, index) => app(`space.select:${index + 1}`, `Go to space ${index + 1}`)),
-  app("space.next", "Next space"),
-  app("space.prev", "Previous space"),
-  app("space.new", "New space"),
+  ...Array.from({ length: 9 }, (_, index) => app(`space.select:${index + 1}`, "keys.action.space.select")),
+  app("space.next", "keys.action.space.next"),
+  app("space.prev", "keys.action.space.prev"),
+  app("space.new", "keys.action.space.new"),
   // No default chord (#194): any free one would collide with a terminal program; it is bound in Settings > Keybindings.
-  app("voice.dictate", "Dictate"),
-  app("app.palette", "Command palette", "toggle_command_palette"),
-  app("app.settings", "Open settings", "open_config"),
-  app("app.help", "Keyboard shortcuts"),
+  app("voice.dictate", "keys.action.voice.dictate"),
+  app("app.palette", "keys.action.app.palette", "toggle_command_palette"),
+  app("app.settings", "keys.action.app.settings", "open_config"),
+  app("app.help", "keys.action.app.help"),
   // No default chord: herdr-app has no Devices hub, and every free chord is a terminal program's (#3091).
-  app("app.devices", "Open Devices"),
+  app("app.devices", "keys.action.app.devices"),
   // No default chord, as Devices: terminals a machine restart stopped, restored from one list (design screen 7).
-  app("app.sessions", "Open Sessions"),
+  app("app.sessions", "keys.action.app.sessions"),
   // The tab strip's + File (#3201). No default chord: herdr-app has none, and every free chord is a program's.
-  app("app.open_file", "Open file"),
+  app("app.open_file", "keys.action.app.open_file"),
   // The tab strip's + Files (#3394): the focused terminal's folder as a pane of its own. No default chord, as Open file.
-  app("app.open_files", "Open Files"),
+  app("app.open_files", "keys.action.app.open_files"),
   // The tab strip's + Browser, desktop app only: a browser pane with no address yet (#3201). No default chord.
-  app("app.open_browser", "Open browser"),
-  app("app.zoom_in", "Larger terminal text", "increase_font_size:1"),
-  app("app.zoom_out", "Smaller terminal text", "decrease_font_size:1"),
-  app("app.zoom_reset", "Reset terminal text size", "reset_font_size"),
-  term("terminal.copy", "Copy", "copy_to_clipboard"),
-  term("terminal.paste", "Paste", "paste_from_clipboard"),
+  app("app.open_browser", "keys.action.app.open_browser"),
+  app("app.zoom_in", "keys.action.app.zoom_in", "increase_font_size:1"),
+  app("app.zoom_out", "keys.action.app.zoom_out", "decrease_font_size:1"),
+  app("app.zoom_reset", "keys.action.app.zoom_reset", "reset_font_size"),
+  term("terminal.copy", "keys.action.terminal.copy", "copy_to_clipboard"),
+  term("terminal.paste", "keys.action.terminal.paste", "paste_from_clipboard"),
   // herdr-app's terminal.paste_image, on a Mac's Ctrl+V: the clipboard's image as a file on the terminal's machine, else
   // ^V (#1922). Elsewhere Ctrl+V stays the browser's paste, which sends an image as a file itself (#742).
-  term("terminal.paste_image", "Paste image"),
-  term("terminal.select_all", "Select all", "select_all"),
-  term("terminal.clear", "Clear screen", "clear_screen"),
-  term("terminal.search", "Find in terminal", "start_search"),
-  term("terminal.scroll:top", "Scroll to top", "scroll_to_top"),
-  term("terminal.scroll:bottom", "Scroll to bottom", "scroll_to_bottom"),
-  term("terminal.scroll:page_up", "Scroll a page up", "scroll_page_up"),
-  term("terminal.scroll:page_down", "Scroll a page down", "scroll_page_down"),
-  term("terminal.scroll:line_up", "Scroll a line up", "scroll_page_lines:-1"),
-  term("terminal.scroll:line_down", "Scroll a line down", "scroll_page_lines:1"),
-  term("terminal.prompt:prev", "Previous prompt", "jump_to_prompt:-1"),
-  term("terminal.prompt:next", "Next prompt", "jump_to_prompt:1"),
+  term("terminal.paste_image", "keys.action.terminal.paste_image"),
+  term("terminal.select_all", "keys.action.terminal.select_all", "select_all"),
+  term("terminal.clear", "keys.action.terminal.clear", "clear_screen"),
+  term("terminal.search", "keys.action.terminal.search", "start_search"),
+  term("terminal.scroll:top", "keys.action.terminal.scroll.top", "scroll_to_top"),
+  term("terminal.scroll:bottom", "keys.action.terminal.scroll.bottom", "scroll_to_bottom"),
+  term("terminal.scroll:page_up", "keys.action.terminal.scroll.page_up", "scroll_page_up"),
+  term("terminal.scroll:page_down", "keys.action.terminal.scroll.page_down", "scroll_page_down"),
+  term("terminal.scroll:line_up", "keys.action.terminal.scroll.line_up", "scroll_page_lines:-1"),
+  term("terminal.scroll:line_down", "keys.action.terminal.scroll.line_down", "scroll_page_lines:1"),
+  term("terminal.prompt:prev", "keys.action.terminal.prompt.prev", "jump_to_prompt:-1"),
+  term("terminal.prompt:next", "keys.action.terminal.prompt.next", "jump_to_prompt:1"),
 ];
 
 export const ACTION_BY_ID: ReadonlyMap<string, ActionDef> = new Map(ACTIONS.map((def) => [def.id, def]));
@@ -108,13 +135,13 @@ const ACTION_BY_GHOSTTY: ReadonlyMap<string, ActionDef> = new Map(
   ACTIONS.flatMap((def) => (def.ghostty === undefined ? [] : [[def.ghostty, def] as const])),
 );
 
-const SEND_LABEL: Readonly<Record<string, string>> = {
-  "\u0001": "Send ^A (line start)",
-  "\u0005": "Send ^E (line end)",
-  "\u0015": "Send ^U (delete to line start)",
-  "\u0017": "Send ^W (delete word)",
-  "\u001bb": "Send Esc b (word left)",
-  "\u001bf": "Send Esc f (word right)",
+const SEND_LABEL: Readonly<Partial<Record<string, DevicesKeysKey>>> = {
+  "\u0001": "keys.send.lineStart",
+  "\u0005": "keys.send.lineEnd",
+  "\u0015": "keys.send.deleteToStart",
+  "\u0017": "keys.send.deleteWord",
+  "\u001bb": "keys.send.wordLeft",
+  "\u001bf": "keys.send.wordRight",
 };
 
 const strictUtf8 = new TextDecoder("utf-8", { fatal: true });
@@ -165,12 +192,17 @@ export function actionFor(id: string): ActionDef | null {
   if (known !== undefined) return known;
   if (!id.startsWith("send:")) return null;
   const text = id.slice(5);
-  return {
-    id,
-    scope: "terminal",
-    label: SEND_LABEL[text] ?? `Send "${displayBytes(sendBytes(id))}"`,
-    ghostty: `text:${escapeGhostty(text)}`,
-  };
+  return term(id, SEND_LABEL[text] ?? "keys.send.text", `text:${escapeGhostty(text)}`);
+}
+
+export function actionLabel(action: ActionDef, locale?: Locale): string {
+  const key = LABEL_KEYS.get(action);
+  if (key === undefined) return action.label;
+  if (key === "keys.action.tab.select" || key === "keys.action.space.select") {
+    return t(key, { number: action.id.slice(action.id.indexOf(":") + 1) }, locale);
+  }
+  if (key === "keys.send.text") return t(key, { text: displayBytes(sendBytes(action.id)) }, locale);
+  return t(key, undefined, locale);
 }
 
 function escapeGhostty(text: string): string {

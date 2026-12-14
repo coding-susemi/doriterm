@@ -1,3 +1,4 @@
+import { devicesKeysT as t, type DevicesKeysKey } from "../i18n/catalogs/devices-keys.ts";
 import {
   closeCodeOf,
   base64urlDecode,
@@ -35,32 +36,27 @@ export interface JoinDeps extends RelayDeps {
 
 export const BROWSER_JOIN_DEPS: JoinDeps = { ...BROWSER_DEPS, loadSignKey, membership: new MembershipStore() };
 
-const AGAIN = "Run doriface-host mesh pair again.";
-const OFFLINE = "The host is not connected to the relay. Start doriface-host and try again.";
-const USED = `The host refused this invite: it was used already or replaced. ${AGAIN}`;
-
-const REASONS: Readonly<Record<OfferSecret["mode"], Readonly<Record<number, string>>>> = {
+const REASONS: Readonly<Record<OfferSecret["mode"], Readonly<Partial<Record<number, DevicesKeysKey>>>>> = {
   code: {
-    [CloseCode.CryptoFailure]: "The code doesn't match this host. Check it and try again.",
-    [CloseCode.UnknownDevice]: USED,
-    [CloseCode.MeshCodeRefused]: USED,
-    [CloseCode.HostOffline]: OFFLINE,
-    [CloseCode.PairSlotUnknown]: "No host is inviting with this code. It may have expired.",
-    [CloseCode.RateLimited]: `Too many attempts for this code. ${AGAIN}`,
+    [CloseCode.CryptoFailure]: "mesh.invite.badCode",
+    [CloseCode.UnknownDevice]: "mesh.invite.used",
+    [CloseCode.MeshCodeRefused]: "mesh.invite.used",
+    [CloseCode.HostOffline]: "mesh.invite.offline",
+    [CloseCode.PairSlotUnknown]: "mesh.invite.noCode",
+    [CloseCode.RateLimited]: "mesh.invite.manyCode",
   },
   link: {
-    [CloseCode.CryptoFailure]: `This invite doesn't match the host it names. ${AGAIN}`,
-    [CloseCode.UnknownDevice]: USED,
-    [CloseCode.HostOffline]: OFFLINE,
-    [CloseCode.RateLimited]: "Too many attempts from this network. Wait a few minutes and try again.",
+    [CloseCode.CryptoFailure]: "mesh.invite.badInvite",
+    [CloseCode.UnknownDevice]: "mesh.invite.used",
+    [CloseCode.HostOffline]: "mesh.invite.offline",
+    [CloseCode.RateLimited]: "mesh.invite.rateLimit",
   },
 };
 
-const UNREACHABLE = "The relay cannot be reached. Check the network and try again.";
-
 function refusalOf(mode: OfferSecret["mode"], error: unknown): JoinRefused | undefined {
   const code = error instanceof Error ? closeCodeOf(error) : undefined;
-  const base = code === undefined ? undefined : REASONS[mode][code];
+  const key = code === undefined ? undefined : REASONS[mode][code];
+  const base = key === undefined ? undefined : t(key, { again: t("mesh.invite.again") });
   const reason =
     base !== undefined && mode === "link" && code === CloseCode.UnknownDevice
       ? base + usedInSafariHint(isIos() && runsInstalled())
@@ -103,7 +99,7 @@ const joinTargetOf = (offer: PairingOffer): JoinTarget =>
 export async function refuseEarly(offer: PairingOffer, membership: MembershipStore): Promise<MeshInvite> {
   const invite = meshInviteOf(joinTargetOf(offer));
   const held = await membership.read();
-  if (held !== undefined) throw new JoinRefused(`this browser is in mesh ${held.meshId} already`);
+  if (held !== undefined) throw new JoinRefused(t("mesh.alreadyIn", { mesh: held.meshId }));
   return invite;
 }
 
@@ -128,7 +124,7 @@ async function dialInviter(offer: PairingOffer, name: string, deps: JoinDeps): P
     // One socket: the join's session closes once the welcome is stored (#1418).
     bestOf: 1,
   }).catch((error: unknown) => {
-    throw refusalOf(secret.mode, error) ?? new JoinRefused(UNREACHABLE, { cause: error });
+    throw refusalOf(secret.mode, error) ?? new JoinRefused(t("mesh.invite.unreachable"), { cause: error });
   });
   const device = await deviceKeyFor(link, deps);
   const sign = await deps.loadSignKey().catch((error: unknown) => {

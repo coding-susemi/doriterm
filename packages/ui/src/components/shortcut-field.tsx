@@ -1,5 +1,6 @@
 import { RotateCcw, TriangleAlert } from "lucide-react";
 import { cn } from "../lib/cn.ts";
+import { useUiT } from "../lib/i18n.ts";
 import { Button } from "./button.tsx";
 import { Kbd } from "./kbd.tsx";
 
@@ -41,6 +42,8 @@ export function ShortcutField({
   onReset,
   className,
 }: ShortcutFieldProps) {
+  const t = useUiT();
+  const conflictTarget = conflictWith ?? t("shortcut.anotherAction");
   return (
     <div className={cn("flex flex-col items-end gap-2", className)}>
       <div className="flex items-center gap-1">
@@ -48,9 +51,9 @@ export function ShortcutField({
           type="button"
           aria-label={
             {
-              idle: `${action}: ${keys.join(" ")}. Record a new shortcut`,
-              recording: `${action}: recording, press the new keys`,
-              conflict: `${action}: ${pending.join(" ")} is already used by ${conflictWith ?? "another action"}`,
+              idle: t("shortcut.recorded", { action, keys: keys.join(" ") }),
+              recording: t("shortcut.recording", { action }),
+              conflict: t("shortcut.conflict", { action, keys: pending.join(" "), conflict: conflictTarget }),
             }[state]
           }
           aria-disabled={state === "idle" ? undefined : true}
@@ -61,17 +64,19 @@ export function ShortcutField({
           )}
         >
           {state === "idle" ? <Kbd keys={keys} persistent /> : null}
-          {state !== "idle" && pending.length === 0 ? <span className="text-muted-foreground">Press keys…</span> : null}
+          {state !== "idle" && pending.length === 0 ? (
+            <span className="text-muted-foreground">{t("shortcut.pressKeys")}</span>
+          ) : null}
           {state !== "idle" && pending.length > 0 ? <Kbd keys={pending} persistent /> : null}
         </button>
         <span role="status" className="sr-only">
-          {state === "recording" ? "Press keys…" : ""}
+          {state === "recording" ? t("shortcut.pressKeys") : ""}
         </span>
         {state === "idle" && modified ? (
           <Button
             variant="ghost"
             size="sm"
-            aria-label={`Reset ${action} to default`}
+            aria-label={t("shortcut.reset", { action })}
             onClick={onReset}
             className="px-1.5"
           >
@@ -80,7 +85,7 @@ export function ShortcutField({
         ) : null}
         {state === "recording" ? (
           <Button variant="ghost" size="sm" onClick={onCancel}>
-            Cancel
+            {t("shortcut.cancel")}
           </Button>
         ) : null}
       </div>
@@ -88,14 +93,14 @@ export function ShortcutField({
         <div role="alert" className="flex flex-col items-end gap-2 text-right sm:max-w-80">
           <p className="flex items-start gap-1.5 text-prose text-foreground">
             <TriangleAlert aria-hidden className="mt-0.5 size-3.5 shrink-0 text-destructive" />
-            <span className="text-pretty">Already used by {conflictWith ?? "another action"}. Move it here?</span>
+            <span className="text-pretty">{t("shortcut.alreadyUsed", { conflict: conflictTarget })}</span>
           </p>
           <div className="flex gap-2">
             <Button variant="ghost" size="sm" onClick={onCancel}>
-              Cancel
+              {t("shortcut.cancel")}
             </Button>
             <Button size="sm" onClick={onReplace}>
-              Move to {action}
+              {t("shortcut.moveTo", { action })}
             </Button>
           </div>
         </div>

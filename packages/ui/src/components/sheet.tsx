@@ -2,6 +2,7 @@ import { useSurfaceRef } from "../lib/transition-source.ts";
 import { Dialog as BaseDialog } from "@base-ui/react/dialog";
 import { type ComponentProps, type ReactElement, type ReactNode, useRef } from "react";
 import { cn } from "../lib/cn.ts";
+import { useUiT } from "../lib/i18n.ts";
 import { Button } from "./button.tsx";
 import { modalLayer, sheetBackdropClass, wrapAnywhere } from "./overlay.ts";
 import { useSheetDrag } from "./sheet-drag.ts";
@@ -33,6 +34,7 @@ export interface SheetProps {
 /** A panel that slides in from an edge; on phones the bottom sheet replaces popovers. */
 /** The sheet's panel drawn in place, for static compositions. */
 export function SheetPanel({ title, side = "bottom", children }: Pick<SheetProps, "title" | "side" | "children">) {
+  const t = useUiT();
   return (
     <div
       role="dialog"
@@ -46,7 +48,7 @@ export function SheetPanel({ title, side = "bottom", children }: Pick<SheetProps
       <div className={TITLE_ROW}>
         <p className="min-w-0 flex-1 text-xl font-semibold">{title}</p>
         <Button variant="ghost" size="sm" className={DONE}>
-          Done
+          {t("sheet.done")}
         </Button>
       </div>
       <div className="px-4 pb-4">{children}</div>
@@ -55,6 +57,7 @@ export function SheetPanel({ title, side = "bottom", children }: Pick<SheetProps
 }
 
 export function Sheet({ title, side = "right", children, trigger, open, onOpenChange, finalFocus }: SheetProps) {
+  const t = useUiT();
   const popup = useRef<HTMLDivElement>(null);
   const anchor = useRef<HTMLButtonElement>(null);
   const surface = useSurfaceRef("edge", popup, anchor);
@@ -86,7 +89,7 @@ export function Sheet({ title, side = "right", children, trigger, open, onOpenCh
           <div className={cn(TITLE_ROW, draggable && "touch-none")} {...(draggable ? { onPointerDown: drag } : {})}>
             <BaseDialog.Title className="min-w-0 flex-1 text-xl font-semibold">{title}</BaseDialog.Title>
             <BaseDialog.Close render={<Button variant="ghost" size="sm" className={DONE} data-sheet-done />}>
-              Done
+              {t("sheet.done")}
             </BaseDialog.Close>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">{children}</div>

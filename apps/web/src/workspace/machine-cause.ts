@@ -1,4 +1,5 @@
 import { HC_VERSION_FLOOR, meetsHcFloor, type MachineView } from "@doriface/protocol";
+import { workspaceT } from "../i18n/catalogs/workspace.ts";
 import { offlineReason, stateReason } from "./machine-state.ts";
 
 /** What to tell a person about an added machine that needs them: what happened, then why and what to do. */
@@ -16,7 +17,7 @@ export interface MachineCause {
   readonly needsPerson?: true;
 }
 
-const KEEPS_TRYING = "Doriterm keeps trying to reach it.";
+const KEEPS_TRYING = () => workspaceT("machineCause.doritermKeepsTrying");
 
 /** The refusals no redial gets past: a person has to pair again, start a host, or add the machine again. */
 const PERSON_CODES: ReadonlySet<number> = new Set([4400, 4401, 4403]);
@@ -26,12 +27,12 @@ const PERSON_CODES: ReadonlySet<number> = new Set([4400, 4401, 4403]);
  * a mesh line (apps/host/src/mesh/line-grants.ts) refuse the same failure with the same code, so it reads the same.
  */
 const BY_CODE: Readonly<Record<number, (name: string) => string>> = {
-  4400: (name) => `${name}'s identity changed since it was paired. Pair them again before you trust it.`,
-  4401: (name) => `${name} no longer knows this machine. Pair them again with doriface-host connect.`,
-  4403: (name) => `${name}'s identity changed since it was paired. Pair them again before you trust it.`,
-  4404: (name) => `doriface-host isn't running on ${name}, or it lost its connection. Start it there. ${KEEPS_TRYING}`,
-  4408: (name) => `${name} didn't answer in time. It may be asleep or on a slow network. ${KEEPS_TRYING}`,
-  4429: () => "There were too many attempts in a short time. Wait a minute, then try again.",
+  4400: (name) => workspaceT("machineCause.pairedMachineIdentityChanged", { name }),
+  4401: (name) => workspaceT("machineCause.peerNoLongerRecognizesMachine", { name }),
+  4403: (name) => workspaceT("machineCause.pairedMachineIdentityChanged", { name }),
+  4404: (name) => workspaceT("machineCause.remoteHostStoppedOrDisconnected", { name, retry: KEEPS_TRYING() }),
+  4408: (name) => workspaceT("machineCause.machineResponseTimedOut", { name, retry: KEEPS_TRYING() }),
+  4429: () => workspaceT("machineCause.tooManyConnectionAttempts"),
 };
 
 /**
@@ -48,26 +49,25 @@ const LINE_CAUSES: readonly {
 }[] = [
   {
     match: /not a member of this mesh|revoked from the mesh/,
-    detail: (name) => `${name} is no longer in this mesh. Add it to the mesh again to use it here.`,
+    detail: (name) => workspaceT("machineCause.machineNoLongerInMesh", { name }),
     needsPerson: true,
   },
   {
     match: /the mesh settles/,
-    detail: (name) =>
-      `This machine just reconnected and waits a few seconds before it reaches ${name}. ${KEEPS_TRYING}`,
+    detail: (name) => workspaceT("machineCause.connectionDelayedAfterReconnect", { name, retry: KEEPS_TRYING() }),
   },
   {
     match: /waiting for the dial budget/,
-    detail: (name) => `This machine is spacing out its attempts to reach ${name}. ${KEEPS_TRYING}`,
+    detail: (name) => workspaceT("machineCause.connectionRetryBackoff", { name, retry: KEEPS_TRYING() }),
   },
   {
     match: /keeps no relay uplink/,
-    detail: (name) => `This machine has no relay connection, so it can't reach ${name}. Check its doriface-host.`,
+    detail: (name) => workspaceT("machineCause.localRelayDisconnected", { name }),
     needsPerson: true,
   },
   {
     match: /doriface-host is not running/,
-    detail: (name) => `doriface-host isn't running on this machine, so it can't reach ${name}. Start it here.`,
+    detail: (name) => workspaceT("machineCause.localHostNotRunning", { name }),
     needsPerson: true,
   },
 ];
@@ -90,8 +90,8 @@ function coreTooOld(name: string, version: string | undefined): MachineCause | u
   const bare = version?.replace(/^hc /, "");
   if (bare === undefined || !/^\d+\.\d+/.test(bare) || meetsHcFloor(bare)) return undefined;
   return {
-    title: `${name} needs a newer herdr-core`,
-    detail: `${name}'s herdr-core is ${bare}, and Doriterm needs ${HC_VERSION_FLOOR} or newer. Run doriface-host --install-hc on that computer.`,
+    title: workspaceT("machineCause.machineNeedsNewerHerdrCore", { name }),
+    detail: workspaceT("machineCause.herdrCoreUpdateInstructions", { name, version: bare, minimum: HC_VERSION_FLOOR }),
     retryless: true,
     needsPerson: true,
   };
@@ -108,16 +108,20 @@ export function machineCause(
   const { name, state } = view;
   if (state === "connected") return coreTooOld(name, view.version);
   if (state === "reconnecting") {
-    return { title: `Reconnecting to ${name}`, detail: `${stateReason(state, name)}; try again once it is back.` };
+    return {
+      title: workspaceT("machineCause.reconnectingToMachine", { name }),
+      detail: workspaceT("machineCause.retryAfterMachineReturns", { value: stateReason(state, name) }),
+    };
   }
-  if (state === "connecting") return { title: stateReason(state, name), detail: `${name} is being reached now.` };
+  if (state === "connecting")
+    return { title: stateReason(state, name), detail: workspaceT("machineCause.connectingToMachineNow", { name }) };
   if (state === "needs_login") {
-    const detail = `It turned down this machine's login. Run hc machine login ${name} here, then try again.`;
+    const detail = workspaceT("machineCause.machineLoginRejected", { name });
     return { title: stateReason(state, name), detail, needsPerson: true };
   }
   const known = knownCause(name, view.why ?? "");
   if (known !== undefined)
     return { title: offlineReason(name), detail: known.detail, ...(known.needsPerson ? { needsPerson: true } : {}) };
-  const fallback = `${name} isn't answering. Check that it's on and reachable from here. ${KEEPS_TRYING}`;
+  const fallback = workspaceT("machineCause.machineNotResponding", { name, retry: KEEPS_TRYING() });
   return { title: offlineReason(name), detail: fallback, unexplained: true };
 }

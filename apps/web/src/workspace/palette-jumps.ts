@@ -1,3 +1,4 @@
+import { workspaceT } from "../i18n/catalogs/workspace.ts";
 import type { Command } from "@doriface/ui";
 import { SECTIONS } from "../settings/settings-sections.tsx";
 import type { ListedSpace } from "./model.ts";
@@ -10,13 +11,13 @@ const SETTINGS = "settings:";
 export function jumpCommands(spaces: readonly ListedSpace[]): Command[] {
   return [
     ...spaces.map((space): Command => {
-      const row = { id: `${SPACE}${space.id}`, label: space.name, group: "Spaces" };
+      const row = { id: `${SPACE}${space.id}`, label: space.name, group: workspaceT("palette.groupSpaces") };
       return space.machine === undefined ? row : { ...row, hint: space.machine };
     }),
     ...SECTIONS.map((section): Command => ({
       id: `${SETTINGS}${section.id}`,
       label: section.label,
-      group: "Settings",
+      group: workspaceT("palette.groupSettings"),
     })),
   ];
 }

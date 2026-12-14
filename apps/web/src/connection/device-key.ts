@@ -2,6 +2,7 @@ import { generateKeyPair } from "@doriface/crypto";
 import { x25519 } from "@noble/curves/ed25519.js";
 import { deviceStore, refusesToClone, type KeyValueStore } from "../storage/idb.ts";
 import { authorityOf, checkedStatic } from "../storage/key-authority.ts";
+import { panelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 /** The device's X25519 static key: its public half plus the DH the Noise handshake needs. */
 export interface DeviceKey {
@@ -180,5 +181,5 @@ function loadCachedDeviceKey(storage: KeyValueStore, subtle: SubtleCrypto | null
 
 function asRaw(stored: StoredWebCrypto | StoredRaw): StoredRaw {
   if (stored.kind === "raw") return stored;
-  throw new Error("the stored device key needs WebCrypto X25519, which this browser no longer offers");
+  throw new Error(panelsRuntimeT("device-key.the-stored-device-key-needs-webcrypto-x25519-which"));
 }

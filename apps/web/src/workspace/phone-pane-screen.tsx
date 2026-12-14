@@ -5,6 +5,7 @@ import { PANEL_MODS } from "@doriface/protocol/panels";
 import { Button, IconButton } from "@doriface/ui";
 import { ChevronLeft, X } from "lucide-react";
 import { type ReactNode, useMemo, useRef } from "react";
+import { useWorkspaceT } from "../i18n/catalogs/workspace.ts";
 import { type PanelActions, paneKindOf } from "./pane-kinds.tsx";
 import type { PaneSends } from "./pane-sends.ts";
 import type { ListedSpace, Session } from "./model.ts";
@@ -32,6 +33,7 @@ export function PhonePaneFrame(props: {
   readonly embedded?: boolean;
   readonly children: ReactNode;
 }) {
+  const tWorkspace = useWorkspaceT();
   const section = (
     <section
       data-pane-kind={props.kind}
@@ -44,7 +46,7 @@ export function PhonePaneFrame(props: {
         ) : (
           <Button
             variant="ghost"
-            aria-label={`Back to ${props.backTo}`}
+            aria-label={tWorkspace("phoneHeader.backToDestination", { destination: props.backTo })}
             className="min-h-(--control) gap-1 px-2 text-foreground"
             onClick={props.onBack}
           >
@@ -57,7 +59,7 @@ export function PhonePaneFrame(props: {
           {props.title}
         </h1>
         {props.onClose === undefined ? null : (
-          <IconButton label="Close pane" icon={<X />} size="md" onClick={props.onClose} />
+          <IconButton label={tWorkspace("paneFrame.closePane")} icon={<X />} size="md" onClick={props.onClose} />
         )}
       </header>
       {props.children}

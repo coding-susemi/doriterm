@@ -1,5 +1,6 @@
 import { ScrollArea, cn } from "@doriface/ui";
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { useWorkspaceT, workspaceT } from "../i18n/catalogs/workspace.ts";
 import { clampShare, DEFAULT_AGENTS_SHARE, shareBounds } from "./layout.ts";
 import { useAgentsShare } from "./layout-store.ts";
 
@@ -32,6 +33,7 @@ export interface SidebarSplitProps {
  * arrows (Home and End for the limits) to share the height; each section keeps a minimum, and a double-click resets.
  */
 export function SidebarSplit({ spaces, agents, rail = false }: SidebarSplitProps) {
+  const tWorkspace = useWorkspaceT();
   const [share, setShare] = useAgentsShare();
   const root = useRef<HTMLDivElement | null>(null);
   const [total, setTotal] = useState(0);
@@ -97,12 +99,12 @@ export function SidebarSplit({ spaces, agents, rail = false }: SidebarSplitProps
   const separator = (
     <div
       role="separator"
-      aria-label="Resize Spaces and Agents"
+      aria-label={tWorkspace("sidebarSplit.resizeSections")}
       aria-orientation="horizontal"
       aria-valuemin={Math.round(bounds.min * 100)}
       aria-valuemax={Math.round(bounds.max * 100)}
       aria-valuenow={Math.round(shown * 100)}
-      aria-valuetext={`Agents ${Math.round(shown * 100)} percent`}
+      aria-valuetext={workspaceT("sidebarSplit.percent", { percent: Math.round(shown * 100) })}
       tabIndex={0}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}

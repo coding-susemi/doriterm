@@ -134,9 +134,17 @@ export const terminalConfigStore =
     : new TerminalConfigStore(deviceStore, legacyFontSize());
 
 export function useTerminalConfig(store: TerminalConfigStore = terminalConfigStore): TerminalConfig {
-  return useSyncExternalStore(store.subscribe, () => store.config);
+  return useSyncExternalStore(
+    store.subscribe,
+    () => store.config,
+    () => store.config,
+  );
 }
 
 export function useTerminalConfigError(store: TerminalConfigStore = terminalConfigStore): Error | null {
-  return useSyncExternalStore(store.subscribe, () => store.error);
+  return useSyncExternalStore(
+    store.subscribe,
+    () => store.error,
+    () => store.error,
+  );
 }

@@ -1,5 +1,6 @@
 import { Check, Copy } from "lucide-react";
 import { cn } from "../lib/cn.ts";
+import { useUiT } from "../lib/i18n.ts";
 import { Button } from "./button.tsx";
 
 export interface CopyBlockProps {
@@ -11,14 +12,14 @@ export interface CopyBlockProps {
   readonly className?: string;
 }
 
-const COPIED_LABEL = "Copied";
-
 /**
  * A monospace block whose text wraps without scrolling sideways and preserves whitespace for multi-line JSON.
  * Its ghost copy button keeps one width between the idle and copied states.
  */
 export function CopyBlock({ text, label, copyLabel, copied = false, onCopy, className }: CopyBlockProps) {
-  const actionLabel = copyLabel ?? "Copy";
+  const t = useUiT();
+  const actionLabel = copyLabel ?? t("techDetails.copy");
+  const copiedLabel = t("copyBlock.copied");
   return (
     <div
       className={cn(
@@ -34,7 +35,7 @@ export function CopyBlock({ text, label, copyLabel, copied = false, onCopy, clas
         variant="ghost"
         size="sm"
         onClick={onCopy}
-        aria-label={`${actionLabel}: ${label}`}
+        aria-label={t("copyBlock.aria", { actionLabel, label })}
         className="ml-auto shrink-0"
       >
         {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
@@ -43,7 +44,7 @@ export function CopyBlock({ text, label, copyLabel, copied = false, onCopy, clas
             {actionLabel}
           </span>
           <span className={cn("col-start-1 row-start-1", !copied && "invisible")} aria-hidden={!copied || undefined}>
-            {COPIED_LABEL}
+            {copiedLabel}
           </span>
         </span>
       </Button>

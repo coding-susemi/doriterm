@@ -1,3 +1,4 @@
+import { uiT } from "../lib/i18n.ts";
 import { parseRgb, parseRgba, type Rgb } from "./color.ts";
 
 /** The 26 semantic roles herdr-app resolves, in its order. */
@@ -71,15 +72,15 @@ function rgbField(key: string, value: unknown): Rgb {
  * a wrong ANSI count, or a malformed colour are errors, never silently dropped.
  */
 export function parseThemeFile(json: unknown): ThemeSource {
-  if (!isRecord(json)) throw new ThemeFileError("a theme file is a JSON object");
+  if (!isRecord(json)) throw new ThemeFileError(uiT("themePalette.notObject"));
   for (const key of Object.keys(json)) {
     if (!FILE_KEYS.has(key)) throw new ThemeFileError(`unknown field ${JSON.stringify(key)}`);
   }
   const ansiValue = json["ansi"];
-  if (!Array.isArray(ansiValue) || ansiValue.length !== 16) throw new ThemeFileError("ansi must list 16 colours");
+  if (!Array.isArray(ansiValue) || ansiValue.length !== 16) throw new ThemeFileError(uiT("themePalette.ansiLength"));
   const ansi = ansiValue.map((value, index) => rgbField(`ansi[${index}]`, value));
   const colors = json["colors"] ?? {};
-  if (!isRecord(colors)) throw new ThemeFileError("colors must be an object");
+  if (!isRecord(colors)) throw new ThemeFileError(uiT("themePalette.colorsNotObject"));
   const overrides: Record<string, string> = {};
   for (const [key, value] of Object.entries(colors)) {
     if (typeof value !== "string" || parseRgba(value) === undefined) {

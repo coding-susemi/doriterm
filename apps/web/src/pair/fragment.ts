@@ -1,3 +1,5 @@
+import { getLocale, type Locale } from "@doriface/i18n";
+import { flowsT } from "../i18n/catalogs/flows.ts";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
 
@@ -60,10 +62,7 @@ export type PairingParse =
   | { readonly ok: true; readonly offer: PairingOffer }
   | { readonly ok: false; readonly reason: string };
 
-const OLDER_HOST = "This pairing link comes from an older doriface-host. Run doriface-host pair again.";
 /** A secret that failed its own checks after the paste was normalised (#3253): the invite changed on its way here. */
-const CHANGED_IN_TRANSIT =
-  "This invite looks changed in transit (chat apps can alter links). Copy it from a code block or scan the QR code.";
 
 const paramsOf = (hash: string): URLSearchParams => new URLSearchParams(hash.replace(/^#/, ""));
 
@@ -71,9 +70,10 @@ const paramsOf = (hash: string): URLSearchParams => new URLSearchParams(hash.rep
 export const linkTarget = (hash: string): PairingTarget => (paramsOf(hash).get("m") === "1" ? "mesh" : "device");
 
 /** Parses `#h=&k=&s=&p=&r=` and checks that hostId belongs to the signing key it came with. */
-export function parsePairingFragment(hash: string): PairingParse {
+export function parsePairingFragment(hash: string, locale: Locale = getLocale()): PairingParse {
   const params = paramsOf(hash);
-  if (!params.has("p") && params.has("c")) return { ok: false, reason: OLDER_HOST };
+  if (!params.has("p") && params.has("c"))
+    return { ok: false, reason: flowsT("flows.pair.oldPairLink", undefined, locale) };
   const hostId = params.get("h") ?? "";
   const noiseStaticPub = fromBase64Url(params.get("k") ?? "");
   const signPub = fromBase64Url(params.get("s") ?? "");
@@ -81,10 +81,12 @@ export function parsePairingFragment(hash: string): PairingParse {
   const linkSecret = link.length === 43 ? fromBase64Url(link) : null;
   const relayUrl = params.get("r") ?? "";
   const target = linkTarget(hash);
-  if (noiseStaticPub === null || signPub === null) return { ok: false, reason: "The host's keys are missing." };
-  if (linkSecret?.byteLength !== 32) return { ok: false, reason: CHANGED_IN_TRANSIT };
-  if (!/^wss?:\/\//.test(relayUrl)) return { ok: false, reason: "The relay address is not a WebSocket URL." };
-  return offerFrom({ hostId, noiseStaticPub, signPub }, { mode: "link", linkSecret }, { relayUrl, target });
+  if (noiseStaticPub === null || signPub === null)
+    return { ok: false, reason: flowsT("flows.pair.missingKeys", undefined, locale) };
+  if (linkSecret?.byteLength !== 32)
+    return { ok: false, reason: flowsT("flows.pair.alteredInvite", undefined, locale) };
+  if (!/^wss?:\/\//.test(relayUrl)) return { ok: false, reason: flowsT("flows.pair.notWebSocket", undefined, locale) };
+  return offerFrom({ hostId, noiseStaticPub, signPub }, { mode: "link", linkSecret }, { relayUrl, target }, locale);
 }
 
 export interface HostKeys {
@@ -99,12 +101,17 @@ export interface OfferPlacement {
 }
 
 /** Checks that hostId belongs to the signing key, then attaches the fingerprint to show. */
-export function offerFrom(keys: HostKeys, secret: OfferSecret, placement: OfferPlacement): PairingParse {
+export function offerFrom(
+  keys: HostKeys,
+  secret: OfferSecret,
+  placement: OfferPlacement,
+  locale: Locale = getLocale(),
+): PairingParse {
   const { relayUrl, target } = placement;
   if (keys.noiseStaticPub.byteLength !== 32 || keys.signPub.byteLength !== 32) {
-    return { ok: false, reason: "The host's keys are malformed." };
+    return { ok: false, reason: flowsT("flows.pair.malformedKeys", undefined, locale) };
   }
   if (hostIdOf(keys.signPub) !== keys.hostId)
-    return { ok: false, reason: "The host ID does not match its signing key." };
+    return { ok: false, reason: flowsT("flows.pair.hostKeyIdMismatch", undefined, locale) };
   return { ok: true, offer: { ...keys, secret, relayUrl, target, fingerprint: fingerprintOf(keys.noiseStaticPub) } };
 }

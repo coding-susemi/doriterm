@@ -1,5 +1,6 @@
 import { type ComponentProps, Fragment, useRef } from "react";
 import { cn } from "../lib/cn.ts";
+import { useUiT } from "../lib/i18n.ts";
 import { AgentMark } from "./agent-mark.tsx";
 import type { Agent } from "./agent-row.tsx";
 import { brandKindOf, OwnerlessMark, PinnedMark, TodoProgress } from "./agent-row-parts.tsx";
@@ -53,10 +54,11 @@ export function AgentCard({
   className,
   ...props
 }: AgentCardProps) {
+  const t = useUiT();
   const cells = guideCells(agent.guides, agent.depth, depthCap);
   const child = cells.length > 0;
   const brandKind = brandKindOf(agent.kind);
-  const age = agent.age === "<1m" ? "now" : agent.age;
+  const age = agent.age === "<1m" ? t("agent.now") : agent.age;
   const quiet = (agent.status === "idle" || agent.status === "unknown") && !selected;
   // With nothing said, the detail is the space's name, which the bottom where line already says.
   const said = agent.detail === undefined || agent.detail === agent.space ? undefined : agent.detail;
@@ -147,7 +149,11 @@ export function AgentCard({
             >
               {agent.name}
             </span>
-            {parentName === undefined ? null : <span className="sr-only">, child session of {parentName}</span>}
+            {parentName === undefined ? null : (
+              <span className="sr-only">
+                {t("agent.childOf")} {parentName}
+              </span>
+            )}
             {agent.status === "blocked" && !compactBlocked ? <StatusChip status="blocked" glyph={false} /> : null}
           </span>
           {said === undefined ? null : (

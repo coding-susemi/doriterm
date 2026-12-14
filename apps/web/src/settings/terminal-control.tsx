@@ -1,3 +1,7 @@
+import type { Locale } from "@doriface/i18n";
+import { useLocale } from "@doriface/ui";
+import { keyLabel } from "../ghostty/keys-font.ts";
+import { settingsExtraT, useSettingsExtraT } from "../i18n/catalogs/settings-extra.ts";
 import { IconButton, Input, NumberStepper, SegmentedControl, Switch, cn } from "@doriface/ui";
 import { Plus, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -13,11 +17,13 @@ export interface KeyControlProps {
   readonly onInvalid: (reason: string | null) => void;
 }
 
-const OPTIONAL_BOOL = [
-  { value: "", label: "Programs" },
-  { value: "true", label: "On" },
-  { value: "false", label: "Off" },
-] as const;
+function getOptionalBool() {
+  return [
+    { value: "", label: settingsExtraT("terminal-control.programs") },
+    { value: "true", label: settingsExtraT("terminal-control.on") },
+    { value: "false", label: settingsExtraT("terminal-control.off") },
+  ] as const;
+}
 
 /** One text value, committed on blur or Enter after the key's own check. */
 function TextValue({
@@ -40,6 +46,7 @@ function TextValue({
   readonly onEnterCommit?: () => void;
   readonly onInvalid: (reason: string | null) => void;
 }) {
+  const locale = useLocale();
   const [draft, setDraft] = useState(value);
   const [invalid, setInvalid] = useState(false);
   useEffect(() => setDraft(value), [value]);
@@ -50,7 +57,7 @@ function TextValue({
       onInvalid(null);
       return false;
     }
-    const checked = draft === "" ? { ok: true as const } : checkValue(def.kind, draft);
+    const checked = draft === "" ? { ok: true as const } : checkValue(def.kind, draft, locale);
     setInvalid(!checked.ok);
     onInvalid(checked.ok ? null : checked.reason);
     if (checked.ok) onCommit(draft);
@@ -67,7 +74,7 @@ function TextValue({
         />
       )}
       <Input
-        aria-label={def.key}
+        aria-label={keyLabel(def, locale)}
         mono
         spellCheck={false}
         autoComplete="off"
@@ -104,6 +111,7 @@ function useEntryErrors(
 }
 
 function ListValue({ def, values, disabled, onCommit, onInvalid }: KeyControlProps) {
+  const st = useSettingsExtraT();
   const [adding, setAdding] = useState(false);
   const addButton = useRef<HTMLButtonElement>(null);
   // Set only when Enter committed the new field and closed it: focus goes back to Add instead of the page body.
@@ -129,7 +137,12 @@ function ListValue({ def, values, disabled, onCommit, onInvalid }: KeyControlPro
             onCommit={(next) => set(index, next)}
             onInvalid={errorFor(`entry-${index}`)}
           />
-          <IconButton label={`Remove ${value}`} icon={<X />} disabled={disabled} onClick={() => set(index, "")} />
+          <IconButton
+            label={st("terminal-control.remove", { value: value })}
+            icon={<X />}
+            disabled={disabled}
+            onClick={() => set(index, "")}
+          />
         </li>
       ))}
       <li className="flex items-center gap-1">
@@ -139,7 +152,7 @@ function ListValue({ def, values, disabled, onCommit, onInvalid }: KeyControlPro
             value=""
             disabled={disabled}
             autoFocus
-            placeholder={PLACEHOLDER[def.kind.type] ?? ""}
+            placeholder={getPlaceholder()[def.kind.type] ?? ""}
             onCommit={(next) => {
               setAdding(false);
               if (next !== "") onCommit([...values, next]);
@@ -152,7 +165,7 @@ function ListValue({ def, values, disabled, onCommit, onInvalid }: KeyControlPro
         ) : (
           <IconButton
             ref={addButton}
-            label={`Add ${def.key}`}
+            label={st("terminal-control.add", { key: def.key })}
             icon={<Plus />}
             disabled={disabled}
             onClick={() => setAdding(true)}
@@ -163,19 +176,22 @@ function ListValue({ def, values, disabled, onCommit, onInvalid }: KeyControlPro
   );
 }
 
-const PLACEHOLDER: Readonly<Record<string, string>> = {
-  text: "Family name",
-  feature: "-calt",
-  variation: "wght=500",
-  palette: "0=#000000",
-  color: "#rrggbb",
-  metric: "10%",
-  padding: "4,8",
-  theme: "light:Day,dark:Night",
-};
+function getPlaceholder(): Readonly<Record<string, string>> {
+  return {
+    text: settingsExtraT("terminal-control.family-name"),
+    feature: "-calt",
+    variation: "wght=500",
+    palette: "0=#000000",
+    color: "#rrggbb",
+    metric: "10%",
+    padding: "4,8",
+    theme: "light:Day,dark:Night",
+  };
+}
 
 /** The control for a key, chosen by the key's kind. */
 export function KeyControl(props: KeyControlProps) {
+  const locale = useLocale();
   const { def, values, disabled, onCommit, onInvalid } = props;
   const value = values.at(-1) ?? "";
   const kind = def.kind;
@@ -185,7 +201,7 @@ export function KeyControl(props: KeyControlProps) {
     return (
       <span className="flex">
         <Switch
-          aria-label={def.label ?? def.key}
+          aria-label={keyLabel(def, locale)}
           disabled={disabled}
           checked={value === "true" || value === "clipboard"}
           onCheckedChange={(checked) => onCommit([checked ? "true" : "false"])}
@@ -197,9 +213,9 @@ export function KeyControl(props: KeyControlProps) {
     case "optional-bool":
       return (
         <SegmentedControl
-          label={def.key}
+          label={keyLabel(def, locale)}
           disabled={disabled}
-          options={OPTIONAL_BOOL}
+          options={getOptionalBool()}
           value={value}
           onValueChange={(next) => onCommit([next])}
         />
@@ -207,9 +223,9 @@ export function KeyControl(props: KeyControlProps) {
     case "enum":
       return (
         <SegmentedControl
-          label={def.key}
+          label={keyLabel(def, locale)}
           disabled={disabled}
-          options={kind.values.map((entry) => ({ value: entry, label: entry.replace("_", " ") }))}
+          options={kind.values.map((entry) => ({ value: entry, label: optionLabel(entry, locale) }))}
           value={value}
           onValueChange={(next) => onCommit([next])}
         />
@@ -217,7 +233,7 @@ export function KeyControl(props: KeyControlProps) {
     case "number":
       return (
         <NumberStepper
-          label={def.label ?? def.key}
+          label={keyLabel(def, locale)}
           disabled={disabled}
           min={kind.min}
           max={kind.max}
@@ -234,10 +250,26 @@ export function KeyControl(props: KeyControlProps) {
           def={def}
           value={value}
           disabled={disabled}
-          placeholder={PLACEHOLDER[kind.type] ?? ""}
+          placeholder={getPlaceholder()[kind.type] ?? ""}
           onCommit={(next) => onCommit(next === "" ? [] : [next])}
           onInvalid={onInvalid}
         />
       );
+  }
+}
+
+function optionLabel(value: string, locale: Locale): string {
+  switch (value) {
+    case "block":
+    case "bar":
+    case "underline":
+    case "block_hollow":
+    case "true":
+    case "false":
+    case "always":
+    case "clipboard":
+      return settingsExtraT(`ghostty.option.${value}`, undefined, locale);
+    default:
+      return value.replace("_", " ");
   }
 }

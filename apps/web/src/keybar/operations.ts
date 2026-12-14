@@ -1,3 +1,4 @@
+import { devicesKeysT as t } from "../i18n/catalogs/devices-keys.ts";
 import { DEFAULT_KEY_IDS, SPECIAL_KEYS, specialKey } from "./catalog.ts";
 import { parseKeyInput } from "./custom.ts";
 import { type CustomKey, type KeyBarSettings, KEYBAR_VERSION } from "./settings.ts";
@@ -86,11 +87,11 @@ export function addFavorite(
   entry: { readonly id: string; readonly label: string; readonly input: string },
 ): FavoriteResult {
   const label = entry.label.trim();
-  if (label === "") return { kind: "error", reason: "Give the key a label, e.g. Interrupt." };
+  if (label === "") return { kind: "error", reason: t("keybar.missingLabel") };
   const parsed = parseKeyInput(entry.input);
   if (parsed.kind === "error") return { kind: "error", reason: parsed.reason };
   if (settings.favorites.some((key) => key.id === entry.id)) {
-    return { kind: "error", reason: "That key is already in Favorites." };
+    return { kind: "error", reason: t("keybar.duplicate") };
   }
   const key: CustomKey = { id: entry.id, label, input: entry.input.trim(), bytes: parsed.key.bytes };
   const packs = settings.packs.includes(FAVORITES_PACK_ID) ? settings.packs : [...settings.packs, FAVORITES_PACK_ID];

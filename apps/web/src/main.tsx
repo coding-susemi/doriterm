@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 import { registerSW } from "virtual:pwa-register";
 import { appearanceStore, startAppearance } from "./appearance/appearance.ts";
 import { checkBaseline } from "./baseline.ts";
+import { initWebLocale } from "./i18n/index.ts";
 import { CrashProbe } from "./crash/crash-probe.ts";
 import { CrashScreen } from "./crash/crash-screen.tsx";
 import { RenderBoundary } from "./crash/render-boundary.tsx";
@@ -52,6 +53,7 @@ import { desktopSessionDeps, followRoster } from "./mesh/roster-refresh.ts";
 
 // First: a browser below the baseline is told to update before the app starts or connects (#556).
 checkBaseline();
+initWebLocale();
 startAppearance();
 startTelemetry(connectionStore);
 startCrashReporting();

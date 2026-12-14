@@ -1,5 +1,6 @@
 import { CornerDownLeft } from "lucide-react";
 import { cn } from "../lib/cn.ts";
+import { useUiT } from "../lib/i18n.ts";
 import { answerBlock, answerFrame } from "./answer-frame.ts";
 import { Badge } from "./badge.tsx";
 import { Button } from "./button.tsx";
@@ -38,19 +39,20 @@ export function WaitingKeysCard({
   className,
   ...rest
 }: WaitingKeysCardProps & Readonly<Record<`data-${string}`, string>>) {
+  const t = useUiT();
   const said = keys.find((each) => each.key === pressed);
   return (
     <section
       {...rest}
       role="group"
-      aria-label="Answer the waiting agent"
+      aria-label={t("waitingKeys.aria")}
       className={cn(answerFrame, "border-status-blocked", className)}
     >
       <Badge tone="blocked" className="self-start">
         <StatusIndicator status="blocked" decorative className="-ml-0.5" />
-        Needs you
+        {t("waitingKeys.badge")}
       </Badge>
-      <p className="m-0 text-base font-semibold text-pretty text-foreground">Waiting for input</p>
+      <p className="m-0 text-base font-semibold text-pretty text-foreground">{t("waitingKeys.title")}</p>
       {prompt === undefined ? null : (
         <pre data-waiting-prompt className={answerBlock}>
           {prompt}
@@ -75,10 +77,10 @@ export function WaitingKeysCard({
       </div>
       {failed ? (
         <p role="alert" className="m-0 text-xs font-medium text-destructive">
-          That key did not reach the terminal
+          {t("waitingKeys.failed")}
         </p>
       ) : said === undefined ? null : (
-        <p className="m-0 text-xs text-muted-foreground">Sent {said.name}, waiting for the agent…</p>
+        <p className="m-0 text-xs text-muted-foreground">{t("waitingKeys.sent", { name: said.name })}</p>
       )}
     </section>
   );

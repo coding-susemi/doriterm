@@ -1,5 +1,6 @@
 import { freshId, moveTabToSpace } from "@doriface/protocol/layout";
 import { useCallback } from "react";
+import { workspaceT } from "../i18n/catalogs/workspace.ts";
 import type { Zone } from "../layout/drop-zone.ts";
 import { tabKey } from "../layout/view.ts";
 import { awayCore, findTerminal, landingPane, type LayoutTab, localOf } from "./layout-model.ts";
@@ -77,10 +78,9 @@ interface Leaving {
   readonly pane: string;
 }
 
-const OTHER_MACHINE = "this space is on another machine, and a tab only moves between spaces of its own machine.";
-const NOT_SAVED = "this tab's layout cannot be changed right now.";
-const NO_MACHINE_ID =
-  "its machine gave no permanent id, so the tab could not say where the terminal runs for every device that reads it.";
+const OTHER_MACHINE = () => workspaceT("useTerminalDrops.tabMoveDifferentDevice");
+const NOT_SAVED = () => workspaceT("useTerminalDrops.tabLayoutChangeUnavailable");
+const NO_MACHINE_ID = () => workspaceT("useTerminalDrops.tabDeviceIdMissing");
 
 export function useTerminalDrops({ tabs, focused, layoutOf, show, active, told }: TerminalDropsContext): TerminalDrops {
   const place = useCallback(
@@ -139,7 +139,7 @@ export function useTerminalDrops({ tabs, focused, layoutOf, show, active, told }
       // Never a name in its place: another core reading the document would take a name for one of its own machines.
       const core = awayCore(address, tab.machine, layoutOf);
       if (core === null) {
-        told(`Can't bring it into this tab: ${NO_MACHINE_ID}`);
+        told(workspaceT("useTerminalDrops.moveIntoTabFailed", { reason: NO_MACHINE_ID() }));
         return false;
       }
       const drop = { tab: tab.id, target: target.pane, zone: target.zone };
@@ -197,7 +197,7 @@ export function useTerminalDrops({ tabs, focused, layoutOf, show, active, told }
       if (!written || createdTab === null || createdPane === null) return null;
       const made = tabKey(layout.machineId, createdTab);
       if (hadFocus) show(made, createdPane);
-      told("Moved to a new tab");
+      told(workspaceT("useTerminalDrops.movedToNewTab"));
       return made;
     },
     [focused, layoutOf, show, tabs, told],
@@ -210,9 +210,19 @@ export function useTerminalDrops({ tabs, focused, layoutOf, show, active, told }
       const there = tabs.filter((each) => each.spaceKey === space && !each.transient);
       const elsewhere = there.find((each) => each.machine !== tab.machine);
       if (there.length === 0 || elsewhere !== undefined)
-        return { kind: "refused", reason: OTHER_MACHINE, line: `on ${elsewhere?.machine ?? "another machine"}` };
+        return {
+          kind: "refused",
+          reason: OTHER_MACHINE(),
+          line: workspaceT("useTerminalDrops.machineLocation", {
+            value: elsewhere?.machine ?? workspaceT("useTerminalDrops.anotherMachine"),
+          }),
+        };
       if (tab.transient || tab.readOnly !== null || layoutOf(tab.machine)?.readOnly !== null)
-        return { kind: "refused", reason: NOT_SAVED, line: "this tab's layout cannot change right now" };
+        return {
+          kind: "refused",
+          reason: NOT_SAVED(),
+          line: workspaceT("useTerminalDrops.tabLayoutChangeUnavailable2"),
+        };
       // As moveTabToSpace places it: last, or a pinned tab last of the pinned ones.
       return { kind: "lands", index: tab.pinned ? there.filter((each) => each.pinned).length : there.length };
     },
@@ -227,7 +237,12 @@ export function useTerminalDrops({ tabs, focused, layoutOf, show, active, told }
       const layout = tab === undefined ? undefined : layoutOf(tab.machine);
       if (drop === null || tab === undefined) return false;
       if (drop.kind === "refused" || docSpace === undefined || layout === undefined) {
-        told(`Can't move to ${name}: ${drop.kind === "refused" ? drop.reason : NOT_SAVED}`);
+        told(
+          workspaceT("useTerminalDrops.moveToDestinationFailed", {
+            name,
+            reason: drop.kind === "refused" ? drop.reason : NOT_SAVED(),
+          }),
+        );
         return false;
       }
       const hadFocus = active === key;
@@ -236,7 +251,7 @@ export function useTerminalDrops({ tabs, focused, layoutOf, show, active, told }
       );
       if (!written) return false;
       if (hadFocus) show(key, landingPane(tabs, focused, key));
-      told(`Moved to ${name}`);
+      told(workspaceT("useTerminalDrops.movedToDestination", { name }));
       return true;
     },
     [active, focused, layoutOf, show, spaceDrop, tabs, told],

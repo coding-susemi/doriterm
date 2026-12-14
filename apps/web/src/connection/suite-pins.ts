@@ -1,5 +1,6 @@
 import { type ClientSuite, dialWithSuite, pinAfter, type SecureSession, suiteFor } from "@doriface/crypto";
 import type { KeyValueStore } from "../storage/idb.ts";
+import { panelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 const PREFIX = "suite-pin:";
 
@@ -10,7 +11,7 @@ const PREFIX = "suite-pin:";
 export class SuitePinsUnreadableError extends Error {
   override readonly name = "SuitePinsUnreadableError";
   constructor(hostId: string) {
-    super(`this browser's suite pin for host ${hostId} is unreadable`);
+    super(panelsRuntimeT("suite-pins.this-browser-s-suite-pin-for-host-hostid", { hostId }));
   }
 }
 

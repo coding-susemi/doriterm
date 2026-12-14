@@ -12,9 +12,15 @@ import {
   formatNumber,
   formatRelativeFromNow,
   formatRelativeTime,
+  getLocale,
+  getLocalePreference,
+  initLocaleStore,
   LOCALE_STORAGE_KEY,
   readLocalePreference,
+  resetLocaleStore,
   resolveLocale,
+  setLocalePreference,
+  subscribeLocale,
   translate,
   writeLocalePreference,
   type LocaleStorage,
@@ -102,5 +108,36 @@ describe("Intl wrappers and UI font token invariants", () => {
     expect(uiMatch?.[1]).toContain("Apple SD Gothic Neo");
     expect(termMatch?.[1]).toContain('"JetBrains Mono Variable"');
     expect(termMatch?.[1]).not.toContain("Pretendard");
+  });
+});
+
+describe("reactive locale store", () => {
+  test("notifies subscribers and resolves locale changes through storage", () => {
+    const store = new Map<string, string>();
+    const storage: LocaleStorage = {
+      getItem: (k) => store.get(k) ?? null,
+      setItem: (k, v) => void store.set(k, v),
+    };
+    let notifications = 0;
+    const unsubscribe = subscribeLocale(() => {
+      notifications += 1;
+    });
+    try {
+      resetLocaleStore();
+      expect(getLocalePreference()).toBe("system");
+      expect(setLocalePreference("ko", storage)).toBe("ko");
+      expect(getLocalePreference()).toBe("ko");
+      expect(getLocale()).toBe("ko");
+      expect(store.get(LOCALE_STORAGE_KEY)).toBe("ko");
+
+      expect(setLocalePreference("system", storage, ["en-US"])).toBe("en");
+      expect(initLocaleStore(storage, ["ko-KR"])).toBe("ko");
+      expect(setLocalePreference("fr", storage, ["en-US"])).toBe("en");
+      expect(getLocalePreference()).toBe("system");
+      expect(notifications).toBeGreaterThanOrEqual(4);
+    } finally {
+      unsubscribe();
+      resetLocaleStore();
+    }
   });
 });

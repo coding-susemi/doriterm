@@ -1,3 +1,4 @@
+import { flowsT, useFlowsT } from "../i18n/catalogs/flows.ts";
 import { keepStorage } from "../storage/keep-storage.ts";
 import { base64urlEncode, closeCodeOf, PAIRING_TTL_MS } from "@doriface/crypto";
 import { JOINER_EXPECTS, MeshLines } from "@doriface/mesh/join";
@@ -24,7 +25,8 @@ export function useBrowserJoin() {
   const [failure, setFailure] = useState<string>();
   const [device, setDevice] = useState<PairingOffer>();
   const [busy, setBusy] = useState(false);
-  const [inviter, setInviter] = useState("the inviting machine");
+  const t = useFlowsT();
+  const [inviter, setInviter] = useState<string>();
   const active = useRef<BrowserJoin | undefined>(undefined);
   const generation = useRef(0);
   const running = useRef(false);
@@ -51,8 +53,7 @@ export function useBrowserJoin() {
         const identity = await loadBrowserIdentity(slotKeys(deviceStore, slot));
         const inviterName =
           resume?.inviterName ??
-          connectionStore.entries().find((entry) => entry.target.hostId === offer?.hostId)?.target.hostName ??
-          "the inviting machine";
+          connectionStore.entries().find((entry) => entry.target.hostId === offer?.hostId)?.target.hostName;
         setInviter(inviterName);
         const session =
           resume !== undefined
@@ -72,7 +73,7 @@ export function useBrowserJoin() {
         const context = resume ?? {
           name,
           relayUrl: offer?.relayUrl ?? connectionStore.settings.relayUrl,
-          inviterName,
+          inviterName: inviterName ?? flowsT("flows.pair.fallbackInviter"),
           dialed: { hostId: offer?.hostId ?? "", noisePub: base64urlEncode(offer?.noiseStaticPub ?? new Uint8Array()) },
           expiresAt: Date.now() + PAIRING_TTL_MS,
         };
@@ -110,7 +111,7 @@ export function useBrowserJoin() {
         // A resume that failed in transit still needs its keys; a fresh join that never started a ceremony does not.
         if (join !== undefined && (resume === undefined || refused)) await abandonJoin(join.enrollment);
         if (run === generation.current)
-          setFailure(refused ? "Ask for a new invite" : error instanceof Error ? error.message : String(error));
+          setFailure(refused ? flowsT("flows.pair.newInvite") : error instanceof Error ? error.message : String(error));
       } finally {
         join?.end();
         if (run === generation.current) {
@@ -157,7 +158,7 @@ export function useBrowserJoin() {
     failure,
     device,
     busy,
-    inviter,
+    inviter: inviter ?? t("flows.pair.fallbackInviter"),
     start: execute,
     answer: (matches: boolean) => flow?.answer(matches),
     resume,

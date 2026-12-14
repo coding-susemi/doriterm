@@ -1,6 +1,7 @@
 import { Toast as BaseToast } from "@base-ui/react/toast";
 import { X } from "lucide-react";
 import { cn } from "../lib/cn.ts";
+import { useUiT } from "../lib/i18n.ts";
 import { overlaySurface } from "./overlay.ts";
 
 export const ToastProvider = BaseToast.Provider;
@@ -21,6 +22,7 @@ export interface ToastViewportProps {
 }
 
 export function ToastViewport({ className, container }: ToastViewportProps) {
+  const t = useUiT();
   const { toasts } = BaseToast.useToastManager();
   return (
     <BaseToast.Portal {...(container === undefined ? {} : { container })}>
@@ -46,7 +48,7 @@ export function ToastViewport({ className, container }: ToastViewportProps) {
               )}
             </BaseToast.Content>
             <BaseToast.Close
-              aria-label="Dismiss"
+              aria-label={t("toast.dismiss")}
               className="rounded-xs p-0.5 text-muted-foreground outline-none hover:text-foreground focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring [&_svg:not([data-slot=spinner])]:size-3.5"
             >
               <X />

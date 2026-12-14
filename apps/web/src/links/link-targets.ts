@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { guardedLocalStorage, type StorageLike } from "../storage/guarded.ts";
+import { panelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 /**
  * The kinds of link a terminal shows that can open: web pages and email addresses (`openableLink`), and file paths on
@@ -33,12 +34,17 @@ export function linkKind(href: string): LinkKind | null {
 
 /** What each choice is called where it runs: the desktop app hands links to the system, a browser opens a tab. */
 export function targetLabel(kind: LinkKind, target: LinkTarget, desktop: boolean): string {
-  if (target === "ask") return "Ask";
-  if (target === "pane") return "Browser pane";
-  if (target === "copy") return kind === "web" ? "Copy link" : kind === "email" ? "Copy address" : "Copy path";
-  if (kind === "email") return "Mail app";
-  if (kind === "file") return "Viewer pane";
-  return desktop ? "System browser" : "New tab";
+  if (target === "ask") return panelsRuntimeT("link-targets.ask");
+  if (target === "pane") return panelsRuntimeT("link-targets.browser-pane");
+  if (target === "copy")
+    return kind === "web"
+      ? panelsRuntimeT("link-targets.copy-link")
+      : kind === "email"
+        ? panelsRuntimeT("link-targets.copy-address")
+        : panelsRuntimeT("link-targets.copy-path");
+  if (kind === "email") return panelsRuntimeT("link-targets.mail-app");
+  if (kind === "file") return panelsRuntimeT("link-targets.viewer-pane");
+  return desktop ? panelsRuntimeT("link-targets.system-browser") : panelsRuntimeT("link-targets.new-tab");
 }
 
 /** The choices a kind offers here: a browser pane only for web links, and only where panes exist (the desktop app). */
@@ -111,5 +117,9 @@ export class LinkTargetStore {
 export const linkTargetStore = new LinkTargetStore(guardedLocalStorage());
 
 export function useLinkTargets(store: LinkTargetStore = linkTargetStore): LinkTargets {
-  return useSyncExternalStore(store.subscribe, () => store.targets);
+  return useSyncExternalStore(
+    store.subscribe,
+    () => store.targets,
+    () => store.targets,
+  );
 }

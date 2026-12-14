@@ -1,3 +1,4 @@
+import { useSettingsExtraT } from "../i18n/catalogs/settings-extra.ts";
 import { Button } from "@doriface/ui";
 import { Plus } from "lucide-react";
 import { keyText, specialKeysOn } from "../keybar/catalog.ts";
@@ -25,15 +26,16 @@ const offered = (id: string): number => {
 
 /** "Add keys": every key this host's bar can carry and does not, as pills; a tap puts it in the bar (mockup P8). */
 export function AddKeys({ settings, host, readOnly }: AddKeysProps) {
+  const st = useSettingsExtraT();
   const missing = specialKeysOn(host)
     .filter((entry) => !settings.keys.includes(entry.id))
     .toSorted((left, right) => offered(left.id) - offered(right.id));
   return (
-    <section aria-label="Add keys" className="flex flex-col">
-      <h3 className={captionClass}>Add keys</h3>
+    <section aria-label={st("add-keys.add-keys")} className="flex flex-col">
+      <h3 className={captionClass}>{st("add-keys.add-keys")}</h3>
       {missing.length === 0 ? (
         <p className="px-(--settings-caption-inset) text-(length:--settings-row-detail) leading-5 text-muted-foreground">
-          Every key is in the bar.
+          {st("add-keys.every-key-is-in-the-bar")}
         </p>
       ) : (
         <div className="flex flex-wrap gap-2">
@@ -42,7 +44,7 @@ export function AddKeys({ settings, host, readOnly }: AddKeysProps) {
               key={entry.id}
               data-restore-key={entry.id}
               variant="secondary"
-              aria-label={`Add ${entry.name}`}
+              aria-label={st("add-keys.add", { name: entry.name })}
               disabled={readOnly}
               className="h-(--control) gap-1 rounded-full px-3.5 text-(length:--settings-row-title) font-normal text-foreground"
               onClick={() => void keyBarStore.update((current) => restoreKey(current, entry.id))}

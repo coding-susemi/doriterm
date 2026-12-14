@@ -1,6 +1,7 @@
 import type { HcConnection } from "@doriface/client";
 import { commitArgv, diffArgv, GIT_REFUSALS, parseChanges, statusArgv } from "@doriface/protocol";
 import type { ChangesSummary } from "@doriface/protocol/panels";
+import { panelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 export type GitRead<T> =
   | { readonly kind: "read"; readonly value: T }
@@ -17,8 +18,10 @@ export async function run(
 ): Promise<GitRead<string>> {
   const reply = await connection.call("machine.exec", { argv: [...argv], ...(on === null ? {} : { on }), timeout: 60 });
   const code = reply.code ?? null;
-  if (reply.truncated === true) return { kind: "refused", reason: "git printed more than one reply holds" };
-  if (reply.timed_out === true) return { kind: "refused", reason: "git did not finish in time" };
+  if (reply.truncated === true)
+    return { kind: "refused", reason: panelsRuntimeT("read-changes.git-printed-more-than-one-reply-holds") };
+  if (reply.timed_out === true)
+    return { kind: "refused", reason: panelsRuntimeT("read-changes.git-did-not-finish-in-time") };
   if (code === 0) return { kind: "read", value: text(reply.stdout) };
   const said = text(reply.stderr).trim().split("\n").at(-1) ?? "";
   return {

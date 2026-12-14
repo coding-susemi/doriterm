@@ -8,6 +8,7 @@ import { restorable } from "./restorable.ts";
 import { restoreAll } from "./restore-run.ts";
 import { running } from "./running.ts";
 import { SessionsPane } from "./sessions-pane.tsx";
+import { usePanelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 /** What Sessions needs from the shell it is drawn in: the desktop's panes, or the phone's screens. */
 export interface SessionsHost {
@@ -30,6 +31,7 @@ export interface SessionsPanelProps {
 const nothing = (): (() => void) => () => undefined;
 
 export function SessionsPanel({ connection, host, heading = true }: SessionsPanelProps) {
+  const t = usePanelsRuntimeT();
   const live = use(LiveTerminalsContext);
   const terminals = useSyncExternalStore(
     live?.subscribe ?? nothing,
@@ -57,7 +59,7 @@ export function SessionsPanel({ connection, host, heading = true }: SessionsPane
   return (
     <div className="min-h-0 flex-1 overflow-y-auto bg-background">
       {failure === null ? null : (
-        <Notice tone="error" title="Restore stopped" className="mx-auto mt-6 max-w-5xl">
+        <Notice tone="error" title={t("sessions-panel.restore-stopped")} className="mx-auto mt-6 max-w-5xl">
           {failure}
         </Notice>
       )}

@@ -1,3 +1,4 @@
+import type { SettingsExtraKey } from "../i18n/catalogs/settings-extra.ts";
 import { LIVE, NEW_TERMINALS, unsupported, type KeyDef } from "./schema.ts";
 
 const BOOL = { type: "bool" } as const;
@@ -31,6 +32,51 @@ export const SPACING_KEYS: readonly KeyDef[] = [
     support: LIVE,
   },
 ];
+
+export const SPACING_BEHAVIOR_COPY = {
+  "window-padding-balance": {
+    description: "ghostty.window-padding-balance.description",
+    reason: "ghostty.window-padding-balance.reason",
+  },
+  "unfocused-split-opacity": {
+    description: "ghostty.unfocused-split-opacity.description",
+  },
+  "mouse-scroll-multiplier": {
+    label: "ghostty.mouse-scroll-multiplier.label",
+    description: "ghostty.mouse-scroll-multiplier.description",
+  },
+  "scrollback-limit": {
+    description: "ghostty.scrollback-limit.description",
+  },
+  "copy-on-select": {
+    label: "ghostty.copy-on-select.label",
+    description: "ghostty.copy-on-select.description",
+  },
+  "mouse-hide-while-typing": {
+    description: "ghostty.mouse-hide-while-typing.description",
+  },
+  "link-url": {
+    description: "ghostty.link-url.description",
+    reason: "ghostty.link-url.reason",
+  },
+  "clipboard-paste-protection": {
+    description: "ghostty.clipboard-paste-protection.description",
+  },
+  "clipboard-trim-trailing-spaces": {
+    description: "ghostty.clipboard-trim-trailing-spaces.description",
+  },
+  "confirm-close-surface": {
+    description: "ghostty.confirm-close-surface.description",
+  },
+  "window-padding-x": {
+    description: "ghostty.window-padding-x.description",
+  },
+  "window-padding-y": {
+    description: "ghostty.window-padding-y.description",
+  },
+} as const satisfies Readonly<
+  Record<string, Readonly<Partial<Record<"label" | "description" | "reason", SettingsExtraKey>>>>
+>;
 
 export const BEHAVIOR_KEYS: readonly KeyDef[] = [
   {

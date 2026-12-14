@@ -92,7 +92,11 @@ export function startAppearance(): void {
 export type AppearanceSource = Pick<AppearanceStore, "subscribe" | "value">;
 
 export function useAppearance(): Appearance {
-  return useSyncExternalStore(appearanceStore.subscribe, () => appearanceStore.value);
+  return useSyncExternalStore(
+    appearanceStore.subscribe,
+    () => appearanceStore.value,
+    () => appearanceStore.value,
+  );
 }
 
 /**
@@ -100,5 +104,9 @@ export function useAppearance(): Appearance {
  * active theme or its custom terminal palette changes, ignoring density and inactive-kind picks.
  */
 export function useActiveAppearancePalette(dark: boolean, store: AppearanceSource = appearanceStore): string {
-  return useSyncExternalStore(store.subscribe, () => activePaletteKey(store.value, dark));
+  return useSyncExternalStore(
+    store.subscribe,
+    () => activePaletteKey(store.value, dark),
+    () => activePaletteKey(store.value, dark),
+  );
 }

@@ -1,6 +1,7 @@
 import type { HcConnection } from "@doriface/client";
 import { Button, IconButton, ScrollArea, StatusBar, StatusBarItem } from "@doriface/ui";
 import { History, Monitor, Plus } from "lucide-react";
+import { useWorkspaceT } from "../i18n/catalogs/workspace.ts";
 import { connectionStore } from "../connection/store.ts";
 import { NEW_TAB } from "../keys/actions.ts";
 import { FirstRunGuideCard } from "../pair/first-run-guide-card.tsx";
@@ -42,6 +43,7 @@ export interface PhoneListScreenProps {
 
 /** The phone's first screen: the list its bottom tab bar picks (Agents or Spaces), under its header. */
 export function PhoneListScreen(props: PhoneListScreenProps) {
+  const tWorkspace = useWorkspaceT();
   const {
     connection,
     terminals,
@@ -83,7 +85,7 @@ export function PhoneListScreen(props: PhoneListScreenProps) {
         {section === "agents" && restorableCount > 0 ? (
           <Button variant="secondary" className="h-11 rounded-full" onClick={() => onSection("sessions")}>
             <History aria-hidden className="size-4" />
-            {`${restorableCount} to restore`}
+            {tWorkspace("phoneListScreen.restorableCount", { restorableCount })}
           </Button>
         ) : null}
         <IconButton
@@ -134,7 +136,7 @@ export function PhoneListScreen(props: PhoneListScreenProps) {
           start={
             <>
               <StatusBarItem icon={<Monitor aria-hidden />}>
-                {`${connection.hello.core.name} · ${connectionStore.settings.mode === "relay" ? "relay" : "loopback"}`}
+                {`${connection.hello.core.name} · ${connectionStore.settings.mode === "relay" ? tWorkspace("route.relayLowercase") : tWorkspace("route.loopback")}`}
               </StatusBarItem>
             </>
           }

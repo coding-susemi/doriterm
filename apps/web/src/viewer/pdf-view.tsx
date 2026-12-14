@@ -12,6 +12,7 @@ import { PdfPage } from "./pdf-page.tsx";
 import { clampPage } from "./pdf-paging.ts";
 import { useBoxSize } from "./use-box-size.ts";
 import { effectiveFactor, MIN_ZOOM, stepZoom } from "./viewer-zoom.ts";
+import { usePanelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 const SCROLL_SETTLE_MS = 300;
 const NO_MATCHES: readonly PageMatch[] = [];
@@ -41,6 +42,7 @@ export function PdfView({
   readonly size: number;
   readonly control: ViewerControl;
 }) {
+  const t = usePanelsRuntimeT();
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [page, setPage] = useState(control.state?.page ?? 1);
@@ -134,13 +136,13 @@ export function PdfView({
     run();
   };
   const find = usePdfFind(doc, goTo);
-  const meta = pages === 0 ? formatSize(size) : `Page ${page} of ${pages}`;
+  const meta = pages === 0 ? formatSize(size) : t("pdf-view.page-page-of-pages", { page, pages });
   return (
     <>
       <ViewerHeader kind="pdf" path={path} where={where} meta={meta}>
         <IconButton
           size="sm"
-          label="Find in PDF"
+          label={t("pdf-view.find-in-pdf")}
           keys={["Mod", "F"]}
           icon={<Search aria-hidden />}
           pressed={find.finding}
@@ -172,17 +174,19 @@ export function PdfView({
         data-slot="viewer-pdf"
         data-viewer-keys=""
         role="document"
-        aria-label={`${path}, page ${page} of ${pages}`}
+        aria-label={t("pdf-view.path-page-page-of-pages", { path, page, pages })}
         tabIndex={0}
         onKeyDown={onKeyDown}
         onScroll={onScroll}
         className="flex min-h-0 flex-1 flex-col gap-4 overflow-auto bg-canvas p-6 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
       >
         {failed !== null ? (
-          <p className="text-sm text-muted-foreground">This PDF could not be opened: {failed}</p>
+          <p className="text-sm text-muted-foreground">
+            {t("pdf-view.this-pdf-could-not-be-opened")} {failed}
+          </p>
         ) : doc === null ? (
           <p role="status" className="text-sm text-muted-foreground">
-            Opening…
+            {t("pdf-view.opening")}
           </p>
         ) : (
           Array.from({ length: pages }, (_, index) => (

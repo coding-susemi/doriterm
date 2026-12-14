@@ -1,4 +1,5 @@
 import { Check, ChevronDown } from "lucide-react";
+import { useUiT } from "../lib/i18n.ts";
 import { IconButton } from "./icon-button.tsx";
 import { Menu, MenuItem } from "./menu.tsx";
 import { StatusIndicator } from "./status.tsx";
@@ -14,8 +15,9 @@ export function TabOverflowMenu({
   readonly activeId: string;
   readonly onSelect: ((id: string) => void) | undefined;
 }) {
+  const t = useUiT();
   return (
-    <Menu align="end" trigger={<IconButton label="All tabs" icon={<ChevronDown />} />}>
+    <Menu align="end" trigger={<IconButton label={t("tabOverflow.allTabs")} icon={<ChevronDown />} />}>
       {tabs.map((tab) => {
         const active = tab.id === activeId;
         return (

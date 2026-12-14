@@ -1,3 +1,4 @@
+import { useSettingsExtraT } from "../i18n/catalogs/settings-extra.ts";
 import { Button, Notice, cn } from "@doriface/ui";
 import { useState } from "react";
 import { useConnection, useConnectionSettings } from "../connection/store.ts";
@@ -42,6 +43,7 @@ function useBarHost() {
  * person's own keys.
  */
 export function KeyboardSection() {
+  const st = useSettingsExtraT();
   const settings = useKeyBarSettings();
   const error = useKeyBarError();
   const host = useBarHost();
@@ -51,38 +53,45 @@ export function KeyboardSection() {
   const packs = settings.packs.length;
   const own = settings.favorites.length;
   const packsValue =
-    packs === 0 ? "None" : settings.activePack === null ? `${packs} on` : packName(settings.activePack);
+    packs === 0
+      ? st("keyboard-section.none")
+      : settings.activePack === null
+        ? st("keyboard-section.on", { packs: packs })
+        : packName(settings.activePack);
   return (
-    <section aria-label="Key bar" className={sectionStackClass}>
+    <section aria-label={st("keyboard-section.key-bar")} className={sectionStackClass}>
       <div className="flex flex-col gap-2">
         <div className="flex min-h-6 items-end justify-between gap-3">
           {/* A phone's page already has this name as its title, so the caption stays for the wide layout only. */}
-          <h2 className={cn(captionClass, "max-md:sr-only")}>Key bar</h2>
+          <h2 className={cn(captionClass, "max-md:sr-only")}>{st("keyboard-section.key-bar")}</h2>
           <Button
             variant="ghost"
             disabled={readOnly}
             onClick={() => setEditing(!editing)}
             className="ml-auto text-ring"
           >
-            {editing ? "Done" : "Edit"}
+            {editing ? st("keyboard-section.done") : st("keyboard-section.edit")}
           </Button>
         </div>
         <p className="max-w-measure px-(--settings-caption-inset) text-(length:--settings-row-detail) leading-5 text-pretty text-muted-foreground">
-          The bar, as the terminal draws it. Swipe it sideways; the mic and keyboard stay at the end.
+          {st("keyboard-section.the-bar-as-the-terminal-draws-it")}
         </p>
       </div>
       {error === null ? null : (
-        <Notice tone="error" title="Key settings could not be read from this browser's storage">
-          Changes are not saved, so the stored keys stay as they are. Reload the page to try again.{" "}
-          {asSentence(error.message)}
+        <Notice tone="error" title={st("keyboard-section.key-settings-could-not-be-read-from")}>
+          {st("keyboard-section.changes-are-not-saved-so-the-stored")} {asSentence(error.message)}
         </Notice>
       )}
       <KeyBarHero settings={settings} host={host} />
       <KeyBarList settings={settings} host={host} readOnly={readOnly} editing={editing} />
       <AddKeys settings={settings} host={host} readOnly={readOnly} />
       <SettingsCard>
-        <LinkRow title="Packs" value={packsValue} onClick={() => setSheet("packs")} />
-        <LinkRow title="Your keys" value={own === 0 ? "None" : `${own}`} onClick={() => setSheet("custom")} />
+        <LinkRow title={st("keyboard-section.packs")} value={packsValue} onClick={() => setSheet("packs")} />
+        <LinkRow
+          title={st("keyboard-section.your-keys")}
+          value={own === 0 ? st("keyboard-section.none") : `${own}`}
+          onClick={() => setSheet("custom")}
+        />
       </SettingsCard>
       <PacksSheet
         open={sheet === "packs"}

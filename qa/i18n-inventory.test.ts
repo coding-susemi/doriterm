@@ -202,7 +202,6 @@ describe("classification", () => {
       "enum-or-id",
       "event-name",
       "file-path",
-      "guide-step-id",
       "log",
       "menu-id",
       "module-specifier",
@@ -219,6 +218,15 @@ describe("classification", () => {
     }
     expect(inventory.totals.byReason["comment"] ?? 0).toBeGreaterThan(0);
     expect(inventory.totals.comments).toBeGreaterThan(0);
+    const guideFixture = extractSource(
+      `export function guideSteps() { const labels = [["pair", "Pair this device"]] as const; return labels.length; }`,
+      "apps/web/src/pair/first-run-guide.ts",
+      "web",
+    );
+    expect(guideFixture.exclusions.some((e) => e.reason === "guide-step-id" && e.text === "pair")).toBe(true);
+    expect(guideFixture.candidates.some((c) => c.kind === "guide-step-label" && c.text === "Pair this device")).toBe(
+      true,
+    );
     expect(inventory.files.some((file) => file.reason === "tests-fixtures")).toBe(true);
     expect(inventory.files.some((file) => file.reason === "generated-types")).toBe(true);
   });
@@ -256,7 +264,7 @@ describe("classification", () => {
     expect(hasKind("object-group")).toBe(true);
     expect(hasKind("settings-section-word")).toBe(true);
     expect(hasKind("menu-key-label")).toBe(true);
-    expect(candidates("Send ^A (line start)", "web").some((candidate) => candidate.kind === "send-label")).toBe(true);
+    expect(candidates("keys.send.lineStart", "web").some((candidate) => candidate.kind === "send-label")).toBe(true);
     expect(candidates("Connection", "web").some((candidate) => candidate.kind === "object-group")).toBe(true);
   });
 
@@ -283,35 +291,14 @@ describe("classification", () => {
       ),
     ).toBe(true);
     expect(
-      candidates("Pair this device", "web").some(
-        (candidate) => candidate.kind === "guide-step-label" && candidate.path.endsWith("first-run-guide.ts"),
-      ),
+      candidates("어느 기기에서든 내 터미널과 에이전트를 바로.", "web").some((c) => c.path.endsWith("index.html")),
     ).toBe(true);
     expect(
-      candidates("iOS removed this site's data", "web").some(
-        (candidate) => candidate.kind === "jsx-expression-text" && candidate.path.endsWith("storage-mark-notice.tsx"),
-      ),
-    ).toBe(true);
-    expect(
-      candidates("Your machines and their terminals are untouched.", "web").some((candidate) =>
-        candidate.path.endsWith("storage-mark-notice.tsx"),
-      ),
-    ).toBe(true);
-    expect(
-      candidates("Allow", "web-service-worker").some(
-        (candidate) => candidate.kind === "notification-action" && candidate.path.endsWith("notice-display.ts"),
-      ),
-    ).toBe(true);
-    expect(candidates("New page", "web").some((c) => c.path.endsWith("browser-pane.tsx"))).toBe(true);
-    expect(
-      candidates("Your terminals and agents, from any device.", "web").some((c) => c.path.endsWith("index.html")),
-    ).toBe(true);
-    expect(
-      candidates("Your terminals and agents, from any device.", "web").some((c) => c.path.endsWith("vite.config.ts")),
+      candidates("어느 기기에서든 내 터미널과 에이전트를 바로.", "web").some((c) => c.path.endsWith("vite.config.ts")),
     ).toBe(true);
     expect(candidates("wake lock", "web-settings").some((candidate) => candidate.kind === "settings-word")).toBe(true);
     expect(
-      candidates("Control C", "web").some(
+      candidates("keybar.key.interrupt", "web").some(
         (candidate) => candidate.kind === "special-key-name" && candidate.path.endsWith("keybar/catalog.ts"),
       ),
     ).toBe(true);
@@ -329,8 +316,6 @@ describe("classification", () => {
     for (const path of [
       "apps/desktop/src/main/menu.ts",
       "packages/ui/src/components/voice-copy.ts",
-      "apps/web/src/pair/first-run-guide.ts",
-      "apps/web/src/pair/storage-mark-notice.tsx",
       "apps/web/src/push/notice-display.ts",
       "apps/mobile/android/app/src/main/res/values/strings.xml",
       "apps/mobile/ios/App/Shared/Notice.swift",
@@ -339,52 +324,34 @@ describe("classification", () => {
       expect(file?.status).toBe("scanned");
       expect(file?.candidates).toBeGreaterThan(0);
     }
+    for (const path of [
+      "apps/web/src/pair/first-run-guide.ts",
+      "apps/web/src/pair/storage-mark-notice.tsx",
+      "apps/web/src/browser/browser-pane.tsx",
+    ]) {
+      const file = inventory.files.find((entry) => entry.path === path);
+      expect(file?.status).toBe("scanned");
+    }
   });
 
   test("textContent, UI call arguments, rendered props, defaults and sentence-like copy are candidates", () => {
-    const rendered: readonly (readonly [string, string])[] = [
-      ["Update your browser", "apps/web/src/baseline.ts"],
-      ["Enter the 8 characters the host shows.", "apps/web/src/pair/pair-step.tsx"],
-      ["8 characters, letters and digits", "apps/web/src/pair/pair-step.tsx"],
-      ["Give the key a label, e.g. Interrupt.", "apps/web/src/settings/custom-key-sheet.tsx"],
-      ["Type what this key sends, e.g. Ctrl+C.", "apps/web/src/settings/custom-key-sheet.tsx"],
-      ["Doriterm restarts to install it.", "apps/web/src/settings/update-row.tsx"],
-      ["This page reloads to use it.", "apps/web/src/settings/update-row.tsx"],
-      ["This browser", "apps/web/src/settings/devices-section.tsx"],
-      ["This device", "apps/web/src/settings/devices-section.tsx"],
-      ["Not in a mesh", "apps/web/src/settings/devices-section.tsx"],
-      ["Connected through", "apps/web/src/settings/devices-section.tsx"],
-      ["Other devices", "apps/web/src/settings/devices-section.tsx"],
-      ["Gateway", "apps/web/src/settings/connection-section.tsx"],
-      ["The /v1/hc address doriface-host prints.", "apps/web/src/settings/connection-section.tsx"],
-      ["Printed by doriface-host --print-token.", "apps/web/src/settings/connection-section.tsx"],
-      ["Connect through", "apps/web/src/settings/connection-section.tsx"],
-      [
-        "The relay works from anywhere and only forwards encrypted traffic.",
-        "apps/web/src/settings/connection-section.tsx",
-      ],
-      [
-        "Talks to doriface-host on this machine in plain text. For development only.",
-        "apps/web/src/settings/connection-section.tsx",
-      ],
-      ["Pair a host", "apps/web/src/pair/first-run.tsx"],
-      ["Moved to a new tab", "apps/web/src/workspace/use-terminal-drops.ts"],
-      [
-        "The keymap was saved by a newer version of Doriterm; it is left as it is.",
-        "apps/web/src/keys/keymap-store.ts",
-      ],
-      ["herdr-core was not found on this computer.", "apps/web/src/desktop/host-start-copy.ts"],
-      ["from this device", "apps/web/src/approval/approval-view.ts"],
-    ];
-    for (const [text, path] of rendered) {
-      expect(
-        inventory.candidates.filter((candidate) => candidate.text === text && candidate.path === path).length,
-      ).toBeGreaterThan(0);
-    }
-    expect(hasKind("dom-text")).toBe(true);
-    expect(hasKind("ui-call")).toBe(true);
-    expect(hasKind("jsx-prop")).toBe(true);
-    expect(hasKind("default-param")).toBe(true);
+    const sample = extractSource(
+      `
+      export function Sample({ title = "Default dialog title" }: { readonly title?: string }) {
+        el.textContent = "Update your browser";
+        toast("Moved to a new tab");
+        if (!title) throw new Error("The keymap was saved by a newer version of Doriterm; it is left as it is.");
+        return <Panel description="Pair a host">{title}</Panel>;
+      }
+      `,
+      "apps/web/src/sample.tsx",
+      "web",
+    );
+    expect(sample.candidates.some((c) => c.kind === "dom-text" && c.text === "Update your browser")).toBe(true);
+    expect(sample.candidates.some((c) => c.kind === "ui-call" && c.text === "Moved to a new tab")).toBe(true);
+    expect(sample.candidates.some((c) => c.kind === "jsx-prop" && c.text === "Pair a host")).toBe(true);
+    expect(sample.candidates.some((c) => c.kind === "default-param" && c.text === "Default dialog title")).toBe(true);
+    expect(sample.candidates.some((c) => c.kind === "sentence-like")).toBe(true);
     expect(hasKind("sentence-like")).toBe(true);
 
     const uncoveredSentences = inventory.exclusions.filter(
@@ -599,7 +566,7 @@ describe("item-level per-surface parity and fail-closed mutants", () => {
     });
     const dirDropWord = stageMutantWorkspace((d) => {
       const p = join(d, "apps/web/src/settings/setting-rows.ts");
-      const src = readFileSync(p, "utf8").replace('["screen", "sleep", "wake lock"]', '["screen", "sleep"]');
+      const src = readFileSync(p, "utf8").replace(/\[\s*"screen"[^\]]*"wake lock"[^\]]*\]/u, '["screen", "sleep"]');
       writeFileSync(p, src, "utf8");
     });
     try {

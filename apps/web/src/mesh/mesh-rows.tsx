@@ -1,26 +1,28 @@
-import { type MeshMemberStatus, meshRevokeCommand, replacedMachineText } from "@doriface/protocol";
-import { IconButton, SettingRow, TechnicalDetails, cn } from "@doriface/ui";
+import type { Locale } from "@doriface/i18n";
+import { devicesKeysT, useDevicesKeysT } from "../i18n/catalogs/devices-keys.ts";
+import { type MeshMemberStatus, meshRevokeCommand } from "@doriface/protocol";
+import { IconButton, SettingRow, TechnicalDetails, cn, useLocale } from "@doriface/ui";
 import { Check, Copy, Monitor, Server } from "lucide-react";
 import { Fragment, useEffect, useState } from "react";
 import type { MeshRevoke } from "../desktop/mesh-revoke.ts";
 import { describeProblem, type Problem } from "../problems/problem.ts";
 import { DisconnectMachineButton } from "./disconnect-machine.tsx";
-import { formatAge } from "../workspace/model.ts";
-import { REACH_LABEL, reachOf } from "./reach.ts";
+import { meshDuration } from "./duration.ts";
+import { REACH_KEY, reachOf } from "./reach.ts";
 
 export type NameOf = (hostId: string) => string;
 
-const LINE_LABEL: Readonly<Record<MeshMemberStatus["line"], string>> = {
-  self: "this host",
-  connected: "connected",
-  connecting: "connecting",
-  unreachable: "unreachable",
-  hc_missing: "no herdr there",
-  incompatible: "incompatible herdr",
-  needs_login: "needs login",
-  absent: "not added here",
-  unknown: "a state this app does not know",
-};
+const LINE_KEY = {
+  self: "mesh.reach.self",
+  connected: "mesh.line.connected",
+  connecting: "mesh.line.connecting",
+  unreachable: "mesh.line.unreachable",
+  hc_missing: "mesh.line.hcMissing",
+  incompatible: "mesh.line.incompatible",
+  needs_login: "mesh.line.login",
+  absent: "mesh.line.absent",
+  unknown: "mesh.line.unknown",
+} as const satisfies Record<MeshMemberStatus["line"], string>;
 const NEEDS_CARE = new Set<MeshMemberStatus["line"]>(["unreachable", "hc_missing", "incompatible", "needs_login"]);
 
 type CopyState = "idle" | "copied" | "failed";
@@ -30,6 +32,7 @@ type CopyState = "idle" | "copied" | "failed";
  * clipboard API) says so in place: the command is selectable, so the owner can copy it by hand.
  */
 export function Command({ command, label }: { readonly command: string; readonly label: string }) {
+  const t = useDevicesKeysT();
   const [state, setState] = useState<CopyState>("idle");
   useEffect(() => {
     if (state !== "copied") return undefined;
@@ -61,18 +64,18 @@ export function Command({ command, label }: { readonly command: string; readonly
       </span>
       {/* The live region stays mounted and is filled on failure, so screen readers announce the message. */}
       <span role="status" className="block text-status-blocked-text">
-        {state === "failed" ? "Could not copy: select the command and copy it." : null}
+        {state === "failed" ? t("mesh.copyFailed") : null}
       </span>
     </span>
   );
 }
 
 /** The row's one line of facts a person reads: never an id, a key, a count of records or a second timer. */
-function memberFacts(member: MeshMemberStatus, now: number): string[] {
+function memberFacts(t: ReturnType<typeof useDevicesKeysT>, member: MeshMemberStatus, now: number): string[] {
   const parts: string[] = [];
-  if (member.overCap) parts.push("over an older host's member cap");
+  if (member.overCap) parts.push(t("mesh.overCap"));
   if (member.unreachableSince === null && member.lastSync !== null) {
-    parts.push(`last sync ${formatAge(Date.parse(member.lastSync), now)} ago`);
+    parts.push(t("mesh.lastSync", { age: meshDuration(t, Date.parse(member.lastSync), now) }));
   }
   return parts;
 }
@@ -86,24 +89,26 @@ const timeOf = (iso: string | null | undefined): number | undefined => {
  * A member's state in the standard (#3439): one calm line for a line that needs care, and every diagnostic (the line's
  * raw reason, its key, its id, who admitted it, records it owes) behind Details.
  */
-export function memberProblem(member: MeshMemberStatus, nameOf: NameOf, now: number): Problem {
-  const admitted = member.admittedBy === null ? (member.overCap ? null : "founder") : nameOf(member.admittedBy);
-  const owed = member.owed > 0 ? `${member.owed} ${member.owed === 1 ? "record" : "records"}` : null;
+export function memberProblem(member: MeshMemberStatus, nameOf: NameOf, now: number, locale?: Locale): Problem {
+  const t = (key: Parameters<typeof devicesKeysT>[0], params?: Parameters<typeof devicesKeysT>[1]) =>
+    devicesKeysT(key, params, locale);
+  const admitted = member.admittedBy === null ? (member.overCap ? null : t("mesh.founder")) : nameOf(member.admittedBy);
+  const owed = member.owed > 0 ? t(member.owed === 1 ? "mesh.record" : "mesh.records", { count: member.owed }) : null;
   const problem = describeProblem({
     why: member.lineReason,
     now,
     since: timeOf(member.unreachableSince),
     nextTryAt: timeOf(member.gate?.nextProbeAt),
     facts: [
-      ["Fingerprint", member.fingerprint],
-      ["Machine ID", member.hostId],
-      ["Admitted by", admitted],
-      ["Pending records", owed],
+      [t("mesh.fingerprint"), member.fingerprint],
+      [t("mesh.machineId"), member.hostId],
+      [t("mesh.admittedBy"), admitted],
+      [t("mesh.pendingRecords"), owed],
     ],
   });
   return NEEDS_CARE.has(member.line) || member.unreachableSince !== null
     ? problem
-    : { ...problem, summary: LINE_LABEL[member.line] };
+    : { ...problem, summary: t(LINE_KEY[member.line]) };
 }
 
 export interface MemberRowProps {
@@ -120,16 +125,17 @@ export interface MemberRowProps {
  * a small mesh it is true of every new member, so in the open it reads as an alarm on each device that just joined.
  */
 function RevokeCaveat({ name, ask }: { readonly name: string; readonly ask: string | null }) {
+  const t = useDevicesKeysT();
   return (
     <details className="mt-1">
-      <summary>If its key is lost</summary>
-      {`A revoke of ${name} written here could not be decided`}
-      {ask === null ? "; re-found the mesh." : `; revoke it from ${ask}.`}
+      <summary>{t("mesh.keyLost")}</summary>
+      {ask === null ? t("mesh.revokeRefound", { name }) : t("mesh.revokeElsewhere", { name, host: ask })}
     </details>
   );
 }
 
 export function MemberRow({ member, nameOf, now, revoke = null, onRevoked = () => {} }: MemberRowProps) {
+  const t = useDevicesKeysT();
   const Icon = member.line === "self" ? Monitor : Server;
   const undecidable = member.line !== "self" && member.witnessPool.length === 0;
   const ask = member.witnessAsk;
@@ -137,7 +143,7 @@ export function MemberRow({ member, nameOf, now, revoke = null, onRevoked = () =
   const disconnect = revoke !== null && member.line !== "self" && member.name !== null;
   const command =
     !disconnect && member.revokeSuggested && member.name !== null ? meshRevokeCommand(member.name) : undefined;
-  const problem = memberProblem(member, nameOf, now);
+  const problem = memberProblem(member, nameOf, now, useLocale());
   return (
     <SettingRow
       inline
@@ -151,16 +157,21 @@ export function MemberRow({ member, nameOf, now, revoke = null, onRevoked = () =
         <>
           <span className="block" data-member-status>
             <span className={cn(NEEDS_CARE.has(member.line) && "text-status-blocked-text")}>{problem.summary}</span>
-            {[...(member.line === "self" ? [] : [REACH_LABEL[reachOf(member)]]), ...memberFacts(member, now)]
+            {[...(member.line === "self" ? [] : [t(REACH_KEY[reachOf(member)])]), ...memberFacts(t, member, now)]
               .map((part) => ` · ${part}`)
               .join("")}
           </span>
           <TechnicalDetails details={problem.details} label={name} />
           {undecidable ? <RevokeCaveat name={name} ask={ask === null ? null : nameOf(ask)} /> : null}
           {member.replacedMachine === null ? null : (
-            <span className="mt-1 block">{`R${replacedMachineText(member.replacedMachine).slice(1)}.`}</span>
+            <span className="mt-1 block">
+              {t("mesh.replacedMachine", {
+                name: member.replacedMachine.name,
+                kind: t(`mesh.replaced.${member.replacedMachine.kind}`),
+              })}
+            </span>
           )}
-          {command === undefined ? null : <Command command={command} label={`Copy the command that revokes ${name}`} />}
+          {command === undefined ? null : <Command command={command} label={t("mesh.copyRevoke", { name })} />}
         </>
       }
       control={

@@ -6,15 +6,18 @@ import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { opensWithSystem } from "../desktop/open-path.ts";
 import { type TreeRow, treeRows } from "./file-tree.ts";
 import type { FileTree } from "./use-file-tree.ts";
+import { panelsRuntimeT, usePanelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
-export const MARK_WORDS: Readonly<Record<ChangeStatus, string>> = {
-  M: "modified",
-  A: "added",
-  D: "deleted",
-  R: "renamed",
-  U: "conflicted",
-  "?": "untracked",
-};
+const MARK_KEYS = {
+  M: "files.mark-modified",
+  A: "files.mark-added",
+  D: "files.mark-deleted",
+  R: "files.mark-renamed",
+  U: "files.mark-conflicted",
+  "?": "files.mark-untracked",
+} as const satisfies Readonly<Record<ChangeStatus, string>>;
+
+export const markWord = (status: ChangeStatus): string => panelsRuntimeT(MARK_KEYS[status]);
 
 const ICONS: Readonly<Record<string, typeof File>> = {
   pdf: FileText,
@@ -63,6 +66,7 @@ export function FileTreeView({
   onSystemOpen,
   filter = "",
 }: FileTreeViewProps) {
+  const t = usePanelsRuntimeT();
   const { rows, limited } = treeRows(tree.state, filter);
   const [focus, setFocus] = useState<string | null>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -125,7 +129,7 @@ export function FileTreeView({
       ref={list}
       role="tree"
       tabIndex={-1}
-      aria-label={`Files in ${rootName}`}
+      aria-label={t("file-tree-view.files-in-folder", { folder: rootName })}
       data-slot="file-tree"
       className={cn(
         "flex min-h-0 flex-1 flex-col overflow-y-auto px-2 pb-2 [--tree-indent:1rem]",
@@ -141,7 +145,7 @@ export function FileTreeView({
         if (row.kind === "limited") {
           return (
             <p key={`more:${row.path}`} className="py-1 text-xs text-muted-foreground" style={indent(row.depth + 1)}>
-              Showing the first 500 entries of this folder.
+              {t("file-tree-view.showing-the-first-500-entries-of-this-folder")}
             </p>
           );
         }
@@ -155,16 +159,19 @@ export function FileTreeView({
             >
               {row.read.phase === "reading" ? (
                 <span role="status" className="flex items-center gap-2">
-                  <DelayedSpinner /> Reading…
+                  <DelayedSpinner /> {t("file-tree-view.reading")}
                 </span>
               ) : row.read.phase === "failed" ? (
                 <>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate">Can't list this folder</span>
-                    <TechnicalDetails details={row.read.reason} label={`listing ${row.path}`} />
+                    <span className="block truncate">{t("file-tree-view.can-t-list-this-folder")}</span>
+                    <TechnicalDetails
+                      details={row.read.reason}
+                      label={t("file-tree-view.listing-path", { path: row.path })}
+                    />
                   </span>
                   <Button size="sm" variant="ghost" className="self-start" onClick={() => tree.retry(row.path)}>
-                    Retry
+                    {t("file-tree-view.retry")}
                   </Button>
                 </>
               ) : null}
@@ -182,7 +189,7 @@ export function FileTreeView({
             aria-level={row.depth + 2}
             aria-selected={row.path === selected}
             aria-expanded={folder ? row.open : undefined}
-            aria-label={letter === undefined ? row.entry.name : `${row.entry.name}, ${MARK_WORDS[letter]}`}
+            aria-label={letter === undefined ? row.entry.name : `${row.entry.name}, ${markWord(letter)}`}
             tabIndex={row === stop ? 0 : -1}
             className={cn(ROW, "relative", folder && onNavigateFolder !== undefined && "pr-9 coarse:pr-12")}
             style={indent(row.depth + 1)}
@@ -207,7 +214,7 @@ export function FileTreeView({
             )}
             {folder && onNavigateFolder !== undefined ? (
               <IconButton
-                label={`Browse ${row.entry.name} folder`}
+                label={t("file-tree-view.browse-name-folder", { name: row.entry.name })}
                 keys={["Alt", "↓"]}
                 icon={<FolderInput aria-hidden className="size-3.5" />}
                 tabIndex={-1}
@@ -222,7 +229,9 @@ export function FileTreeView({
         );
       })}
       {limited ? (
-        <p className="px-2 py-1 text-xs text-muted-foreground">Showing the first 5,000 entries of this tree.</p>
+        <p className="px-2 py-1 text-xs text-muted-foreground">
+          {t("file-tree-view.showing-the-first-5-000-entries-of-this")}
+        </p>
       ) : null}
     </div>
   );

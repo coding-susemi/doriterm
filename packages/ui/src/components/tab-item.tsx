@@ -1,6 +1,7 @@
 import { ArrowLeft, ArrowRight, ArrowRightToLine, CopyX, Pencil, Pin, PinOff, Plus, X } from "lucide-react";
 import { memo, type PointerEvent, type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "../lib/cn.ts";
+import { useUiT } from "../lib/i18n.ts";
 import { IconButton } from "./icon-button.tsx";
 import { ContextMenu, MenuItem, MenuSeparator, skipMenuHandler } from "./menu.tsx";
 import { StatusIndicator, type AgentStatus } from "./status.tsx";
@@ -137,6 +138,7 @@ function sameItem(a: TabItemProps, b: TabItemProps): boolean {
 }
 
 export const TabItem = memo(function TabItem(props: TabItemProps) {
+  const t = useUiT();
   const { tab, index, local, active, leftmost, rightmost, closesRight, closesOthers, offers, actions } = props;
   const pinned = tab.pinned === true;
   const item = (
@@ -191,7 +193,7 @@ export const TabItem = memo(function TabItem(props: TabItemProps) {
       </button>
       {active && !pinned ? (
         <IconButton
-          label={`Close ${tab.title}`}
+          label={t("tabItem.closeAria", { title: tab.title })}
           icon={<X />}
           data-tab-close
           loading={tab.closing === true}
@@ -223,7 +225,7 @@ export const TabItem = memo(function TabItem(props: TabItemProps) {
         {...(props.moveLeftKeys === undefined ? {} : { keys: props.moveLeftKeys })}
         onClick={() => actions.move(tab.id, index - 1)}
       >
-        Move tab left
+        {t("tabItem.moveLeft")}
       </MenuItem>
       <MenuItem
         icon={<ArrowRight />}
@@ -231,7 +233,7 @@ export const TabItem = memo(function TabItem(props: TabItemProps) {
         {...(props.moveRightKeys === undefined ? {} : { keys: props.moveRightKeys })}
         onClick={() => actions.move(tab.id, index + 1)}
       >
-        Move tab right
+        {t("tabItem.moveRight")}
       </MenuItem>
       {offers.rename ? (
         <MenuItem
@@ -241,7 +243,7 @@ export const TabItem = memo(function TabItem(props: TabItemProps) {
             actions.rename(tab.id);
           }}
         >
-          Rename tab…
+          {t("tabItem.rename")}
         </MenuItem>
       ) : null}
       {offers.newTab ? (
@@ -252,17 +254,17 @@ export const TabItem = memo(function TabItem(props: TabItemProps) {
             actions.newTab();
           }}
         >
-          New tab
+          {t("tabItem.newTab")}
         </MenuItem>
       ) : null}
       {offers.pin ? (
         <MenuItem icon={pinned ? <PinOff /> : <Pin />} onClick={() => actions.pin(tab.id, !pinned)}>
-          {pinned ? "Unpin tab" : "Pin tab"}
+          {t(pinned ? "tabItem.unpin" : "tabItem.pin")}
         </MenuItem>
       ) : null}
       {offers.close && !pinned ? (
         <MenuItem icon={<X />} onClick={() => actions.close(tab.id)}>
-          Close tab
+          {t("tabItem.close")}
         </MenuItem>
       ) : null}
       {offers.closeSet ? (
@@ -273,10 +275,10 @@ export const TabItem = memo(function TabItem(props: TabItemProps) {
             disabled={!closesRight}
             onClick={() => actions.closeSet(tab.id, "right")}
           >
-            Close tabs to the right
+            {t("tabItem.closeRight")}
           </MenuItem>
           <MenuItem icon={<CopyX />} disabled={!closesOthers} onClick={() => actions.closeSet(tab.id, "others")}>
-            Close other tabs
+            {t("tabItem.closeOthers")}
           </MenuItem>
         </>
       ) : null}

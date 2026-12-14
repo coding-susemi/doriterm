@@ -16,6 +16,7 @@ import type { ConnectionSettings } from "./settings.ts";
 import { loopbackOnly } from "./loopback-address.ts";
 import { answersWithoutToken, refusedWithoutCode } from "./loopback-probe.ts";
 import { openWebSocketLink } from "./ws-link.ts";
+import { panelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 const SUBPROTOCOL = "doriface.v1";
 const TOKEN_PREFIX = "doriface.token.";
@@ -29,7 +30,7 @@ export { DeviceNotPairedError };
 export class LoopbackTokenError extends Error {
   override readonly name = "LoopbackTokenError";
   constructor() {
-    super("This computer's host no longer accepts this page's token. Set the token it prints now in Settings.");
+    super(panelsRuntimeT("connect.this-computer-s-host-no-longer-accepts-this"));
   }
 }
 
@@ -104,7 +105,10 @@ async function withinDeadline(
 ): Promise<OpenConnection> {
   const deadline = new AbortController();
   const fail = (reason: unknown): void => deadline.abort(reason instanceof Error ? reason : new Error(String(reason)));
-  const timer = setTimeout(() => fail(new Error(`no session within ${deadlineMs} ms`)), deadlineMs);
+  const timer = setTimeout(
+    () => fail(new Error(panelsRuntimeT("connect.no-session-within-milliseconds-ms", { milliseconds: deadlineMs }))),
+    deadlineMs,
+  );
   const onCaller = (): void => fail(signal?.reason);
   if (signal?.aborted === true) onCaller();
   else signal?.addEventListener("abort", onCaller, { once: true });
@@ -205,7 +209,7 @@ async function openDirect(
   if (!canForwardPlainWs()) return { reason: undefined };
   if (options.skipDirect === true) return { reason: undefined };
   const address = parseDirectAddress(settings.directUrl);
-  if (!address.usable) return { reason: address.reason === "no address is set" ? undefined : "unusable-address" };
+  if (!address.usable) return { reason: settings.directUrl.trim() === "" ? undefined : "unusable-address" };
   const dial = directDial(address, options.page ?? thisPage());
   if (dial.kind === "blocked") return { reason: "blocked" };
   const open =
@@ -260,7 +264,9 @@ async function provedSession(
     const reason = helloFailureReason(error);
     throw new DirectFailure(
       reason,
-      reason === "no-answer" ? "no answer within the budget" : "the direct session was not proved",
+      reason === "no-answer"
+        ? panelsRuntimeT("connect.no-answer-within-the-budget")
+        : panelsRuntimeT("connect.the-direct-session-was-not-proved"),
       { cause: error },
     );
   }

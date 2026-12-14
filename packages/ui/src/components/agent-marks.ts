@@ -1,4 +1,6 @@
+import type { Locale } from "@doriface/i18n";
 import { Bot, CodeXml, Cpu, Feather, Orbit, Pi, SquareTerminal, Terminal, Zap, type LucideIcon } from "lucide-react";
+import { uiT } from "../lib/i18n.ts";
 
 /** One single-colour mark for what a terminal runs, from Simple Icons (CC0-1.0), Lucide (ISC), or our own mark. */
 export type AgentMarkEntry =
@@ -87,3 +89,10 @@ export const hasAgentMark = (kind: string | undefined): boolean =>
 
 /** Whether `kind` is a named-product mark in {@link AGENT_MARKS} (excluding generic `agent`, `shell`, `program`). */
 export const isBrandMark = (kind: string): boolean => hasAgentMark(kind) && !GENERIC_MARKS.has(kind);
+
+export function agentMarkLabel(kind: string, locale?: Locale): string {
+  if (kind === "agent") return uiT("agent.mark.agent", undefined, locale);
+  if (kind === "shell") return uiT("agent.mark.shell", undefined, locale);
+  if (kind === "program") return uiT("agent.mark.program", undefined, locale);
+  return AGENT_MARKS[kind]?.label ?? kind;
+}

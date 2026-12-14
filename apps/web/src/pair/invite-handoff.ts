@@ -1,10 +1,6 @@
+import { getLocale, type Locale } from "@doriface/i18n";
+import { flowsT } from "../i18n/catalogs/flows.ts";
 import { bridgeMethod } from "../desktop/bridge.ts";
-
-const UNREADABLE =
-  "Doriterm could not read the clipboard. Paste the invite into the field with Ctrl+V (Cmd+V on a Mac).";
-const NO_GESTURE =
-  "Doriterm reads the clipboard only when you click Paste invite. Click it again, or paste into the field.";
-const NOT_INVITE = "The clipboard holds no Doriterm invite link. Copy the whole link, or type its code into the field.";
 
 /** Only an expiring invitation crosses the iOS storage partitions; neither private key is exported. */
 export async function carryInvite(
@@ -18,7 +14,10 @@ export async function carryInvite(
  * The desktop shell's Paste invite, or null in a browser. The app page may not read the clipboard, so the shell reads
  * it on the click and hands over only an invite link (#2656).
  */
-export function desktopPasteInvite(scope: object = globalThis): (() => Promise<string>) | null {
+export function desktopPasteInvite(
+  scope: object = globalThis,
+  locale: Locale = getLocale(),
+): (() => Promise<string>) | null {
   const paste = bridgeMethod("pasteInvite", scope);
   if (paste === null) return null;
   return async () => {
@@ -27,23 +26,29 @@ export function desktopPasteInvite(scope: object = globalThis): (() => Promise<s
       typeof answer === "object" && answer !== null ? Reflect.get(answer, key) : undefined;
     const link = field("link");
     if (typeof link === "string") return link;
-    throw new Error(field("refused") === "gesture" ? NO_GESTURE : NOT_INVITE);
+    throw new Error(
+      field("refused") === "gesture"
+        ? flowsT("flows.pair.clipboardNeedsClick", undefined, locale)
+        : flowsT("flows.pair.clipboardNoInvite", undefined, locale),
+    );
   };
 }
 
-async function readClipboard(clipboard: Pick<Clipboard, "readText">): Promise<string> {
+async function readClipboard(clipboard: Pick<Clipboard, "readText">, locale: Locale): Promise<string> {
   try {
     return await clipboard.readText();
   } catch {
-    throw new Error(UNREADABLE);
+    throw new Error(flowsT("flows.pair.clipboardReadFailed", undefined, locale));
   }
 }
 
 export async function pasteInvite(
   clipboard: Pick<Clipboard, "readText" | "writeText"> = navigator.clipboard,
-  desktop: (() => Promise<string>) | null = desktopPasteInvite(),
+  desktop: (() => Promise<string>) | null | undefined = undefined,
+  locale: Locale = getLocale(),
 ): Promise<string> {
-  const link = desktop === null ? await readClipboard(clipboard) : await desktop();
+  const paste = desktop === undefined ? desktopPasteInvite(globalThis, locale) : desktop;
+  const link = paste === null ? await readClipboard(clipboard, locale) : await paste();
   await clipboard.writeText("");
   return link;
 }

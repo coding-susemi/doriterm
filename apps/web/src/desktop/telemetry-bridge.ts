@@ -7,12 +7,17 @@ import {
 } from "@doriface/telemetry";
 import { bridgeMethod } from "./bridge.ts";
 import { DISABLED_TELEMETRY_STATUS, type HostSyncStatus, type TelemetryBackend } from "../telemetry/consent.ts";
+import { panelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 function parseHostSync(value: unknown): HostSyncStatus {
-  if (!isRecord(value)) return { state: "unavailable", reason: "the desktop app returned no sync status" };
+  if (!isRecord(value))
+    return { state: "unavailable", reason: panelsRuntimeT("telemetry-bridge.the-desktop-app-returned-no-sync-status") };
   const { state, reason } = value;
   if (state === "synced" || state === "idle") return { state };
-  return { state: "unavailable", reason: typeof reason === "string" ? reason : "host sync failed" };
+  return {
+    state: "unavailable",
+    reason: typeof reason === "string" ? reason : panelsRuntimeT("telemetry-bridge.host-sync-failed"),
+  };
 }
 
 /**
@@ -49,7 +54,8 @@ export function desktopTelemetryBackend(scope: object = globalThis): TelemetryBa
     async forget() {
       const answer = await forget();
       const result = isRecord(answer) ? parseClientForgetResult(answer["result"]) : undefined;
-      if (result === undefined) throw new Error("the desktop app returned no forget result");
+      if (result === undefined)
+        throw new Error(panelsRuntimeT("telemetry-bridge.the-desktop-app-returned-no-forget-result"));
       return { result, hostForgotten: isRecord(answer) && answer["hostForgotten"] === true };
     },
     async track(eventName: string, attributes: TelemetryAttributes) {

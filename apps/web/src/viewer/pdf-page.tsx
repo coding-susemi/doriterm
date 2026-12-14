@@ -3,6 +3,7 @@ import type { PDFDocumentProxy } from "pdfjs-dist";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { usePaneResizing } from "../layout/pane-resizing.ts";
 import { type MatchRect, matchRects, type PageMatch } from "./pdf-match-rects.ts";
+import { panelsRuntimeT, usePanelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 type Drawn =
   | { readonly phase: "rendering" }
@@ -42,6 +43,7 @@ export function PdfPage({
   readonly factor: number;
   readonly matches: readonly PageMatch[];
 }) {
+  const t = usePanelsRuntimeT();
   const sheet = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const layer = useRef<HTMLDivElement>(null);
@@ -111,7 +113,7 @@ export function PdfPage({
     <div
       ref={sheet}
       data-page={number}
-      aria-label={`Page ${number}`}
+      aria-label={t("pdf-page.page-page", { page: number })}
       aria-busy={drawn.phase === "rendering"}
       className="relative mx-auto shrink-0 overflow-hidden rounded-sm bg-white shadow-[0_1px_3px_rgb(0_0_0/0.12)]"
       style={box}
@@ -124,7 +126,7 @@ export function PdfPage({
         </span>
       ) : drawn.phase === "failed" ? (
         <p role="alert" className="absolute inset-x-4 top-4 text-sm text-neutral-700">
-          Page {number} could not be drawn: {drawn.reason}
+          {panelsRuntimeT("pdf-page.failed", { page: number, reason: drawn.reason })}
         </p>
       ) : null}
       {rects.map((rect) => (

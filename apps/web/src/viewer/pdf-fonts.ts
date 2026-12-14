@@ -1,3 +1,5 @@
+import { panelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
+
 /**
  * pdf.js's standard fonts (Liberation and Foxit, for the 14 PDF base fonts a file names without embedding them), served
  * from the bundle. Without them a page is drawn in a system substitute while its text widths follow the base font's
@@ -20,7 +22,8 @@ export const STANDARD_FONTS = "bundled:/";
 export class BundledFonts {
   async fetch({ filename }: { readonly kind: string; readonly filename: string }): Promise<Uint8Array> {
     const url = FONTS[filename];
-    if (url === undefined) throw new Error(`pdf.js asked for ${filename}, which is not bundled`);
+    if (url === undefined)
+      throw new Error(panelsRuntimeT("pdf-fonts.pdf-js-asked-for-filename-which-is-not", { filename }));
     const response = await fetch(url);
     if (!response.ok) throw new Error(`${filename}: ${response.status}`);
     return new Uint8Array(await response.arrayBuffer());

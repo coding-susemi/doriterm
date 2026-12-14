@@ -2,9 +2,10 @@ import type { ChangeStatus } from "@doriface/protocol/panels";
 import { Badge } from "@doriface/ui";
 import { FileImage, FileText, type LucideIcon } from "lucide-react";
 import { createContext, useContext, type ReactNode } from "react";
-import { MARK_WORDS } from "../files/file-tree-view.tsx";
+import { markWord } from "../files/file-tree-view.tsx";
 import { fileName, type ViewerKind } from "./viewer-kind.ts";
 import { crumbsOf } from "./viewer-place.ts";
+import { panelsRuntimeT, usePanelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 const ICONS: Readonly<Record<ViewerKind, LucideIcon>> = { text: FileText, image: FileImage, pdf: FileText };
 
@@ -19,6 +20,7 @@ export const ViewerMachine = createContext<string | null>(null);
 const capital = (word: string): string => word.charAt(0).toUpperCase() + word.slice(1);
 
 function PlaceTitle({ path, place }: { readonly path: string; readonly place: ViewerPlace }) {
+  const t = usePanelsRuntimeT();
   const crumbs = crumbsOf(path, place.root);
   const named = useContext(ViewerNamesFile);
   return (
@@ -33,12 +35,12 @@ function PlaceTitle({ path, place }: { readonly path: string; readonly place: Vi
       ) : null}
       {place.git === undefined ? null : (
         <Badge tone="working" className="shrink-0">
-          {capital(MARK_WORDS[place.git])}
+          {capital(markWord(place.git))}
         </Badge>
       )}
       <span className="min-w-0 flex-1" />
       <span data-slot="viewer-meta" className="min-w-0 shrink truncate text-xs text-muted-foreground">
-        {place.on === null ? "Read-only" : `Read-only · ${place.on}`}
+        {place.on === null ? t("viewer-header.read-only") : t("viewer-header.read-only-machine", { machine: place.on })}
       </span>
     </>
   );
@@ -82,7 +84,7 @@ export function ViewerHeader({
           </span>
           {machine === null ? null : (
             <span data-slot="viewer-machine" className="shrink-0 text-xs text-muted-foreground">
-              Read-only · {machine}
+              {panelsRuntimeT("viewer-header.remote-read-only", { machine })}
             </span>
           )}
         </>

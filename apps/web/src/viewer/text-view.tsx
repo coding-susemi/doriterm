@@ -8,6 +8,7 @@ import { languageOf, lineCount, lineEnding, markdownFacts } from "./text-facts.t
 import { useBoxValue } from "./use-box-size.ts";
 import type { ViewerControl } from "./viewer-control.ts";
 import { fileName, formatSize } from "./viewer-kind.ts";
+import { panelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 const LazyMarkdownView = lazy(() => import("./markdown-view.tsx"));
 
@@ -17,7 +18,7 @@ export const SPLIT_MIN_PX = 900;
 function Loading({ path }: { readonly path: string }) {
   return (
     <p role="status" className="flex items-center gap-2 p-4 text-sm text-muted-foreground">
-      <Spinner /> Opening {fileName(path)}…
+      <Spinner /> {panelsRuntimeT("text-view.opening", { name: fileName(path) })}
     </p>
   );
 }
@@ -26,7 +27,10 @@ function Loading({ path }: { readonly path: string }) {
 export const lineOf = (state: ViewerState | null): number | undefined =>
   state?.scroll !== undefined && "line" in state.scroll ? state.scroll.line : undefined;
 
-const plural = (count: number, one: string): string => `${count.toLocaleString("en")} ${one}${count === 1 ? "" : "s"}`;
+type CountKind = "line" | "word" | "heading" | "table" | "code-block";
+
+const plural = (count: number, kind: CountKind): string =>
+  panelsRuntimeT(`text-view.${kind}-${count === 1 ? "one" : "many"}`, { count: count.toLocaleString("en") });
 
 function TextFooter({ path, text, size }: { readonly path: string; readonly text: string; readonly size: number }) {
   return (
@@ -60,7 +64,7 @@ function MarkdownFooter({ text }: { readonly text: string }) {
           {[
             plural(facts.headings, "heading"),
             plural(facts.tables, "table"),
-            plural(facts.codeBlocks, "code block"),
+            plural(facts.codeBlocks, "code-block"),
           ].join(" · ")}
         </span>
       }

@@ -1,4 +1,5 @@
 import { Badge } from "@doriface/ui";
+import { useWorkspaceT } from "../i18n/catalogs/workspace.ts";
 import { useConnection } from "../connection/store.ts";
 import { sessionPathLabel, sessionPathWord } from "../settings/session-path.ts";
 
@@ -8,6 +9,7 @@ import { sessionPathLabel, sessionPathWord } from "../settings/session-path.ts";
  * header's line then says what the link is doing.
  */
 export function RouteChip() {
+  const tWorkspace = useWorkspaceT();
   const state = useConnection();
   if (state.phase !== "open") return null;
   const label = sessionPathLabel(state.path, state.directReason);
@@ -15,7 +17,7 @@ export function RouteChip() {
     <span
       role="img"
       title={label}
-      aria-label={`Connection: ${label}`}
+      aria-label={tWorkspace("routeChip.connectionLabel", { label })}
       data-route-chip={state.path}
       className="contents"
     >

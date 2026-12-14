@@ -3,6 +3,7 @@ import { Button, Sheet, Spinner } from "@doriface/ui";
 import { History, Keyboard, TriangleAlert, WifiOff } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
+import { useWorkspaceT, workspaceT } from "../i18n/catalogs/workspace.ts";
 import { dismissHistoryGap, useHistoryGap } from "../terminal/history-gap-notice.ts";
 import { unsentInput } from "../terminal/unsent-notice.ts";
 import { GAP_DETAIL } from "./history-gap-status.tsx";
@@ -38,15 +39,16 @@ const MARK: Record<Kind, string> = {
  * The page redials by itself, so only a failure no redial can fix offers something to do: Settings (`settings`).
  */
 function linkLine(notice: ConnectionNotice, hostDown: string | null, settings: (() => unknown) | null): Line {
-  if (notice.offline) return { kind: "offline", label: "Offline", detail: notice.detail };
+  if (notice.offline)
+    return { kind: "offline", label: workspaceT("phoneTerminalLine.terminalOffline"), detail: notice.detail };
   // The page redials by itself: the line says it reconnects, and why it has not yet is in the sheet. Only a failure a
   // redial cannot fix is a line of its own, with the one thing to do about it.
   if (hostDown !== null && settings !== null)
     return {
       kind: "host-down",
-      label: "Can't connect",
+      label: workspaceT("phoneTerminalLine.terminalConnectionFailed"),
       detail: hostDown,
-      action: { label: "Settings", run: settings },
+      action: { label: workspaceT("hostDownHelp.settings"), run: settings },
     };
   return { kind: "reconnecting", label: notice.label, detail: hostDown ?? notice.detail };
 }
@@ -65,6 +67,7 @@ const glyph = (kind: Kind): ReactNode => {
  * it, and nothing is drawn over the terminal (#2853, #2464).
  */
 function LineView({ line }: { readonly line: Line }) {
+  const tWorkspace = useWorkspaceT();
   const [open, setOpen] = useState(false);
   const run = (): void => {
     setOpen(false);
@@ -90,7 +93,7 @@ function LineView({ line }: { readonly line: Line }) {
           <button
             type="button"
             className="flex min-w-0 items-center gap-1 text-left text-foreground"
-            aria-label={`${line.label}: details`}
+            aria-label={tWorkspace("phoneTerminalLine.terminalLineDetails", { label: line.label })}
           >
             {/* Under 360 px the words alone: the glyph's 16 px is what keeps the words and the action whole (#2908). */}
             <span className="contents max-[359px]:hidden">{glyph(line.kind)}</span>
@@ -127,6 +130,7 @@ function LineView({ line }: { readonly line: Line }) {
 
 /** The terminal's own notes, typed input that was not sent first, else `fallback`. */
 function GapOr({ address, fallback }: { readonly address: string; readonly fallback: ReactNode }) {
+  const tWorkspace = useWorkspaceT();
   const cause = useHistoryGap(address);
   const unsent = unsentInput.use(address);
   if (unsent !== null)
@@ -134,9 +138,9 @@ function GapOr({ address, fallback }: { readonly address: string; readonly fallb
       <LineView
         line={{
           kind: "unsent",
-          label: "Typed input was not sent",
-          detail: `${unsent}. Type it again.`,
-          action: { label: "Dismiss", run: () => unsentInput.dismiss(address) },
+          label: tWorkspace("historyGapStatus.inputNotSent"),
+          detail: tWorkspace("phoneTerminalLine.retypeUnsentInput", { unsent }),
+          action: { label: tWorkspace("phoneTerminalLine.dismiss"), run: () => unsentInput.dismiss(address) },
         }}
       />
     );
@@ -145,17 +149,27 @@ function GapOr({ address, fallback }: { readonly address: string; readonly fallb
     <LineView
       line={{
         kind: "history-gap",
-        label: "Some output may be missing",
+        label: tWorkspace("phoneTerminalLine.outputMayBeMissing"),
         detail: GAP_DETAIL[cause],
-        action: { label: "Dismiss", run: () => dismissHistoryGap(address) },
+        action: { label: tWorkspace("phoneTerminalLine.dismiss"), run: () => dismissHistoryGap(address) },
       }}
     />
   );
 }
 
 function MachineAway({ connection, machine }: { readonly connection: HcConnection; readonly machine: string }) {
-  const why = useMachineDownWhy(connection, machine) ?? `Reconnecting to ${machine}. Your typing will be sent.`;
-  return <LineView line={{ kind: "machine-away", label: `Reconnecting to ${machine}`, detail: why }} />;
+  const tWorkspace = useWorkspaceT();
+  const why =
+    useMachineDownWhy(connection, machine) ?? tWorkspace("phoneTerminalLine.reconnectingWithInputPending", { machine });
+  return (
+    <LineView
+      line={{
+        kind: "machine-away",
+        label: tWorkspace("phoneTerminalLine.reconnectingToDevice", { machine }),
+        detail: why,
+      }}
+    />
+  );
 }
 
 function MachineOrGap(props: {

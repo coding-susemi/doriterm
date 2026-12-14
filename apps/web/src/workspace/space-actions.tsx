@@ -1,5 +1,6 @@
 import { IconButton, Menu, MenuItem, type Space } from "@doriface/ui";
 import { ArrowDown, ArrowUp, Ellipsis, Pencil, X } from "lucide-react";
+import { useWorkspaceT } from "../i18n/catalogs/workspace.ts";
 import { useSpaceClosing } from "./space-close-context.ts";
 import { useSpaceRenaming } from "./space-rename-context.ts";
 import type { SpaceReorder } from "./space-list.tsx";
@@ -15,8 +16,18 @@ export function SpaceActions({
   readonly space: Space;
   readonly reorder: SpaceReorder | undefined;
 }) {
+  const tWorkspace = useWorkspaceT();
   return (
-    <Menu align="end" trigger={<IconButton label={`More for ${space.name}`} icon={<Ellipsis />} className="size-6" />}>
+    <Menu
+      align="end"
+      trigger={
+        <IconButton
+          label={tWorkspace("phoneSpace.workspaceMoreOptions", { name: space.name })}
+          icon={<Ellipsis />}
+          className="size-6"
+        />
+      }
+    >
       <SpaceMenuItems space={space} reorder={reorder} />
     </Menu>
   );
@@ -33,12 +44,13 @@ export function SpaceMenuItems({
   readonly space: Pick<Space, "id">;
   readonly reorder: SpaceReorder | undefined;
 }) {
+  const tWorkspace = useWorkspaceT();
   const renaming = useSpaceRenaming();
   const closing = useSpaceClosing();
   return (
     <>
       <MenuItem icon={<Pencil />} disabled={renaming.refusal(space.id) !== null} onClick={() => renaming.ask(space.id)}>
-        Rename space…
+        {tWorkspace("spaceActions.renameSpace")}
       </MenuItem>
       {reorder === undefined ? null : (
         <>
@@ -48,7 +60,7 @@ export function SpaceMenuItems({
             {...(reorder.keys.up === undefined ? {} : { keys: reorder.keys.up })}
             onClick={() => reorder.move(reorder.index - 1)}
           >
-            Move up
+            {tWorkspace("machineGroup.moveUp")}
           </MenuItem>
           <MenuItem
             icon={<ArrowDown />}
@@ -56,7 +68,7 @@ export function SpaceMenuItems({
             {...(reorder.keys.down === undefined ? {} : { keys: reorder.keys.down })}
             onClick={() => reorder.move(reorder.index + 1)}
           >
-            Move down
+            {tWorkspace("machineGroup.moveDown")}
           </MenuItem>
         </>
       )}
@@ -66,7 +78,7 @@ export function SpaceMenuItems({
         disabled={closing.refusal(space.id) !== null}
         onClick={() => closing.ask(space.id)}
       >
-        Close space…
+        {tWorkspace("spaceActions.closeSpace")}
       </MenuItem>
     </>
   );

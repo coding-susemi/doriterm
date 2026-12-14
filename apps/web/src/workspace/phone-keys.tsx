@@ -2,6 +2,7 @@ import { ExtraKeysBar, KeyboardButton, Menu, MenuItem } from "@doriface/ui";
 import { TextSelect } from "lucide-react";
 import { type CSSProperties, type ReactNode, type RefObject, useCallback, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { useWorkspaceT } from "../i18n/catalogs/workspace.ts";
 import { activeEntries, specialEntries } from "../keybar/entries.ts";
 import { toExtra } from "../keybar/render.tsx";
 import { rowOf } from "../keybar/settings.ts";
@@ -122,6 +123,7 @@ function hideKeyboard(): void {
  * inset (on a mouse-only device a round Show keys button stands in for it).
  */
 export function PhoneKeys(props: PhoneKeysProps) {
+  const tWorkspace = useWorkspaceT();
   const {
     port,
     open,
@@ -213,7 +215,7 @@ export function PhoneKeys(props: PhoneKeysProps) {
       {...(props.fixedSlots === false ? { fixedSlots: false } : {})}
       {...(onKeys === undefined
         ? { onHideKeyboard: hideKeyboard }
-        : { hideLabel: "Hide keys", onHideKeyboard: () => onKeys(false) })}
+        : { hideLabel: tWorkspace("phoneKeys.hideKeys"), onHideKeyboard: () => onKeys(false) })}
       renderSessions={(trigger) => (
         <Menu
           trigger={trigger}
@@ -265,7 +267,7 @@ export function PhoneKeys(props: PhoneKeysProps) {
           {card ? (
             <div
               role="group"
-              aria-label="Input card"
+              aria-label={tWorkspace("phoneKeys.inputCard")}
               className="motion-arrive [--arrive-duration:var(--duration-card)] [--arrive-ease:var(--ease-enter)] [--arrive-from:translateY(8px)]"
             >
               <InputBox
@@ -283,7 +285,7 @@ export function PhoneKeys(props: PhoneKeysProps) {
       {browsing && onBrowse !== undefined ? (
         // Browsing closes the keys, so the way out has a slot of its own while it lasts, and none after (#2879).
         <KeyboardButton
-          label="Read-only"
+          label={tWorkspace("phoneKeys.keyboardReadOnly")}
           icon={<TextSelect />}
           pressed
           onPress={() => onBrowse(false)}
@@ -292,7 +294,7 @@ export function PhoneKeys(props: PhoneKeysProps) {
       ) : null}
       {open || docked !== null || browsing ? null : (
         <KeyboardButton
-          {...(onKeys === undefined ? {} : { label: "Show keys" })}
+          {...(onKeys === undefined ? {} : { label: tWorkspace("phoneKeys.showKeys") })}
           onPressStart={letGo}
           onPress={raise}
           className={CORNER}

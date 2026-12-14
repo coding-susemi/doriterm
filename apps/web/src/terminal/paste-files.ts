@@ -1,4 +1,5 @@
 import type { TerminalInput } from "./terminal-view-props.ts";
+import { panelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 /** Image types a program reads as they are; any other image is sent as PNG, as herdr-app converts TIFF and BMP. */
 const KEPT_IMAGES: Readonly<Record<string, string>> = {
@@ -67,7 +68,7 @@ export const browserToPng: ToPng = async (image) => {
   try {
     const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
     const context = canvas.getContext("2d");
-    if (context === null) throw new Error("no 2d canvas");
+    if (context === null) throw new Error(panelsRuntimeT("paste-files.no-2d-canvas"));
     context.drawImage(bitmap, 0, 0);
     return await canvas.convertToBlob({ type: "image/png" });
   } finally {

@@ -1,5 +1,6 @@
 import { HcRpcError, type JsonValue } from "@doriface/protocol";
 import { EMPTY_VAULT, mergeVaults, parseVaultDoc, type VaultDoc } from "@doriface/vault";
+import { panelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 /** One machine's copy of the `doriface-vault` document: `on` is the machine's name, null for the connected core. */
 export interface VaultReplica {
@@ -73,7 +74,7 @@ export async function syncVault(
     }),
   );
   const copies = read.flat();
-  if (copies.length === 0) throw new Error("no machine holds the mesh vault right now");
+  if (copies.length === 0) throw new Error(panelsRuntimeT("vault-sync.no-machine-holds-the-mesh-vault-right-now"));
   // Every copy goes through the merge, which drops whatever is not signed by who it claims, before `step` sees it.
   const merged = copies.reduce((doc, copy) => merge(doc, copy.doc), EMPTY_VAULT);
   let result = await step(merged);

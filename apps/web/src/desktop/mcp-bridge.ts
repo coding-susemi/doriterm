@@ -1,4 +1,5 @@
 import { bridgeMethod } from "./bridge.ts";
+import { panelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 /** One MCP client connected to this computer now; `name` is null for a mesh client this computer did not pair. */
 export interface DesktopMcpClient {
@@ -42,7 +43,7 @@ export function desktopMcp(scope: object = globalThis): DesktopMcp | null {
   if (mcp === null) return null;
   return async (request) => {
     const answer = mcpAnswer(await mcp(request));
-    if (answer === undefined) throw new Error("the desktop app answered with no MCP state");
+    if (answer === undefined) throw new Error(panelsRuntimeT("mcp-bridge.the-desktop-app-answered-with-no-mcp-state"));
     return answer;
   };
 }

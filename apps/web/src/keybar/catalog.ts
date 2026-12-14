@@ -1,3 +1,5 @@
+import type { Locale } from "@doriface/i18n";
+import { devicesKeysT as t, type DevicesKeysKey } from "../i18n/catalogs/devices-keys.ts";
 import type { HostPlatform } from "../terminal/keys.ts";
 
 /** A glyph the bar draws in place of a label: the four arrows, the arrow pad's key, and Paste. */
@@ -19,13 +21,42 @@ export interface SpecialKey {
   readonly macOnly: boolean;
 }
 
-const key = (id: string, label: string, name: string, icon: BarIcon | null = null, macOnly = false): SpecialKey => ({
-  id,
-  label,
-  name,
-  icon,
-  macOnly,
-});
+const names = new WeakMap<SpecialKey, DevicesKeysKey>();
+
+const key = (
+  id: string,
+  label: string,
+  name: DevicesKeysKey,
+  icon: BarIcon | null = null,
+  macOnly = false,
+): SpecialKey => {
+  const entry: SpecialKey = {
+    id,
+    get label() {
+      return icon === "pad" || icon === "paste"
+        ? t(icon === "pad" ? "keybar.label.arrows" : "keybar.key.paste")
+        : label;
+    },
+    get name() {
+      return t(name);
+    },
+    icon,
+    macOnly,
+  };
+  names.set(entry, name);
+  return entry;
+};
+
+export function specialKeyName(entry: SpecialKey, locale?: Locale): string {
+  const name = names.get(entry);
+  return name === undefined ? entry.name : t(name, undefined, locale);
+}
+
+export function specialKeyLabel(entry: SpecialKey, locale?: Locale): string {
+  if (entry.icon === "pad") return t("keybar.label.arrows", undefined, locale);
+  if (entry.icon === "paste") return t("keybar.key.paste", undefined, locale);
+  return entry.label;
+}
 
 /**
  * Everything the person can add to the bar, in the order the settings list offers them: the modifiers, the editing
@@ -33,35 +64,35 @@ const key = (id: string, label: string, name: string, icon: BarIcon | null = nul
  * are ordinary keys here, so a person who wants them first can have them first.
  */
 export const SPECIAL_KEYS: readonly SpecialKey[] = [
-  key("ctrl", "ctrl", "Control"),
-  key("cmd", "cmd", "Command", null, true),
-  key("shift", "shift", "Shift"),
-  key("alt", "alt", "Option"),
-  key("tab", "tab", "Tab"),
-  key("esc", "esc", "Escape"),
-  key("shifttab", "⇧tab", "Shift Tab"),
-  key("interrupt", "^C", "Control C"),
-  key("ctrl-r", "^R", "Control R"),
-  key("ctrl-d", "^D", "Control D"),
-  key("ctrl-z", "^Z", "Control Z"),
-  key("enter", "⏎", "Enter"),
-  key("backspace", "⌫", "Backspace"),
-  key("clear", "^L", "Control L"),
-  key("arrows", "arrows", "Arrow keys", "pad"),
-  key("paste", "Paste", "Paste", "paste"),
-  key("left", "←", "Arrow left", "left"),
-  key("up", "↑", "Arrow up", "up"),
-  key("down", "↓", "Arrow down", "down"),
-  key("right", "→", "Arrow right", "right"),
-  key("home", "home", "Home"),
-  key("end", "end", "End"),
-  key("pageup", "pgup", "Page up"),
-  key("pagedown", "pgdn", "Page down"),
-  key("delete", "del", "Delete"),
-  key("tilde", "~", "Tilde"),
-  key("pipe", "|", "Vertical bar"),
-  key("slash", "/", "Slash"),
-  key("dash", "-", "Hyphen"),
+  key("ctrl", "ctrl", "keybar.key.ctrl"),
+  key("cmd", "cmd", "keybar.key.cmd", null, true),
+  key("shift", "shift", "keybar.key.shift"),
+  key("alt", "alt", "keybar.key.alt"),
+  key("tab", "tab", "keybar.key.tab"),
+  key("esc", "esc", "keybar.key.esc"),
+  key("shifttab", "⇧tab", "keybar.key.shifttab"),
+  key("interrupt", "^C", "keybar.key.interrupt"),
+  key("ctrl-r", "^R", "keybar.key.ctrl-r"),
+  key("ctrl-d", "^D", "keybar.key.ctrl-d"),
+  key("ctrl-z", "^Z", "keybar.key.ctrl-z"),
+  key("enter", "⏎", "keybar.key.enter"),
+  key("backspace", "⌫", "keybar.key.backspace"),
+  key("clear", "^L", "keybar.key.clear"),
+  key("arrows", "arrows", "keybar.key.arrows", "pad"),
+  key("paste", "Paste", "keybar.key.paste", "paste"),
+  key("left", "←", "keybar.key.left", "left"),
+  key("up", "↑", "keybar.key.up", "up"),
+  key("down", "↓", "keybar.key.down", "down"),
+  key("right", "→", "keybar.key.right", "right"),
+  key("home", "home", "keybar.key.home"),
+  key("end", "end", "keybar.key.end"),
+  key("pageup", "pgup", "keybar.key.pageup"),
+  key("pagedown", "pgdn", "keybar.key.pagedown"),
+  key("delete", "del", "keybar.key.delete"),
+  key("tilde", "~", "keybar.key.tilde"),
+  key("pipe", "|", "keybar.key.pipe"),
+  key("slash", "/", "keybar.key.slash"),
+  key("dash", "-", "keybar.key.dash"),
 ];
 
 const BY_ID: ReadonlyMap<string, SpecialKey> = new Map(SPECIAL_KEYS.map((entry) => [entry.id, entry]));
@@ -71,8 +102,12 @@ export function specialKey(id: string): SpecialKey | undefined {
 }
 
 /** A key in words where Settings lists it: its label, or its name where the bar draws a control (Arrow keys, Paste). */
-export const keyText = (entry: Pick<SpecialKey, "label" | "name" | "icon">): string =>
-  entry.icon === "pad" || entry.icon === "paste" ? entry.name : entry.label;
+export const keyText = (entry: Pick<SpecialKey, "label" | "name" | "icon">, locale?: Locale): string =>
+  entry.icon === "pad"
+    ? t("keybar.key.arrows", undefined, locale)
+    : entry.icon === "paste"
+      ? t("keybar.key.paste", undefined, locale)
+      : entry.label;
 
 /** The keys this host's bar can show: a Mac-only key is offered where the terminal's host is a Mac. */
 export function specialKeysOn(host: HostPlatform): readonly SpecialKey[] {

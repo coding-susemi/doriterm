@@ -1,6 +1,8 @@
+import type { Locale } from "@doriface/i18n";
 import { ChevronDown, ChevronUp, X } from "lucide-react";
 import { useId, type KeyboardEvent, type Ref } from "react";
 import { cn } from "../lib/cn.ts";
+import { uiT, useLocale, useUiT } from "../lib/i18n.ts";
 import { IconButton } from "./icon-button.tsx";
 import { fieldLabelClass } from "./input.tsx";
 
@@ -23,10 +25,10 @@ export interface FindBarProps {
 export const FIND_MATCH_CLASS = "rounded-[2px] bg-status-working/30";
 export const FIND_CURRENT_CLASS = "rounded-[2px] bg-status-working/65 outline outline-1 outline-status-working";
 
-const resultText = (result: FindBarProps["result"]): string => {
+const resultText = (result: FindBarProps["result"], locale: Locale): string => {
   if (result === null) return "";
-  if (result.total === 0) return "No matches";
-  return `${(result.current ?? 0) + 1} of ${result.total}`;
+  if (result.total === 0) return uiT("findBar.noMatches", undefined, locale);
+  return uiT("findBar.matchOf", { current: (result.current ?? 0) + 1, total: result.total }, locale);
 };
 
 /**
@@ -41,9 +43,12 @@ export function FindBar({
   onPrevious,
   onClose,
   inputRef,
-  scope = "terminal",
+  scope,
   className,
 }: FindBarProps) {
+  const locale = useLocale();
+  const t = useUiT();
+  const resolvedScope = scope ?? t("findBar.defaultScope");
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
     if (event.key === "Enter" && !event.nativeEvent.isComposing) {
       event.preventDefault();
@@ -66,13 +71,17 @@ export function FindBar({
       )}
     >
       <label htmlFor={id} className={cn("shrink-0", fieldLabelClass)}>
-        Find<span className="sr-only"> in {scope}</span>
+        {t("findBar.find")}
+        <span className="sr-only">
+          {" "}
+          {t("findBar.in")} {resolvedScope}
+        </span>
       </label>
       <input
         ref={inputRef}
         id={id}
         type="search"
-        placeholder="e.g. error"
+        placeholder={t("findBar.placeholder")}
         spellCheck={false}
         autoComplete="off"
         value={query}
@@ -89,23 +98,23 @@ export function FindBar({
           result?.total === 0 ? "text-destructive" : "text-muted-foreground",
         )}
       >
-        {resultText(result)}
+        {resultText(result, locale)}
       </span>
       <IconButton
-        label="Previous match"
+        label={t("findBar.previous")}
         keys={["⇧", "⏎"]}
         icon={<ChevronUp aria-hidden />}
         disabled={!stepping}
         onClick={onPrevious}
       />
       <IconButton
-        label="Next match"
+        label={t("findBar.next")}
         keys={["⏎"]}
         icon={<ChevronDown aria-hidden />}
         disabled={!stepping}
         onClick={onNext}
       />
-      <IconButton label="Close find" keys={["Esc"]} icon={<X aria-hidden />} onClick={onClose} />
+      <IconButton label={t("findBar.close")} keys={["Esc"]} icon={<X aria-hidden />} onClick={onClose} />
     </div>
   );
 }

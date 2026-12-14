@@ -1,3 +1,4 @@
+import { useFlowsT } from "../i18n/catalogs/flows.ts";
 import { base64urlEncode } from "@doriface/crypto";
 import { checkName } from "@doriface/mesh";
 import { Button, Field, Input, Notice } from "@doriface/ui";
@@ -15,9 +16,10 @@ import { meshNameOf } from "../mesh/member-name.ts";
 /** A browser joins with its own card, and only its person's answer confirms the shared join ceremony. */
 export function MeshInvite({ offer }: { readonly offer?: PairingOffer }) {
   const flow = useBrowserJoin();
+  const t = useFlowsT();
   const [machineJoin] = useState(() => desktopMeshJoin());
   const installed = runsInstalled();
-  const [name, setName] = useState(() => meshNameOf(`${deviceName()}${installed ? "-app" : ""}`));
+  const [name, setName] = useState(() => meshNameOf(`${deviceName(undefined, "en")}${installed ? "-app" : ""}`));
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState<string>();
   const state = flow.state;
@@ -46,69 +48,59 @@ export function MeshInvite({ offer }: { readonly offer?: PairingOffer }) {
         <>
           <h1 className="text-2xl font-semibold text-balance">
             {state.phase === "comparing"
-              ? `Does ${flow.inviter} show this code?`
-              : `Waiting for approval on ${flow.inviter}`}
+              ? t("flows.pair.compareCode", { inviter: flow.inviter })
+              : t("flows.pair.waitApproval", { inviter: flow.inviter })}
           </h1>
-          <p aria-label="Join code" className="text-center text-4xl font-semibold tracking-widest tabular-nums">
+          <p
+            aria-label={t("flows.pair.joinCode")}
+            className="text-center text-4xl font-semibold tracking-widest tabular-nums"
+          >
             {state.code}
           </p>
           <p className="max-w-measure text-base text-muted-foreground">
-            {`Look at ${flow.inviter}'s screen, or ask the person who sent the invite by a call or in person, not in the chat that carried the link. If it shows no code or another one, the invite is not from your mesh.`}
+            {t("flows.pair.checkInviteSource", { inviter: flow.inviter })}
           </p>
           {installed && isIos() ? (
-            <p className="text-prose text-muted-foreground">Switch to Safari to approve, then come back.</p>
+            <p className="text-prose text-muted-foreground">{t("flows.pair.approveInSafari")}</p>
           ) : null}
           {state.phase === "comparing" ? (
             <div className="flex flex-col gap-2">
               <Button variant="primary" size="lg" onClick={() => flow.answer(true)}>
-                The codes match
+                {t("flows.pair.codesMatch")}
               </Button>
               <Button size="lg" onClick={() => flow.answer(false)}>
-                The codes differ
+                {t("flows.pair.codesDiffer")}
               </Button>
             </div>
           ) : null}
         </>
       ) : state?.phase === "mismatch" ? (
-        <Notice title="Not joined" tone="warning">
-          This invite may not come from your mesh. Ask for a new one from a machine you can see. No bundle and no
-          membership were stored.
+        <Notice title={t("flows.pair.notJoined")} tone="warning">
+          {t("flows.pair.wrongMesh")}
         </Notice>
       ) : state?.phase === "refused" || flow.failure !== undefined ? (
         <>
-          <Notice title="Not joined" tone="error">
-            {state?.phase === "refused" ? state.reason : flow.failure} This invite did not add a membership.
+          <Notice title={t("flows.pair.notJoined")} tone="error">
+            {state?.phase === "refused" ? state.reason : flow.failure} {t("flows.pair.membershipNotAdded")}
           </Notice>
-          <Button render={<a href="/join" />}>Join again</Button>
+          <Button render={<a href="/join" />}>{t("flows.pair.joinAgain")}</Button>
         </>
       ) : state?.phase === "interrupted" ? (
-        <Notice title="Resuming this join">
-          The session dropped. This browser will continue the same invite and show the same code.
-        </Notice>
+        <Notice title={t("flows.pair.resumingJoin")}>{t("flows.pair.resumingJoinBody")}</Notice>
       ) : (
         <>
-          <h1 className="text-2xl font-semibold text-balance">Join this mesh</h1>
+          <h1 className="text-2xl font-semibold text-balance">{t("flows.pair.joinThisMesh")}</h1>
           {machineJoin === null || offer === undefined ? null : <JoinThisComputer offer={offer} join={machineJoin} />}
-          <p className="max-w-measure text-base text-muted-foreground">
-            This browser becomes a member and reaches every machine in the mesh.
-          </p>
-          <Field
-            label="This browser's name"
-            htmlFor="mesh-member-name"
-            hint="Lowercase letters, digits, dots, underscores and hyphens"
-          >
+          <p className="max-w-measure text-base text-muted-foreground">{t("flows.pair.browserMembership")}</p>
+          <Field label={t("flows.pair.browserName")} htmlFor="mesh-member-name" hint={t("flows.pair.browserNameHint")}>
             <Input id="mesh-member-name" value={name} onValueChange={setName} maxLength={32} />
           </Field>
           {offer?.secret.mode === "link" && isIos() && !installed ? (
-            <Button onClick={() => void transfer()}>Join in the home-screen app</Button>
+            <Button onClick={() => void transfer()}>{t("flows.pair.joinHomeApp")}</Button>
           ) : null}
-          {copied ? (
-            <Notice title="Invite copied">
-              In Safari, tap Share, then Add to Home Screen. Open the app and tap Paste invite. No card was sent.
-            </Notice>
-          ) : null}
+          {copied ? <Notice title={t("flows.pair.inviteCopied")}>{t("flows.pair.inviteCopiedBody")}</Notice> : null}
           {copyError === undefined ? null : (
-            <Notice title="Could not copy" tone="error">
+            <Notice title={t("flows.pair.copyFailed")} tone="error">
               {copyError}
             </Notice>
           )}
@@ -119,21 +111,18 @@ export function MeshInvite({ offer }: { readonly offer?: PairingOffer }) {
             disabled={offer === undefined || !checkName(name)}
             onClick={() => void flow.start(offer, name)}
           >
-            Join
+            {t("flows.pair.join")}
           </Button>
           <details className="text-prose text-muted-foreground">
-            <summary>I meant to add a computer</summary>
-            <p className="my-3">
-              On that computer, run this with the invite, then compare the join code on both screens. On Windows, open
-              the invite in the Doriterm app there and choose Join this computer.
-            </p>
+            <summary>{t("flows.pair.meantAddComputer")}</summary>
+            <p className="my-3">{t("flows.pair.joinComputerInstructions")}</p>
             <code className="block rounded-md bg-raised p-3 text-foreground">doriface-host mesh join &lt;link&gt;</code>
           </details>
         </>
       )}
       {state?.phase === "mismatch" ? (
         <>
-          <Button render={<a href="/join" />}>Ask for a new invite</Button>
+          <Button render={<a href="/join" />}>{t("flows.pair.newInvite")}</Button>
         </>
       ) : null}
     </main>

@@ -1,6 +1,7 @@
 import { cn, fieldLabelClass, IconButton, Input } from "@doriface/ui";
 import { ListFilter, Search } from "lucide-react";
 import { useEffect, useId, useRef, useSyncExternalStore } from "react";
+import { useWorkspaceT } from "../i18n/catalogs/workspace.ts";
 import { useActionKeys } from "../keys/use-action-keys.ts";
 import { focusInPlace, terminalInput } from "./focus-targets.ts";
 
@@ -49,6 +50,7 @@ export function useSidebarFilter(): SidebarFilterState {
  * Escape clears a query, and on an empty field closes it and gives focus back to the terminal.
  */
 export function SidebarFilterField() {
+  const tWorkspace = useWorkspaceT();
   const { open, query, asks } = useSidebarFilter();
   const field = useRef<HTMLInputElement>(null);
   const id = useId();
@@ -59,7 +61,7 @@ export function SidebarFilterField() {
   return (
     <div className="mx-2 mb-2 flex shrink-0 flex-col gap-1">
       <label htmlFor={id} className={cn("px-0.5", fieldLabelClass)}>
-        Filter sidebar
+        {tWorkspace("sidebarFilterField.filterSidebar")}
       </label>
       <div className="relative">
         <Search
@@ -70,7 +72,7 @@ export function SidebarFilterField() {
           ref={field}
           id={id}
           type="search"
-          placeholder="Filter machines, spaces, agents"
+          placeholder={tWorkspace("sidebarFilterField.sidebarFilterPlaceholder")}
           value={query}
           onChange={(event) => sidebarFilter.type(event.target.value)}
           onKeyDown={(event) => {
@@ -96,11 +98,12 @@ export function SidebarFilterField() {
  * name there ellipsizes only when the row is narrower than it.
  */
 export function FilterButton() {
+  const tWorkspace = useWorkspaceT();
   const { open } = useSidebarFilter();
   const keys = useActionKeys("layout.filter:sidebar");
   return (
     <IconButton
-      label="Filter sidebar"
+      label={tWorkspace("sidebarFilterField.filterSidebar2")}
       {...(keys === undefined ? {} : { keys })}
       icon={<ListFilter />}
       onClick={() => (open ? sidebarFilter.close() : sidebarFilter.ask())}

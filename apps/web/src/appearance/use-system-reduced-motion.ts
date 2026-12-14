@@ -12,5 +12,5 @@ const reduces = (): boolean => matchMedia(REDUCED_MOTION_QUERY).matches;
 
 /** Whether the system asks for reduced motion; it changes live, as when the person turns Reduce Motion on. */
 export function useSystemReducedMotion(): boolean {
-  return useSyncExternalStore(subscribe, reduces);
+  return useSyncExternalStore(subscribe, reduces, reduces);
 }

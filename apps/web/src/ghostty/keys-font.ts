@@ -1,3 +1,7 @@
+import { getLocale, type Locale } from "@doriface/i18n";
+import { settingsExtraT, type SettingsExtraKey } from "../i18n/catalogs/settings-extra.ts";
+import { CURSOR_COLOR_COPY } from "./keys-cursor-colors.ts";
+import { SPACING_BEHAVIOR_COPY } from "./keys-spacing-behavior.ts";
 import { LIVE, unsupported, type KeyDef } from "./schema.ts";
 
 const TEXT = { type: "text" } as const;
@@ -87,3 +91,67 @@ export const FONT_KEYS: readonly KeyDef[] = [
     support: unsupported("The DOM renderer centers text by line height and has no baseline offset."),
   },
 ];
+
+const FONT_COPY = {
+  "font-family": {
+    description: "ghostty.font-family.description",
+  },
+  "font-size": {
+    description: "ghostty.font-size.description",
+  },
+  "font-feature": {
+    description: "ghostty.font-feature.description",
+  },
+  "font-variation": {
+    description: "ghostty.font-variation.description",
+  },
+  "font-thicken": {
+    description: "ghostty.font-thicken.description",
+  },
+  "adjust-cell-height": {
+    description: "ghostty.adjust-cell-height.description",
+  },
+  "adjust-cell-width": {
+    description: "ghostty.adjust-cell-width.description",
+  },
+  "adjust-font-baseline": {
+    description: "ghostty.adjust-font-baseline.description",
+    reason: "ghostty.adjust-font-baseline.reason",
+  },
+  "font-family-bold": {
+    description: "ghostty.font-family-bold.description",
+  },
+  "font-family-italic": {
+    description: "ghostty.font-family-italic.description",
+  },
+  "font-family-bold-italic": {
+    description: "ghostty.font-family-bold-italic.description",
+  },
+} as const satisfies Readonly<
+  Record<string, Readonly<Partial<Record<"label" | "description" | "reason", SettingsExtraKey>>>>
+>;
+
+// Keep KEY definitions in English for Ghostty consumers and the static settings inventory.
+const COPY: Readonly<
+  Partial<Record<string, Readonly<Partial<Record<"label" | "description" | "reason", SettingsExtraKey>>>>>
+> = {
+  ...FONT_COPY,
+  ...CURSOR_COLOR_COPY,
+  ...SPACING_BEHAVIOR_COPY,
+};
+
+export function keyLabel(def: KeyDef, locale: Locale = getLocale()): string {
+  const id = COPY[def.key]?.label;
+  return id === undefined ? (def.label ?? def.key) : settingsExtraT(id, undefined, locale);
+}
+
+export function keyDescription(def: KeyDef, locale: Locale = getLocale()): string {
+  const id = COPY[def.key]?.description;
+  return id === undefined ? def.description : settingsExtraT(id, undefined, locale);
+}
+
+export function keySupportReason(def: KeyDef, locale: Locale = getLocale()): string {
+  if (def.support.level !== "unsupported") return "";
+  const id = COPY[def.key]?.reason;
+  return id === undefined ? def.support.reason : settingsExtraT(id, undefined, locale);
+}

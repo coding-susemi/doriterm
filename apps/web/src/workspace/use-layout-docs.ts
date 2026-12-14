@@ -2,6 +2,7 @@ import type { HcConnection } from "@doriface/client";
 import type { JsonObject, MachineView } from "@doriface/protocol";
 import { type DocEdit, type DocState, type EditShown, type LayoutDoc, storedPins } from "@doriface/protocol/layout";
 import { readUiDoc, type UiDoc } from "@doriface/protocol/panels";
+import { workspaceT } from "../i18n/catalogs/workspace.ts";
 import { docCalls } from "../roster/doc-calls.ts";
 import { useRoster } from "../roster/use-roster.ts";
 import { offlineReason, stateReason } from "./machine-state.ts";
@@ -61,7 +62,15 @@ export function docEdit(
   live: Pick<LayoutDoc, "edit"> | undefined,
   why: string = offlineReason(),
 ): (change: DocEdit, shown?: EditShown) => Promise<boolean> {
-  if (live === undefined) return () => Promise.reject(new Error(`The layout cannot take changes now: ${why}`));
+  if (live === undefined)
+    return () =>
+      Promise.reject(
+        new Error(
+          workspaceT("spaceClose.closeLayoutReadOnly", {
+            reason: why === LAYOUT_LOADING ? workspaceT("layout.loading") : why,
+          }),
+        ),
+      );
   return (change, shown) => live.edit(change, shown);
 }
 
@@ -78,7 +87,7 @@ export function readOnlyOf(state: DocState | undefined, why: string, linkUp = tr
   if (state === undefined) return why;
   if (state.phase === "ready") return null;
   if (state.phase === "unreadable")
-    return `this layout has ${state.reason}, which this version of Doriterm cannot edit`;
+    return workspaceT("useLayoutDocs.layoutUnsupportedReason", { reason: state.reason });
   if (state.phase === "loading") return LAYOUT_LOADING;
   // "unavailable" is only how the last read ended: over a live link the edit itself reads the document again, then
   // writes, or rejects with the read's own reason (LayoutDoc, #2436); refusing then parked pane drops silently until a

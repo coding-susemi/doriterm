@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { guardedLocalStorage } from "../storage/guarded.ts";
+import { panelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 const KEY = "doriface.debug.edge-probe";
 let running: (() => void) | null = null;
@@ -124,7 +125,7 @@ function describeKeys(): string {
 }
 
 function describeHeader(header: Element | null): string {
-  if (header === null) return "none on this screen";
+  if (header === null) return panelsRuntimeT("edge-probe.none-on-this-screen");
   const style = getComputedStyle(header);
   const rect = header.getBoundingClientRect();
   return `${style.position} top ${Math.round(rect.top)} h ${Math.round(rect.height)} z ${style.zIndex} ${style.backgroundColor}`;
@@ -147,7 +148,7 @@ function edgeAt(x: number, y: number): Element | null {
 }
 
 function describe(box: Element | null): string {
-  if (box === null) return "none (iOS blurs)";
+  if (box === null) return panelsRuntimeT("edge-probe.none-ios-blurs");
   const style = getComputedStyle(box);
   const rect = box.getBoundingClientRect();
   const name = box.hasAttribute("data-top-edge")

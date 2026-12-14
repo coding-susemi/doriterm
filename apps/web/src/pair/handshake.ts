@@ -1,3 +1,5 @@
+import { getLocale, type Locale } from "@doriface/i18n";
+import { flowsT } from "../i18n/catalogs/flows.ts";
 import { HcConnection } from "@doriface/client";
 import { base64urlEncode, closeCodeOf, type PairingSecret, secureLink } from "@doriface/crypto";
 import { CloseCode, connectRelayClient } from "@doriface/relay-client";
@@ -11,28 +13,23 @@ import { usedInSafariHint } from "./invite-text.ts";
 import type { OfferSecret, PairingOffer } from "./fragment.ts";
 import { trackPairingAttempted, trackPairingFailed } from "../telemetry/track.ts";
 
-const AGAIN = "Run doriface-host pair again.";
-
-const REASONS: Readonly<Record<OfferSecret["mode"], Readonly<Record<number, string>>>> = {
+const reasons = (locale: Locale): Readonly<Record<OfferSecret["mode"], Readonly<Record<number, string>>>> => ({
   code: {
-    [CloseCode.CryptoFailure]: "The code doesn't match this host. Check it and try again.",
+    [CloseCode.CryptoFailure]: flowsT("flows.pair.hostCodeMismatch", undefined, locale),
     // The relay's slot answer cannot say whether a code came from `mesh pair` (#727), and the host refuses a device
     // pairing on a mesh offer with the same 4401 as a spent code, so the sentence names both.
-    [CloseCode.UnknownDevice]:
-      "The host refused this code: it was used already or replaced, or it is a mesh invite from doriface-host mesh pair, which adds a machine with doriface-host mesh join and cannot pair this device. Run doriface-host pair for a new device code.",
-    [CloseCode.HostOffline]: "The host is not connected to the relay. Start doriface-host and try again.",
-    [CloseCode.PairSlotUnknown]: "No host is pairing with this code. It may have expired.",
-    [CloseCode.RateLimited]: `Too many attempts for this code. Use the QR code or ${AGAIN.toLowerCase()}`,
+    [CloseCode.UnknownDevice]: flowsT("flows.pair.codeRefused", undefined, locale),
+    [CloseCode.HostOffline]: flowsT("flows.pair.hostRelayDisconnected", undefined, locale),
+    [CloseCode.PairSlotUnknown]: flowsT("flows.pair.noMatchingHost", undefined, locale),
+    [CloseCode.RateLimited]: flowsT("flows.pair.codeRateLimit", undefined, locale),
   },
   link: {
-    [CloseCode.CryptoFailure]: `This pairing link doesn't match this host. ${AGAIN}`,
-    [CloseCode.UnknownDevice]: `The host refused this link: it was used already or replaced. ${AGAIN}`,
-    [CloseCode.HostOffline]: "The host is not connected to the relay. Start doriface-host and try again.",
-    [CloseCode.RateLimited]: "Too many attempts from this network. Wait a few minutes and try again.",
+    [CloseCode.CryptoFailure]: flowsT("flows.pair.hostLinkMismatch", undefined, locale),
+    [CloseCode.UnknownDevice]: flowsT("flows.pair.linkRefused", undefined, locale),
+    [CloseCode.HostOffline]: flowsT("flows.pair.hostRelayDisconnected", undefined, locale),
+    [CloseCode.RateLimited]: flowsT("flows.pair.networkRateLimit", undefined, locale),
   },
-};
-
-const UNREACHABLE = "The relay cannot be reached. Check the network and try again.";
+});
 
 export class PairingFailedError extends Error {
   override readonly name = "PairingFailedError";
@@ -42,10 +39,13 @@ export function pairingFailureReason(
   mode: OfferSecret["mode"],
   closeCode: number | undefined,
   installedOnIos: boolean = isIos() && runsInstalled(),
+  locale: Locale = getLocale(),
 ): string | undefined {
-  const reason = closeCode === undefined ? undefined : REASONS[mode][closeCode];
+  const reason = closeCode === undefined ? undefined : reasons(locale)[mode][closeCode];
   if (reason === undefined) return undefined;
-  return mode === "link" && closeCode === CloseCode.UnknownDevice ? reason + usedInSafariHint(installedOnIos) : reason;
+  return mode === "link" && closeCode === CloseCode.UnknownDevice
+    ? reason + usedInSafariHint(installedOnIos, locale)
+    : reason;
 }
 
 function pairingOption(secret: OfferSecret, name: string): PairingSecret {
@@ -70,6 +70,7 @@ export async function pairWithHost(
   offer: PairingOffer,
   name: string,
   deps: RelayDeps = BROWSER_DEPS,
+  locale: Locale = getLocale(),
 ): Promise<PairedSession> {
   const startedAt = Date.now();
   const { secret } = offer;
@@ -83,8 +84,8 @@ export async function pairWithHost(
   }).catch((error: unknown) => {
     const code = error instanceof Error ? closeCodeOf(error) : undefined;
     trackPairingFailed(secret.mode, code, Date.now() - startedAt);
-    const reason = pairingFailureReason(secret.mode, code);
-    throw new PairingFailedError(reason ?? UNREACHABLE, { cause: error });
+    const reason = pairingFailureReason(secret.mode, code, undefined, locale);
+    throw new PairingFailedError(reason ?? flowsT("flows.pair.relayUnreachable", undefined, locale), { cause: error });
   });
   const staticKey = await deviceKeyFor(link, deps);
   try {
@@ -112,7 +113,7 @@ export async function pairWithHost(
   } catch (error) {
     const code = error instanceof Error ? closeCodeOf(error) : undefined;
     trackPairingFailed(secret.mode, code, Date.now() - startedAt);
-    const reason = pairingFailureReason(secret.mode, code);
+    const reason = pairingFailureReason(secret.mode, code, undefined, locale);
     throw reason === undefined ? error : new PairingFailedError(reason, { cause: error });
   }
 }

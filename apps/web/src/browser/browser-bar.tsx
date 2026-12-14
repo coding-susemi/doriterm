@@ -1,3 +1,4 @@
+import { useFlowsT } from "../i18n/catalogs/flows.ts";
 import { IconButton, cn, inputClass } from "@doriface/ui";
 import { ChevronLeft, ChevronRight, RotateCw, X } from "lucide-react";
 import type { FormEvent, Ref } from "react";
@@ -36,6 +37,7 @@ export function BrowserBar({
   readonly onSubmit: (event: FormEvent) => void;
   readonly onCommand: (kind: PageCommand) => void;
 }) {
+  const t = useFlowsT();
   return (
     <form
       onSubmit={onSubmit}
@@ -43,19 +45,19 @@ export function BrowserBar({
       className="flex min-h-9 min-w-0 shrink-0 items-center gap-1 border-b border-border px-1.5 py-1 coarse:gap-0.5 coarse:px-2 coarse:py-1.5"
     >
       <IconButton
-        label="Back"
+        label={t("flows.browser.back")}
         icon={<ChevronLeft />}
         disabled={!live || !canGoBack}
         onClick={() => onCommand("back")}
       />
       <IconButton
-        label="Forward"
+        label={t("flows.browser.forward")}
         icon={<ChevronRight />}
         disabled={!live || !canGoForward}
         onClick={() => onCommand("forward")}
       />
       <IconButton
-        label={loading ? "Stop" : "Reload"}
+        label={loading ? t("flows.browser.stop") : t("flows.browser.reload")}
         icon={loading ? <X /> : <RotateCw />}
         disabled={!live}
         onClick={() => onCommand(loading ? "stop" : "reload")}
@@ -69,8 +71,8 @@ export function BrowserBar({
       >
         <input
           ref={addressRef}
-          aria-label="Address"
-          placeholder="Enter an address"
+          aria-label={t("flows.browser.address")}
+          placeholder={t("flows.browser.enterAddress")}
           autoFocus={focusAddress}
           value={address}
           onChange={(event) => onAddress(event.target.value)}
@@ -78,7 +80,9 @@ export function BrowserBar({
           className="h-full min-w-0 flex-1 bg-transparent text-foreground outline-none"
         />
         {via === null ? null : (
-          <span className="max-w-28 shrink-0 truncate text-xs text-muted-foreground">via {via}</span>
+          <span className="max-w-28 shrink-0 truncate text-xs text-muted-foreground">
+            {t("flows.browser.via", { machine: via })}
+          </span>
         )}
       </label>
     </form>

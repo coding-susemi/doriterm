@@ -1,3 +1,4 @@
+import { useSettingsExtraT } from "../i18n/catalogs/settings-extra.ts";
 import { Badge, Button, Dialog, Notice } from "@doriface/ui";
 import { asSentence } from "../storage/sentence.ts";
 import { useMemo, useState } from "react";
@@ -21,6 +22,7 @@ import { KeybindingRow } from "./keybinding-row.tsx";
 import { SettingsToolbar, Subgroup, sectionStackClass } from "./settings-layout.tsx";
 
 function ImportPreview({ parsed, onClose }: { readonly parsed: ParsedKeybinds; readonly onClose: () => void }) {
+  const st = useSettingsExtraT();
   const applied = parsed.lines.filter((line) => line.status === "applies").length;
   return (
     <Dialog
@@ -28,13 +30,16 @@ function ImportPreview({ parsed, onClose }: { readonly parsed: ParsedKeybinds; r
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      title="Import these keybindings?"
-      description={`${applied} of ${parsed.lines.length} keybind lines apply; the rest are listed with the reason.`}
+      title={st("keybindings-section.import-these-keybindings")}
+      description={st("keybindings-section.of-keybind-lines-apply-the-rest-are", {
+        applied: applied,
+        length: parsed.lines.length,
+      })}
       className="w-[min(36rem,calc(100%-2rem))]"
       actions={
         <>
           <Button variant="ghost" onClick={onClose}>
-            Cancel
+            {st("keybindings-section.cancel")}
           </Button>
           <Button
             variant="primary"
@@ -44,7 +49,7 @@ function ImportPreview({ parsed, onClose }: { readonly parsed: ParsedKeybinds; r
               onClose();
             }}
           >
-            Import
+            {st("keybindings-section.import")}
           </Button>
         </>
       }
@@ -60,7 +65,11 @@ function ImportPreview({ parsed, onClose }: { readonly parsed: ParsedKeybinds; r
               {line.text}
             </span>
             <Badge tone={line.status === "applies" ? "done" : line.status === "invalid" ? "blocked" : "working"}>
-              {line.status === "applies" ? "Applies" : line.status === "invalid" ? "Invalid" : "Unknown"}
+              {line.status === "applies"
+                ? st("keybindings-section.applies")
+                : line.status === "invalid"
+                  ? st("keybindings-section.invalid")
+                  : st("keybindings-section.unknown")}
             </Badge>
             {line.reason === undefined ? null : (
               <span className="basis-full pl-9 font-sans text-prose text-muted-foreground">{line.reason}</span>
@@ -79,6 +88,7 @@ function matches(action: ActionDef, query: string): boolean {
 
 /** Every action with its shortcuts; record a new one, remove one, reset, and Ghostty keybind import/export. */
 export function KeybindingsSection() {
+  const st = useSettingsExtraT();
   const platform = currentPlatform();
   const overrides = useOverrides();
   const storageError = useKeymapError();
@@ -101,27 +111,26 @@ export function KeybindingsSection() {
   return (
     <div className={sectionStackClass}>
       {storageError === null ? null : storageError instanceof NewerKeymapError ? (
-        <Notice tone="warning" title="Keybindings were saved by a newer version of Doriterm">
-          This version shows the default keys and saves no changes, so the newer version's keybindings stay as they are.
+        <Notice tone="warning" title={st("keybindings-section.keybindings-were-saved-by-a-newer-version")}>
+          {st("keybindings-section.this-version-shows-the-default-keys-and")}
         </Notice>
       ) : (
-        <Notice tone="error" title="Keybindings could not be read from this browser's storage">
-          Changes are not saved, so the stored keybindings stay as they are. Reload the page to try again.{" "}
-          {asSentence(storageError.message)}
+        <Notice tone="error" title={st("keybindings-section.keybindings-could-not-be-read-from-this")}>
+          {st("keybindings-section.changes-are-not-saved-so-the-stored")} {asSentence(storageError.message)}
         </Notice>
       )}
       <SettingsToolbar
-        name="keybindings"
-        placeholder="actions, e.g. tab"
+        name={st("keybindings-section.keybindings")}
+        placeholder={st("keybindings-section.actions-e-g-tab")}
         query={query}
         onQuery={setQuery}
         actions={
           <>
             <Button size="sm" onClick={pick} disabled={storageError !== null}>
-              Import keybinds…
+              {st("keybindings-section.import-keybinds")}
             </Button>
             <Button size="sm" onClick={() => download("ghostty-keybinds", serializeKeybinds(overrides))}>
-              Export
+              {st("keybindings-section.export")}
             </Button>
           </>
         }
@@ -132,7 +141,7 @@ export function KeybindingsSection() {
             disabled={overrides.size === 0 || storageError !== null}
             onClick={() => void keymapStore.update(() => NO_OVERRIDES)}
           >
-            Reset all
+            {st("keybindings-section.reset-all")}
           </Button>
         }
       />
@@ -159,7 +168,9 @@ export function KeybindingsSection() {
           </Subgroup>
         );
       })}
-      {shown.length === 0 ? <p className="text-prose text-muted-foreground">No action matches “{query}”.</p> : null}
+      {shown.length === 0 ? (
+        <p className="text-prose text-muted-foreground">{st("keybindings-section.no-action-matches", { query })}</p>
+      ) : null}
       {parsed === null ? null : <ImportPreview parsed={parsed} onClose={() => setParsed(null)} />}
     </div>
   );

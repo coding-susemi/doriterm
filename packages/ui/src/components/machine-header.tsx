@@ -1,6 +1,7 @@
 import { ChevronDown, Monitor, Plus, Server } from "lucide-react";
 import type { ButtonHTMLAttributes, Ref } from "react";
 import { cn } from "../lib/cn.ts";
+import { useUiT } from "../lib/i18n.ts";
 import { ROW_FEEL } from "../lib/row-feel.ts";
 import { IconButton } from "./icon-button.tsx";
 
@@ -54,6 +55,7 @@ export function MachineHeader({
   className,
   buttonProps,
 }: MachineHeaderProps) {
+  const t = useUiT();
   const Icon = local ? Monitor : Server;
   // With no terminal to open only the icon dims, in a disabled ghost icon's ink (3:1), never a fade (#1243): the name
   // and count stay as legible as the state label.
@@ -91,7 +93,11 @@ export function MachineHeader({
               {state}
             </span>
             {/* At least one digit wide, so single digits keep their column, and as wide as more digits need (#878). */}
-            <span data-numeric aria-label={`${tabs} tabs`} className="min-w-4 shrink-0 text-right whitespace-nowrap">
+            <span
+              data-numeric
+              aria-label={t("machineHeader.tabsCount", { tabs })}
+              className="min-w-4 shrink-0 text-right whitespace-nowrap"
+            >
               {tabs}
             </span>
           </>
@@ -99,7 +105,7 @@ export function MachineHeader({
       </button>
       {rail ? null : (
         <IconButton
-          label={`New space on ${name}`}
+          label={t("machineHeader.newSpace", { name })}
           icon={<Plus />}
           disabled={!connected}
           onClick={onNewSpace}
@@ -123,7 +129,7 @@ export function MachineHeader({
         <span aria-hidden className="mr-1 size-6 shrink-0" />
       ) : (
         <IconButton
-          label={`${collapsed ? "Expand" : "Collapse"} ${name}`}
+          label={t(collapsed ? "machineHeader.expand" : "machineHeader.collapse", { name })}
           aria-expanded={!collapsed}
           icon={
             <ChevronDown

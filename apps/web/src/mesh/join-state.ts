@@ -1,3 +1,4 @@
+import { devicesKeysT as t } from "../i18n/catalogs/devices-keys.ts";
 import { base64urlDecode, closeCodeOf } from "@doriface/crypto";
 import { JOIN_NO_COMMIT, JoinRefused, meshInviteOf, type MeshLines } from "@doriface/mesh/join";
 import type { BrowserIdentity } from "./identity.ts";
@@ -110,11 +111,7 @@ export class BrowserJoin {
         const reason = error instanceof Error ? error.message : String(error);
         this.#show({
           phase: "refused",
-          reason: refusedResume
-            ? "Ask for a new invite"
-            : reason === JOIN_NO_COMMIT
-              ? "This machine needs an update, or this invite is for a computer. Ask for one for a phone or browser in Connect a device."
-              : reason,
+          reason: refusedResume ? t("mesh.newInvite") : reason === JOIN_NO_COMMIT ? t("mesh.wrongInvite") : reason,
         });
       }
     } finally {

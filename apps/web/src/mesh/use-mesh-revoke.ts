@@ -1,3 +1,4 @@
+import { devicesKeysT as t } from "../i18n/catalogs/devices-keys.ts";
 import { isJsonObject } from "@doriface/protocol";
 import { useMemo } from "react";
 import { HOST_TOOL, mcpRequester, openBrowserMcp } from "../connection/browser-mcp.ts";
@@ -14,11 +15,11 @@ export const revokeArgs = (member: string, expect: readonly string[] | undefined
 
 /** The tool's answer: the host's plan or revoke as structured content, or its refusal's message. */
 export function mcpRevokeAnswer(result: unknown): ReturnType<typeof revokeAnswerOf> {
-  if (!isJsonObject(result)) return { refused: "The host did not answer the disconnect." };
+  if (!isJsonObject(result)) return { refused: t("mesh.disconnectNoAnswer") };
   const content = result["structuredContent"];
   if (result["isError"] === true) {
     const message = isJsonObject(content) ? content["message"] : undefined;
-    return { refused: typeof message === "string" ? message : "The host refused the disconnect." };
+    return { refused: typeof message === "string" ? message : t("mesh.disconnectRefused") };
   }
   return revokeAnswerOf(content);
 }

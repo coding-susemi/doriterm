@@ -1,3 +1,4 @@
+import { devicesKeysT as t } from "../i18n/catalogs/devices-keys.ts";
 import { base64urlDecode, hostIdOf } from "@doriface/crypto";
 import { meshIdOf, type MemberKind, parseRecord, type Signed } from "@doriface/mesh";
 import type { MemberTarget } from "../connection/settings.ts";
@@ -76,14 +77,14 @@ export class MembershipStore {
 
   /** Hands this store the join it commits for (`claimSlot`/`resumeClaim` made it under the mesh lock). */
   enrolledBy(enrollment: Enrollment): void {
-    if (enrollment.slot !== this.slot) throw new BundleRefused("The join was claimed for another identity.");
+    if (enrollment.slot !== this.slot) throw new BundleRefused(t("mesh.claimedElsewhere"));
     this.#enrollment = enrollment;
   }
 
   /** Claims this store's own slot for a join run here (a programmatic join, a roster taking a paired browser in). */
   async enroll(owner: string = crypto.randomUUID()): Promise<Enrollment> {
     const enrollment = await claimExact(this.#storage, this.slot, owner);
-    if (enrollment === undefined) throw new BundleRefused("Another mesh or join already holds this browser identity.");
+    if (enrollment === undefined) throw new BundleRefused(t("mesh.alreadyHeld"));
     this.#enrollment = enrollment;
     return enrollment;
   }
@@ -108,7 +109,7 @@ export class MembershipStore {
   #authorized(record: MeshRecord): number {
     const held = this.#held(record.memberships);
     if (held !== undefined) {
-      if (held.generation !== this.#generation) throw new BundleRefused("This membership was changed in another tab.");
+      if (held.generation !== this.#generation) throw new BundleRefused(t("mesh.membershipChanged"));
       return held.generation;
     }
     const join = this.#enrollment;
@@ -120,7 +121,7 @@ export class MembershipStore {
         claim.generation === join.generation,
     );
     if (join === undefined || !claimed) {
-      throw new BundleRefused("This join no longer holds its claim: it was taken over in another tab or ended.");
+      throw new BundleRefused(t("mesh.claimEnded"));
     }
     return join.generation;
   }
@@ -128,7 +129,7 @@ export class MembershipStore {
   /** Another slot already holds this mesh: joining it again would show that mesh a second identity of this browser. */
   #refuseSecondIdentity(record: MeshRecord, mesh: string): void {
     if (record.memberships.some((held) => held.keySlot !== this.slot && held.meshId === mesh)) {
-      throw new BundleRefused(`This browser is in mesh ${mesh} already.`);
+      throw new BundleRefused(t("mesh.otherHeld", { mesh }));
     }
   }
 
@@ -194,7 +195,7 @@ export class MembershipStore {
     const founds = records.filter((record) => parseRecord(record)?.type === "found");
     const found = founds[0];
     if (founds.length !== 1 || found === undefined || meshIdOf(found) !== mesh) {
-      throw new BundleRefused("The bundle does not found the offered mesh.");
+      throw new BundleRefused(t("mesh.bundleDoesNotFound"));
     }
   }
 
@@ -205,22 +206,22 @@ export class MembershipStore {
       machine?.hostKey !== anchor.hostKey ||
       hostIdOf(base64urlDecode(anchor.inviter)) !== machine.hostId
     ) {
-      throw new BundleRefused("The bundle is not from the authenticated machine.");
+      throw new BundleRefused(t("mesh.bundleWrongMachine"));
     }
   }
 
   async accept(records: readonly Signed[], anchor: BundleAnchor, relayUrl = ""): Promise<void> {
     const keys = this.#keys;
-    if (keys === undefined) throw new BundleRefused("The browser's keys are required to accept a roster.");
+    if (keys === undefined) throw new BundleRefused(t("mesh.missingKeys"));
     const checked = merge([], records);
     this.#checkMesh(checked, anchor.mesh);
     const view = bundleView(checked, anchor.mesh, keys);
-    if (view.self === undefined) throw new BundleRefused("The welcome does not admit this browser's own keys.");
+    if (view.self === undefined) throw new BundleRefused(t("mesh.welcomeMissingKeys"));
     this.#checkSource(view, anchor);
     await this.#change((record) => {
       const held = this.#mine(record.memberships);
       if (held !== undefined && held.meshId !== anchor.mesh) {
-        throw new BundleRefused("This browser already belongs to another mesh.");
+        throw new BundleRefused(t("mesh.alreadyOtherMesh"));
       }
       this.#refuseSecondIdentity(record, anchor.mesh);
       const generation = this.#authorized(record);
@@ -241,7 +242,7 @@ export class MembershipStore {
     const known = this.#state.records;
     await this.#change((record) => {
       const held = this.#mine(record.memberships);
-      if (held === undefined) throw new BundleRefused("The browser's membership was cleared.");
+      if (held === undefined) throw new BundleRefused(t("mesh.membershipCleared"));
       const generation = this.#authorized(record);
       const next = { ...held, records: merge(merge(known, held.records), records) };
       return { next: this.#saved(record, next, generation), answer: undefined, shown: next, generation };

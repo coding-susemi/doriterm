@@ -1,3 +1,4 @@
+import { settingsExtraT, useSettingsExtraT } from "../i18n/catalogs/settings-extra.ts";
 import { MESH_STATUS_DOC } from "@doriface/protocol";
 import { Button, Dialog } from "@doriface/ui";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -70,8 +71,8 @@ export function usePairedDevices(): PairedDevices {
       setPaired({ state: "listed", devices: answer.devices });
       setNote(
         answer.state === "revoked"
-          ? `${answer.device.name} can no longer reach this computer.`
-          : "That device was already gone.",
+          ? settingsExtraT("devices.revoked-access", { name: answer.device.name })
+          : settingsExtraT("use-paired-devices.that-device-was-already-gone"),
       );
     } catch (error) {
       setNote(error instanceof Error ? error.message : String(error));
@@ -83,13 +84,14 @@ export function usePairedDevices(): PairedDevices {
 
 /** The question before a revoke: it cannot be undone, so Cancel is the default and Revoke names its outcome. */
 export function RevokeDeviceDialog({ paired }: { readonly paired: PairedDevices }) {
+  const st = useSettingsExtraT();
   const { revoking, ask, revoke } = paired;
   return (
     <Dialog
       open={revoking !== null}
       alert
-      title={`Revoke ${revoking?.name ?? "this device"}?`}
-      description="It loses access to this computer at once and has to be paired again with a new code."
+      title={st("use-paired-devices.revoke", { value1: revoking?.name ?? st("use-paired-devices.this-device") })}
+      description={st("use-paired-devices.it-loses-access-to-this-computer-at")}
       className="w-[min(28rem,calc(100%-2rem))]"
       onOpenChange={(next) => {
         if (!next) ask(null);
@@ -97,7 +99,7 @@ export function RevokeDeviceDialog({ paired }: { readonly paired: PairedDevices 
       actions={
         <>
           <Button variant="ghost" onClick={() => ask(null)}>
-            Cancel
+            {st("use-paired-devices.cancel")}
           </Button>
           <Button
             variant="primary"
@@ -105,7 +107,7 @@ export function RevokeDeviceDialog({ paired }: { readonly paired: PairedDevices 
               if (revoking !== null) void revoke(revoking);
             }}
           >
-            Revoke
+            {st("use-paired-devices.revoke-2")}
           </Button>
         </>
       }

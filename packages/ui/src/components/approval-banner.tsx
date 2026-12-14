@@ -1,6 +1,8 @@
+import type { Locale } from "@doriface/i18n";
 import { Check, CircleSlash, FileText, Send } from "lucide-react";
 import { useId, useState, type FormEvent } from "react";
 import { cn } from "../lib/cn.ts";
+import { uiT, useLocale, useUiT } from "../lib/i18n.ts";
 import { answerBlock, answerFrame, answerKeyChip } from "./answer-frame.ts";
 import { Badge } from "./badge.tsx";
 import { Button } from "./button.tsx";
@@ -80,22 +82,24 @@ export interface ApprovalBannerProps {
 }
 
 /** The answer in the agent's own words: a row's label, the checked rows, or the cancel. */
-export function choiceLabel(prompt: ApprovalPrompt, choice: ApprovalChoice): string {
+export function choiceLabel(prompt: ApprovalPrompt, choice: ApprovalChoice, locale?: Locale): string {
   const label = (id: string) => prompt.options.find((option) => option.id === id)?.label ?? id;
   switch (choice.kind) {
     case "option":
     case "text":
       return label(choice.option);
     case "checked":
-      return choice.options.map(label).join(", ") || "None";
+      return choice.options.map(label).join(", ") || uiT("approval.none", undefined, locale);
     case "cancel":
-      return prompt.cancel?.label ?? "Cancel";
+      return prompt.cancel?.label ?? uiT("approval.cancel", undefined, locale);
   }
 }
 
-const stepText = (step: NonNullable<ApprovalPrompt["step"]>) => {
+const stepText = (step: NonNullable<ApprovalPrompt["step"]>, locale?: Locale) => {
   const title = step.titles[step.index - 1];
-  return `Step ${step.index} of ${step.count}${title === undefined ? "" : ` · ${title}`}`;
+  return title === undefined
+    ? uiT("approval.step", { index: step.index, count: step.count }, locale)
+    : uiT("approval.stepWithTitle", { index: step.index, count: step.count, title }, locale);
 };
 
 /**
@@ -103,25 +107,34 @@ const stepText = (step: NonNullable<ApprovalPrompt["step"]>) => {
  * keeps one polite region mounted (empty) for as long as the terminal is shown and writes this text into it, so a
  * prompt appearing, and each change after it, is announced.
  */
-export function approvalAnnouncement(prompt: ApprovalPrompt, state: ApprovalBannerState): string {
+export function approvalAnnouncement(prompt: ApprovalPrompt, state: ApprovalBannerState, locale?: Locale): string {
   switch (state.kind) {
     case "waiting": {
-      const step = prompt.step === undefined ? "" : ` ${stepText(prompt.step)}.`;
+      const step = prompt.step === undefined ? "" : ` ${stepText(prompt.step, locale)}.`;
       const options = prompt.options.map((option) => option.label).join(", ");
-      return `${prompt.agent} ${prompt.asks}: ${prompt.command}.${step} ${prompt.multi ? "Check any of" : "Choose"}: ${options}.`;
+      const verb = uiT(prompt.multi ? "approval.announce.checkAny" : "approval.announce.choose", undefined, locale);
+      return uiT(
+        "approval.announce.waiting",
+        { agent: prompt.agent, asks: prompt.asks, command: prompt.command, step, verb, options },
+        locale,
+      );
     }
     case "sending":
-      return `Checking the prompt is still on screen, then answering ${choiceLabel(prompt, state.choice)}.`;
+      return uiT("approval.announce.sending", { choice: choiceLabel(prompt, state.choice, locale) }, locale);
     case "stale":
-      return "The prompt went away. Nothing was sent.";
+      return uiT("approval.announce.stale", undefined, locale);
     case "answered":
-      return `Answered ${state.label}: ${prompt.command}, ${state.where}.`;
+      return uiT(
+        "approval.announce.answered",
+        { label: state.label, command: prompt.command, where: state.where },
+        locale,
+      );
     case "failed":
-      return "The answer did not go through. Nothing was confirmed sent.";
+      return uiT("approval.announce.failed", undefined, locale);
     case "elsewhere":
       return `${state.where}.`;
     case "unknown":
-      return `The answer may have reached ${prompt.agent}. Check the terminal before answering again.`;
+      return uiT("approval.announce.unknown", { agent: prompt.agent }, locale);
   }
 }
 
@@ -146,8 +159,9 @@ function Notice({
   readonly onRetry?: () => void;
   readonly className: string | undefined;
 }) {
+  const t = useUiT();
   return (
-    <section aria-label={`${prompt.agent} prompt`} className={cn(frame, className)}>
+    <section aria-label={t("approval.promptAria", { agent: prompt.agent })} className={cn(frame, className)}>
       <div className="flex items-start gap-2.5">
         <CircleSlash
           aria-hidden
@@ -158,11 +172,11 @@ function Notice({
         </p>
         <div className="-my-1 flex shrink-0 gap-2">
           <Button variant="ghost" size="sm" onClick={onDismiss}>
-            Dismiss
+            {t("approval.dismiss")}
           </Button>
           {onRetry === undefined ? null : (
             <Button variant="secondary" size="sm" onClick={onRetry}>
-              Try again
+              {t("approval.tryAgain")}
             </Button>
           )}
         </div>
@@ -181,6 +195,7 @@ function Answers({
   readonly sending: ApprovalChoice | undefined;
   readonly onAnswer: ((choice: ApprovalChoice) => void) | undefined;
 }) {
+  const t = useUiT();
   const [typing, setTyping] = useState<string | undefined>(undefined);
   const typedId = useId();
   const [text, setText] = useState("");
@@ -236,7 +251,7 @@ function Answers({
             onClick={() => onAnswer?.({ kind: "checked", options: [...checked] })}
             className="self-end coarse:w-full"
           >
-            Submit
+            {t("approval.submit")}
           </Button>
         </fieldset>
       )}
@@ -262,7 +277,7 @@ function Answers({
               />
               <Button type="submit" variant="primary" size="sm" loading={pressing(option)} disabled={busy}>
                 <Send aria-hidden />
-                Send
+                {t("approval.send")}
               </Button>
             </form>
           ) : (
@@ -314,9 +329,14 @@ export function ApprovalBanner({
   canOpenFile,
   className,
 }: ApprovalBannerProps) {
+  const locale = useLocale();
+  const t = useUiT();
   if (state.kind === "answered") {
     return (
-      <section aria-label={`${prompt.agent} prompt`} className={cn(frame, "flex-row items-center gap-2.5", className)}>
+      <section
+        aria-label={t("approval.promptAria", { agent: prompt.agent })}
+        className={cn(frame, "flex-row items-center gap-2.5", className)}
+      >
         <Check aria-hidden className="size-4 shrink-0 text-foreground" />
         <p className="min-w-0 flex-1 truncate">
           <span className="font-semibold text-foreground">{state.label}</span>
@@ -328,7 +348,10 @@ export function ApprovalBanner({
   }
   if (state.kind === "elsewhere") {
     return (
-      <section aria-label={`${prompt.agent} prompt`} className={cn(frame, "flex-row items-center gap-2.5", className)}>
+      <section
+        aria-label={t("approval.promptAria", { agent: prompt.agent })}
+        className={cn(frame, "flex-row items-center gap-2.5", className)}
+      >
         <StatusIndicator status="working" />
         <p className="min-w-0 flex-1 truncate text-muted-foreground">
           <span className="font-semibold text-foreground">{state.where}</span>
@@ -342,8 +365,8 @@ export function ApprovalBanner({
       <Notice
         prompt={prompt}
         icon="muted"
-        title="Not confirmed."
-        text={`The answer may have reached ${prompt.agent}; check the terminal before answering again.`}
+        title={t("approval.notConfirmed")}
+        text={t("approval.notConfirmedDetail", { agent: prompt.agent })}
         onDismiss={onDismiss}
         className={className}
       />
@@ -354,8 +377,8 @@ export function ApprovalBanner({
       <Notice
         prompt={prompt}
         icon="error"
-        title="The answer did not go through."
-        text={`Nothing was confirmed sent; ${prompt.agent} is still asking.`}
+        title={t("approval.didNotGoThrough")}
+        text={t("approval.didNotGoThroughDetail", { agent: prompt.agent })}
         onDismiss={onDismiss}
         onRetry={() => onAnswer?.(choice)}
         className={className}
@@ -367,8 +390,8 @@ export function ApprovalBanner({
       <Notice
         prompt={prompt}
         icon="muted"
-        title="The prompt went away."
-        text={`Nothing was sent; the terminal shows what ${prompt.agent} is doing now.`}
+        title={t("approval.wentAway")}
+        text={t("approval.wentAwayDetail", { agent: prompt.agent })}
         onDismiss={onDismiss}
         className={className}
       />
@@ -384,9 +407,11 @@ export function ApprovalBanner({
       {/* Mockup P4: the badge alone heads the card; the agent's own No row declines, and Esc still reaches the agent. */}
       <Badge tone="blocked" className="self-start">
         <StatusIndicator status="blocked" decorative className="-ml-0.5" />
-        Needs you
+        {t("approval.needsYou")}
       </Badge>
-      {prompt.step === undefined ? null : <p className="m-0 text-xs text-muted-foreground">{stepText(prompt.step)}</p>}
+      {prompt.step === undefined ? null : (
+        <p className="m-0 text-xs text-muted-foreground">{stepText(prompt.step, locale)}</p>
+      )}
       <h3 className="m-0 text-base font-semibold text-pretty text-foreground">{title}</h3>
       {prompt.kind === "permission" ? <pre className={block}>{prompt.command}</pre> : null}
       {prompt.body === "" ? null : prompt.kind === "permission" && prompt.files.length === 0 ? (
@@ -414,7 +439,7 @@ export function ApprovalBanner({
       <Answers key={prompt.question + prompt.body} prompt={prompt} sending={sending} onAnswer={onAnswer} />
       {sending === undefined ? null : (
         <p className="text-xs text-muted-foreground">
-          Checking the prompt is still on screen, then answering {choiceLabel(prompt, sending)}…
+          {t("approval.announce.sending", { choice: choiceLabel(prompt, sending, locale) })}
         </p>
       )}
     </section>

@@ -1,4 +1,5 @@
 import type { Worktree, WorktreeList, WorktreeState } from "@doriface/protocol";
+import { panelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 /** A space as the tab matches it to a checkout: its key, its machine (none for this one) and its folder. */
 export interface ShownSpace {
@@ -49,12 +50,12 @@ function spaceShowing(
 }
 
 function keepReason(tree: Worktree, state: WorktreeState | null | undefined, space: string | null): string | null {
-  if (tree.main) return "the main checkout";
-  if (tree.locked) return "locked";
-  if (space !== null) return "open in a space";
-  if (state === undefined) return "still reading";
-  if (state === null) return "its folder is gone";
-  return state.changed > 0 ? "has changes" : null;
+  if (tree.main) return panelsRuntimeT("worktree-rows.the-main-checkout");
+  if (tree.locked) return panelsRuntimeT("worktree-rows.locked");
+  if (space !== null) return panelsRuntimeT("worktree-rows.open-in-a-space");
+  if (state === undefined) return panelsRuntimeT("worktree-rows.still-reading");
+  if (state === null) return panelsRuntimeT("worktree-rows.its-folder-is-gone");
+  return state.changed > 0 ? panelsRuntimeT("worktree-rows.has-changes") : null;
 }
 
 /** The tab's rows: every checkout in git's order (main first), with its state, its space and whether it can go. */
@@ -74,9 +75,13 @@ export function worktreeRows(
 /** "Clean", "3 changed", with "2 ahead, 1 behind" of its upstream when it has commits either way. */
 export function stateWords(state: WorktreeState | null | undefined): string {
   if (state === undefined) return "";
-  if (state === null) return "Missing";
-  const parts = [state.changed === 0 ? "Clean" : `${state.changed} changed`];
-  if ((state.ahead ?? 0) > 0) parts.push(`${state.ahead} ahead`);
-  if ((state.behind ?? 0) > 0) parts.push(`${state.behind} behind`);
+  if (state === null) return panelsRuntimeT("worktree-rows.missing");
+  const parts = [
+    state.changed === 0
+      ? panelsRuntimeT("worktree-rows.clean")
+      : panelsRuntimeT("worktree-rows.count-changed", { count: state.changed }),
+  ];
+  if ((state.ahead ?? 0) > 0) parts.push(panelsRuntimeT("changes.ahead", { count: state.ahead ?? 0 }));
+  if ((state.behind ?? 0) > 0) parts.push(panelsRuntimeT("changes.behind", { count: state.behind ?? 0 }));
   return parts.join(" \u00b7 ");
 }

@@ -1,6 +1,7 @@
 import { Button, IconButton, Sheet, cn } from "@doriface/ui";
 import { CircleAlert, Copy, Ellipsis, Pencil, Power, Search, TextSelect } from "lucide-react";
 import { type ReactNode, useState } from "react";
+import { useWorkspaceT } from "../i18n/catalogs/workspace.ts";
 import { runAction } from "../keys/dispatcher.ts";
 import { nextNeedingYou, waitingBesides } from "./attention.ts";
 import type { Session } from "./model.ts";
@@ -61,6 +62,7 @@ export function SessionPlace({ where, dir }: { readonly where: string; readonly 
  * before it acts.
  */
 export function PhoneSessionSheet({ terminal, terminals, title, where, onOpen }: PhoneSessionSheetProps) {
+  const tWorkspace = useWorkspaceT();
   const [open, setOpen] = useState(false);
   const ask = useAskSession();
   const { address } = terminal;
@@ -81,14 +83,21 @@ export function PhoneSessionSheet({ terminal, terminals, title, where, onOpen }:
       side="bottom"
       open={open}
       onOpenChange={setOpen}
-      trigger={<IconButton data-session-actions label={`Session actions for ${title}`} icon={<Ellipsis />} size="md" />}
+      trigger={
+        <IconButton
+          data-session-actions
+          label={tWorkspace("phoneSessionSheet.sessionActionsFor", { title })}
+          icon={<Ellipsis />}
+          size="md"
+        />
+      }
     >
       <SessionPlace where={where} dir={terminal.foreground?.cwd ?? terminal.cwd} />
       {tabs === null ? null : (
         // The header's tabs chip, where the header leaves it no room: the mic keeps its place at every width.
         <div className="flex flex-col border-t border-border pt-1 min-[430px]:hidden">
           <Row icon={<Copy aria-hidden />} label={tabs.label} onClick={act(tabs.openSwitch)}>
-            Tabs
+            {tWorkspace("phoneSessionSheet.tabs")}
             <span data-numeric className="text-muted-foreground">{`${tabs.at + 1}/${tabs.count}`}</span>
           </Row>
         </div>
@@ -97,12 +106,12 @@ export function PhoneSessionSheet({ terminal, terminals, title, where, onOpen }:
         <div className="flex flex-col border-t border-border pt-1">
           {nextAgent === null ? null : (
             <Row icon={<CircleAlert aria-hidden />} onClick={act(() => onOpen(nextAgent))}>
-              Open the next agent that needs you ({waiting})
+              {tWorkspace("phoneSessionSheet.nextAgent", { count: waiting })}
             </Row>
           )}
           {offline ? null : (
             <Row icon={<Search aria-hidden />} onClick={act(() => runAction("terminal.search", "menu"))}>
-              Find in terminal
+              {tWorkspace("phoneSessionSheet.findInTerminal")}
             </Row>
           )}
           {offline || browse === null ? null : (
@@ -111,17 +120,17 @@ export function PhoneSessionSheet({ terminal, terminals, title, where, onOpen }:
               pressed={browse.browsing}
               onClick={act(() => browse.setBrowsing(!browse.browsing))}
             >
-              Read-only
+              {tWorkspace("phoneKeys.keyboardReadOnly")}
             </Row>
           )}
         </div>
       )}
       <div className="flex flex-col border-t border-border pt-1">
         <Row icon={<Pencil aria-hidden />} onClick={act(() => ask({ kind: "rename", address }))}>
-          Rename…
+          {tWorkspace("agentItem.renameAgent")}
         </Row>
         <Row icon={<Power aria-hidden />} destructive onClick={act(() => ask({ kind: "end", address }))}>
-          End session…
+          {tWorkspace("agentItem.endAgentSession")}
         </Row>
       </div>
     </Sheet>

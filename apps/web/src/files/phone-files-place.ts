@@ -1,5 +1,6 @@
 import type { DirEntry } from "@doriface/protocol";
 import { ago } from "../devices/devices-model.ts";
+import { panelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 /** A Files folder (`/`, `/src`) under the space's folder, as the path hc reads. */
 export const folderPath = (root: string, folder: string): string =>
@@ -27,8 +28,10 @@ export function recentDetail(change: string | undefined, modifiedMs: number | nu
       ? `${change.charAt(0).toUpperCase()}${change.slice(1)}${when}`
       : when === ""
         ? ""
-        : `Edited${when}`;
-  return lead === "" ? "Opened last in Files" : `${lead} · opened last in Files`;
+        : panelsRuntimeT("phone-files-place.edited-when", { when });
+  return lead === ""
+    ? panelsRuntimeT("phone-files-place.opened-last-in-files")
+    : panelsRuntimeT("phone-files-place.detail-opened-last-in-files", { detail: lead });
 }
 
 /** What a row opens: a folder as the next Files screen (`/src/lib`), a file as its viewer (`src/lib/a.ts`). */

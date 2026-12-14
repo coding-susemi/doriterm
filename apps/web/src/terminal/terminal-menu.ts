@@ -1,3 +1,4 @@
+import type { Locale } from "@doriface/i18n";
 import type { WTerm } from "@wterm/react";
 import { useEffect } from "react";
 import { actionKeys } from "../keys/keymap.ts";
@@ -6,6 +7,7 @@ import type { Platform } from "../keys/trigger.ts";
 import { isBrowsing } from "./browse-mode.ts";
 import { heldSelection } from "./held-selection.ts";
 import { longPressed } from "./long-press.ts";
+import { panelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 /** One row of the terminal's right-click menu: the action it runs, as its key would, with that key's chips. */
 export interface TerminalMenuItem {
@@ -25,22 +27,23 @@ export interface TerminalMenuState {
   readonly readOnly: boolean;
   readonly keymap: Keymap;
   readonly platform: Platform;
+  readonly locale?: Locale;
 }
 
-const ROWS: readonly (readonly [action: string, label: string] | null)[] = [
-  ["terminal.copy", "Copy"],
-  ["terminal.paste", "Paste"],
-  ["terminal.select_all", "Select all"],
+const ROWS = [
+  ["terminal.copy", "terminal-menu.copy"],
+  ["terminal.paste", "terminal-menu.paste"],
+  ["terminal.select_all", "terminal-menu.select-all"],
   null,
-  ["terminal.search", "Find…"],
-  ["terminal.clear", "Clear screen"],
+  ["terminal.search", "terminal-menu.find"],
+  ["terminal.clear", "terminal-menu.clear-screen"],
   null,
-  ["pane.split:right", "Split right"],
-  ["pane.split:down", "Split down"],
+  ["pane.split:right", "terminal-menu.split-right"],
+  ["pane.split:down", "terminal-menu.split-down"],
   null,
-  ["tab.new", "New tab"],
-  ["pane.close", "Close pane"],
-];
+  ["tab.new", "terminal-menu.new-tab"],
+  ["pane.close", "terminal-menu.close-pane"],
+] as const;
 
 /** What a read-only terminal leaves out: each would write to the program. */
 const WRITES = new Set(["terminal.paste", "terminal.clear"]);
@@ -56,7 +59,8 @@ export function terminalMenuEntries(state: TerminalMenuState): TerminalMenuEntry
       entries.push({ kind: "separator" });
       continue;
     }
-    const [action, label] = row;
+    const [action, key] = row;
+    const label = panelsRuntimeT(key, undefined, state.locale);
     if (state.readOnly && WRITES.has(action)) continue;
     const keys = actionKeys(state.keymap, action, state.platform);
     const enabled = action !== "terminal.copy" || state.selection !== "";

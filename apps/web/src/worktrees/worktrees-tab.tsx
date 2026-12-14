@@ -9,6 +9,7 @@ import { useSpaceSelection } from "../workspace/space-selection.ts";
 import { trackFeatureUsed } from "../telemetry/track.ts";
 import { addWorktree, removeWorktree, useWorktrees } from "./use-worktrees.ts";
 import { stateWords, worktreeRows, type WorktreeRow } from "./worktree-rows.ts";
+import { panelsRuntimeT, usePanelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 interface ListProps {
   readonly connection: HcConnection;
@@ -27,12 +28,13 @@ function Row({
   readonly onOpen: () => void;
   readonly onRemove: () => void;
 }) {
+  const t = usePanelsRuntimeT();
   const state = stateWords(row.state);
   return (
     <li className="group flex items-center gap-1 rounded-md pr-1 hover:bg-hover">
       <button
         type="button"
-        aria-label={`${nameOf(row)}, ${row.path}${row.space === null ? "" : ", open"}${state === "" ? "" : `, ${state}`}`}
+        aria-label={`${nameOf(row)}, ${row.path}${row.space === null ? "" : t("worktrees-tab.open")}${state === "" ? "" : `, ${state}`}`}
         aria-current={row.space === null ? undefined : "true"}
         onClick={onOpen}
         className={cn(
@@ -43,8 +45,8 @@ function Row({
         <span className="flex min-w-0 items-center gap-2 text-sm text-foreground">
           <GitBranch aria-hidden className="size-4 shrink-0 text-muted-foreground" />
           <span className="min-w-0 truncate">{nameOf(row)}</span>
-          {row.tree.main ? <Badge>main</Badge> : null}
-          {row.space === null ? null : <Badge tone="done">Open</Badge>}
+          {row.tree.main ? <Badge>{t("worktrees-tab.main")}</Badge> : null}
+          {row.space === null ? null : <Badge tone="done">{t("worktrees-tab.open-3")}</Badge>}
         </span>
         <span className="flex min-w-0 items-center gap-2 pl-6 text-xs text-muted-foreground">
           <span className="min-w-0 flex-1 truncate [direction:rtl] text-left">
@@ -59,7 +61,7 @@ function Row({
         <IconButton
           size="sm"
           variant="ghost"
-          label={`Remove ${nameOf(row)}`}
+          label={t("worktrees-tab.remove-name", { name: nameOf(row) })}
           icon={<Trash2 aria-hidden />}
           onClick={onRemove}
         />
@@ -69,12 +71,13 @@ function Row({
 }
 
 function NewWorktree({ onCreate }: { readonly onCreate: (branch: string) => Promise<string | null> }) {
+  const t = usePanelsRuntimeT();
   const [branch, setBranch] = useState("");
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
   return (
     <form
-      aria-label="New worktree"
+      aria-label={t("worktrees-tab.new-worktree")}
       className="flex flex-col gap-2 border-t border-border p-2"
       onSubmit={async (event) => {
         event.preventDefault();
@@ -90,19 +93,19 @@ function NewWorktree({ onCreate }: { readonly onCreate: (branch: string) => Prom
     >
       <div className="flex gap-2">
         <Input
-          aria-label="Branch for a new worktree"
-          placeholder="New or existing branch"
+          aria-label={t("worktrees-tab.branch-for-a-new-worktree")}
+          placeholder={t("worktrees-tab.new-or-existing-branch")}
           value={branch}
           invalid={refusal !== null}
           onValueChange={setBranch}
         />
         <Button type="submit" loading={busy} disabled={branch.trim() === ""}>
-          Create
+          {t("worktrees-tab.create")}
         </Button>
       </div>
       {refusal === null ? null : (
         <p role="alert" className="text-xs text-destructive">
-          Could not create it: {refusal}
+          {t("worktrees-tab.could-not-create-it")} {refusal}
         </p>
       )}
     </form>
@@ -114,6 +117,7 @@ function RemoveDialog(props: {
   readonly onClose: () => void;
   readonly onRemove: (row: WorktreeRow) => Promise<string | null>;
 }) {
+  const t = usePanelsRuntimeT();
   const { row, onClose, onRemove } = props;
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
@@ -124,12 +128,14 @@ function RemoveDialog(props: {
       onOpenChange={(open) => {
         if (!open && !busy) onClose();
       }}
-      title={`Remove worktree ${row === null ? "" : nameOf(row)}?`}
-      description={row === null ? undefined : `Deletes ${row.path}. The branch and its commits stay.`}
+      title={t("worktrees-tab.remove-worktree-name", { name: row === null ? "" : nameOf(row) })}
+      description={
+        row === null ? undefined : t("worktrees-tab.deletes-path-the-branch-and-its-commits-stay", { path: row.path })
+      }
       actions={
         <>
           <Button variant="ghost" disabled={busy} onClick={onClose}>
-            Cancel
+            {t("worktrees-tab.cancel")}
           </Button>
           <Button
             variant="destructive"
@@ -143,14 +149,14 @@ function RemoveDialog(props: {
               if (reason === null) onClose();
             }}
           >
-            Remove
+            {t("worktrees-tab.remove")}
           </Button>
         </>
       }
     >
       {refusal === null ? undefined : (
         <p role="alert" className="text-sm text-destructive">
-          Git refused: {refusal}
+          {t("worktrees-tab.git-refused")} {refusal}
         </p>
       )}
     </Dialog>
@@ -158,6 +164,7 @@ function RemoveDialog(props: {
 }
 
 function WorktreesList({ connection, folder, on }: ListProps) {
+  const t = usePanelsRuntimeT();
   const { shown, states, reread } = useWorktrees(connection, folder, on);
   const { spaces, select } = useSpaceSelection();
   const machines = useMachinesContext();
@@ -169,7 +176,7 @@ function WorktreesList({ connection, folder, on }: ListProps) {
   if (shown === "reading") {
     return (
       <p role="status" className="flex items-center gap-2 p-3 text-sm text-muted-foreground">
-        <Spinner /> Reading worktrees…
+        <Spinner /> {t("worktrees-tab.reading-worktrees")}
       </p>
     );
   }
@@ -177,9 +184,9 @@ function WorktreesList({ connection, folder, on }: ListProps) {
     return (
       <EmptyState
         icon={<GitFork aria-hidden />}
-        title="No worktrees here"
-        description={`Worktrees lists the checkouts of this folder's git repository: ${shown.reason}.`}
-        actions={<Button onClick={reread}>Retry</Button>}
+        title={t("worktrees-tab.no-worktrees-here")}
+        description={t("worktrees-tab.worktrees-lists-the-checkouts-of-this-folder-s", { reason: shown.reason })}
+        actions={<Button onClick={reread}>{t("worktrees-tab.retry")}</Button>}
       />
     );
   }
@@ -188,10 +195,10 @@ function WorktreesList({ connection, folder, on }: ListProps) {
   return (
     <div data-slot="worktrees" className="flex min-h-0 flex-1 flex-col">
       <p className="flex items-center justify-between px-3 pt-2 pb-1 text-sm text-muted-foreground">
-        <span>Checkouts</span>
+        <span>{t("worktrees-tab.checkouts")}</span>
         <span className="tabular-nums">{rows.length}</span>
       </p>
-      <ul aria-label="Worktrees" className="flex flex-col px-1.5 pb-2">
+      <ul aria-label={t("worktrees-tab.worktrees")} className="flex flex-col px-1.5 pb-2">
         {rows.map((row) => (
           <Row
             key={row.tree.folder}
@@ -225,12 +232,13 @@ function WorktreesList({ connection, folder, on }: ListProps) {
 }
 
 function WorktreesTabBody({ context }: { readonly context: InspectorContext }) {
+  const t = usePanelsRuntimeT();
   if (context.folder === null) {
     return (
       <EmptyState
         icon={<FolderX aria-hidden />}
-        title="Folder not known yet"
-        description="Worktrees lists the checkouts of the focused terminal's repository once its machine reports its folder."
+        title={t("worktrees-tab.folder-not-known-yet")}
+        description={t("worktrees-tab.worktrees-lists-the-checkouts-of-the-focused-terminal")}
       />
     );
   }
@@ -248,6 +256,6 @@ function WorktreesTabBody({ context }: { readonly context: InspectorContext }) {
 /** The inspector's Worktrees tab (design: Git, Changes and Worktrees; #3209). */
 export const WORKTREES_TAB: InspectorTabSpec = {
   id: "worktrees",
-  label: "Worktrees",
+  label: panelsRuntimeT("worktrees-tab.worktrees"),
   render: (context) => <WorktreesTabBody context={context} />,
 };

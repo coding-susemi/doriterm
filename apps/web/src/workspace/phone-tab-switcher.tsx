@@ -1,6 +1,7 @@
 import { Button } from "@doriface/ui";
 import { Copy } from "lucide-react";
 import { useRef } from "react";
+import { workspaceT } from "../i18n/catalogs/workspace.ts";
 import { liveTabs, type Session, spaceOfAddress } from "./model.ts";
 import type { TabsPlace } from "./phone-session-extras.ts";
 import { SwitchSheet } from "./phone-switch-sheet.tsx";
@@ -23,7 +24,10 @@ export function useTabsPlace(terminals: readonly Session[], address: string, tit
   const at = tabs.findIndex((panes) => panes.includes(address));
   if (at === -1) return null;
   const space = spaceOfAddress(spaces, address)?.name;
-  const label = `Switch tab, ${space === undefined ? "" : `${space}, `}${title}, tab ${at + 1} of ${tabs.length}`;
+  const label =
+    space === undefined
+      ? workspaceT("phoneTabs.switch", { title, at: at + 1, count: tabs.length })
+      : workspaceT("phoneTabs.switchInSpace", { space, title, at: at + 1, count: tabs.length });
   return { at, count: tabs.length, label };
 }
 

@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { panelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 /** What a pinch in progress would give a terminal: its size and the grid that size fits. */
 export interface PinchReadout {
@@ -35,4 +36,4 @@ export function usePinchReadout(address: string): PinchReadout | null {
 
 /** The header's words for a readout: "11 pt · 58 × 40 on this phone". */
 export const readoutText = ({ size, cols, rows }: PinchReadout): string =>
-  `${size} pt · ${cols} × ${rows} on this phone`;
+  panelsRuntimeT("pinch-readout.size-pt-cols-rows-on-this-phone", { size, cols, rows });

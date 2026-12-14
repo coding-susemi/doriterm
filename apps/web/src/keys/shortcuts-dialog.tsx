@@ -1,4 +1,5 @@
-import { Dialog, ShortcutList } from "@doriface/ui";
+import { useDevicesKeysT } from "../i18n/catalogs/devices-keys.ts";
+import { Dialog, ShortcutList, useLocale } from "@doriface/ui";
 import { useEffect, useMemo } from "react";
 import { resolveKeymap } from "./keymap.ts";
 import { useOverrides } from "./keymap-store.ts";
@@ -21,11 +22,13 @@ export interface ShortcutsDialogProps {
 
 /** herdr-app's app.help: the keymap in force, read-only; Settings > Keybindings is where a key changes. */
 export function ShortcutsDialog({ onClose }: ShortcutsDialogProps) {
+  const t = useDevicesKeysT();
+  const locale = useLocale();
   const overrides = useOverrides();
   const groups = useMemo(() => {
     const platform = currentPlatform();
-    return shortcutGroups(resolveKeymap(platform, overrides), platform);
-  }, [overrides]);
+    return shortcutGroups(resolveKeymap(platform, overrides), platform, locale);
+  }, [overrides, locale]);
   return (
     <Dialog
       open
@@ -33,8 +36,8 @@ export function ShortcutsDialog({ onClose }: ShortcutsDialogProps) {
         if (!open) onClose();
       }}
       finalFocus={() => true}
-      title="Keyboard shortcuts"
-      description="Your keys as they are set now. Change them in Settings > Keybindings."
+      title={t("keys.dialog.title")}
+      description={t("keys.dialog.description")}
       className="w-[min(36rem,calc(100%-2rem))]"
     >
       <ShortcutList groups={groups} />

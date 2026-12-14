@@ -1,3 +1,4 @@
+import { devicesKeysT as t } from "../i18n/catalogs/devices-keys.ts";
 import { control, modifiedSequence } from "../terminal/keys.ts";
 
 /**
@@ -94,14 +95,14 @@ function typing(modifiers: ReadonlySet<Modifier>, base: string, label: string): 
   const shift = modifiers.has("shift");
   const alt = modifiers.has("alt");
   if ((ctrl || shift) && [...base].length > 1) {
-    return refuse(`${ctrl ? "Ctrl" : "Shift"} needs one key; it cannot apply to text.`);
+    return refuse(t("keybar.singleKey", { modifier: ctrl ? "Ctrl" : "Shift" }));
   }
   const shifted = shift ? base.toUpperCase() : base;
   const controlled = ctrl ? control(shifted) : shifted;
-  if (ctrl && controlled === shifted) return refuse(`Ctrl does not change ${label}.`);
-  if (shift && shifted === base) return refuse(`Shift does not change ${label}.`);
+  if (ctrl && controlled === shifted) return refuse(t("keybar.noChange", { modifier: "Ctrl", key: label }));
+  if (shift && shifted === base) return refuse(t("keybar.noChange", { modifier: "Shift", key: label }));
   const bytes = alt ? `\u001b${controlled}` : controlled;
-  if (bytes.length > MAX_TEXT_BYTES) return refuse(`A key sends at most ${MAX_TEXT_BYTES} characters.`);
+  if (bytes.length > MAX_TEXT_BYTES) return refuse(t("keybar.tooLong", { count: MAX_TEXT_BYTES }));
   return { kind: "ok", key: { bytes, label: labelOf(modifiers, label) } };
 }
 
@@ -128,9 +129,9 @@ function chord(modifiers: ReadonlySet<Modifier>, base: string, baseLabel: string
  */
 export function parseKeyInput(input: string): KeyInput {
   const text = input.trim();
-  if (text === "") return refuse("Type the keys this key sends.");
+  if (text === "") return refuse(t("keybar.missingInput"));
   if (modifierOf(text) !== undefined) {
-    return refuse(`"${text}" on its own sends nothing; add the key it presses, e.g. ${text}+X.`);
+    return refuse(t("keybar.bareModifier", { key: text }));
   }
   const caret = /^\^(.)$/u.exec(text);
   if (caret !== null) return typing(new Set<Modifier>(["ctrl"]), caret[1] ?? "", caret[1] ?? "");
@@ -149,11 +150,11 @@ export function parseKeyInput(input: string): KeyInput {
   if (named !== undefined && modifiers.size === 0)
     return { kind: "ok", key: { bytes: named.bytes, label: named.label } };
   if (modifiers.size === 0) return typing(NO_MODIFIERS, text, text);
-  if (base === "") return refuse("End the key with what it presses, e.g. Ctrl+X.");
+  if (base === "") return refuse(t("keybar.missingBase"));
   if (named !== undefined) return chord(modifiers, named.bytes, named.label);
   if ([...base].length === 1) {
     // A chord names a physical key, so Alt+X is option+x whatever case it was typed in; Shift still capitalises it.
     return typing(modifiers, base.toLowerCase(), base);
   }
-  return refuse(`"${base}" is not a key. Name a letter, F1 to F12, Esc, Tab or an arrow.`);
+  return refuse(t("keybar.unknownKey", { key: base }));
 }

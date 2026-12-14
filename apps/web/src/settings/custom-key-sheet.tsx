@@ -1,3 +1,4 @@
+import { useSettingsExtraT } from "../i18n/catalogs/settings-extra.ts";
 import { Button, Input, Notice, Sheet } from "@doriface/ui";
 import { X } from "lucide-react";
 import { useState } from "react";
@@ -29,6 +30,7 @@ export function describeBytes(bytes: string): string {
 
 /** The person's own keys: a label, what the key sends, and the bytes it will send before it is added. */
 export function CustomKeySheet({ open, onOpenChange, settings, readOnly }: CustomKeySheetProps) {
+  const st = useSettingsExtraT();
   const [label, setLabel] = useState("");
   const [keys, setKeys] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -37,16 +39,16 @@ export function CustomKeySheet({ open, onOpenChange, settings, readOnly }: Custo
     parsed === null
       ? null
       : parsed.kind === "ok"
-        ? `sends: ${describeBytes(parsed.key.bytes)}`
-        : `sends: ${parsed.reason}`;
+        ? st("custom-key-sheet.sends-2", { value1: describeBytes(parsed.key.bytes) })
+        : st("custom-key-sheet.sends-3", { reason: parsed.reason });
   const add = (): void => {
     const name = label.trim();
     if (name === "") {
-      setError("Give the key a label, e.g. Interrupt.");
+      setError(st("custom-key-sheet.give-the-key-a-label-e-g"));
       return;
     }
     if (parsed === null) {
-      setError("Type what this key sends, e.g. Ctrl+C.");
+      setError(st("custom-key-sheet.type-what-this-key-sends-e-g"));
       return;
     }
     if (parsed.kind === "error") {
@@ -65,10 +67,10 @@ export function CustomKeySheet({ open, onOpenChange, settings, readOnly }: Custo
     });
   };
   return (
-    <Sheet title="Your keys" side="bottom" open={open} onOpenChange={onOpenChange}>
+    <Sheet title={st("custom-key-sheet.your-keys")} side="bottom" open={open} onOpenChange={onOpenChange}>
       <div className="flex flex-col gap-4">
         {settings.favorites.length === 0 ? (
-          <p className="text-prose text-muted-foreground">No keys of your own yet.</p>
+          <p className="text-prose text-muted-foreground">{st("custom-key-sheet.no-keys-of-your-own-yet")}</p>
         ) : (
           <ul className="flex flex-col">
             {settings.favorites.map((entry) => (
@@ -76,12 +78,12 @@ export function CustomKeySheet({ open, onOpenChange, settings, readOnly }: Custo
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-base text-foreground">{entry.label}</p>
                   <p className="truncate font-mono text-xs text-muted-foreground">
-                    {entry.input} · sends: {describeBytes(entry.bytes)}
+                    {entry.input} {st("custom-key-sheet.sends")} {describeBytes(entry.bytes)}
                   </p>
                 </div>
                 <Button
                   variant="ghost"
-                  aria-label={`Remove ${entry.label}`}
+                  aria-label={st("custom-key-sheet.remove", { label: entry.label })}
                   disabled={readOnly}
                   onClick={() => void keyBarStore.update((current) => removeFavorite(current, entry.id))}
                 >
@@ -93,15 +95,15 @@ export function CustomKeySheet({ open, onOpenChange, settings, readOnly }: Custo
         )}
         <div className="flex flex-col gap-2 rounded-md border border-border p-3">
           <Input
-            aria-label="Key label"
-            placeholder="Label, e.g. Interrupt"
+            aria-label={st("custom-key-sheet.key-label")}
+            placeholder={st("custom-key-sheet.label-e-g-interrupt")}
             value={label}
             disabled={readOnly}
             onValueChange={(next: string) => setLabel(next)}
           />
           <Input
-            aria-label="Keys it sends"
-            placeholder="Ctrl+X, Alt+Shift+A, F5, PgUp or text"
+            aria-label={st("custom-key-sheet.keys-it-sends")}
+            placeholder={st("custom-key-sheet.ctrl-x-alt-shift-a-f5-pgup")}
             value={keys}
             disabled={readOnly}
             className="font-mono"
@@ -111,16 +113,16 @@ export function CustomKeySheet({ open, onOpenChange, settings, readOnly }: Custo
             {preview ?? ""}
           </p>
           <p className="text-xs text-muted-foreground">
-            A chord (Ctrl+X, Alt+Shift+A, Shift+Tab), a named key (F1 to F12, Home, End, PgUp, PgDn, Delete, Esc, Tab,
-            Enter) or text up to {MAX_TEXT_BYTES} characters. Nothing here runs as code.
+            {st("custom-key-sheet.a-chord-ctrl-x-alt-shift-a")} {MAX_TEXT_BYTES}{" "}
+            {st("custom-key-sheet.characters-nothing-here-runs-as-code")}
           </p>
           {error === null ? null : (
-            <Notice tone="error" title="That key was not added">
+            <Notice tone="error" title={st("custom-key-sheet.that-key-was-not-added")}>
               {error}
             </Notice>
           )}
           <Button className="self-start" disabled={readOnly} onClick={add}>
-            Add key
+            {st("custom-key-sheet.add-key")}
           </Button>
         </div>
       </div>

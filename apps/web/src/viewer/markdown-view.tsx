@@ -4,6 +4,7 @@ import { type MouseEvent, useEffect, useRef, useState } from "react";
 import { CODE_CLASS, CODE_OPTIONS } from "../code/code-theme.ts";
 import { besideFile, isExternal, type ReadImage } from "./markdown-links.ts";
 import { fenceLanguage, renderMarkdown } from "./markdown-render.ts";
+import { panelsRuntimeT, usePanelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 const COPIED_MS = 1500;
 
@@ -12,12 +13,12 @@ function copyButton(contents: string): HTMLButtonElement {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "dt-markdown-copy";
-  button.textContent = "Copy";
-  button.setAttribute("aria-label", "Copy code");
+  button.textContent = panelsRuntimeT("markdown-view.copy");
+  button.setAttribute("aria-label", panelsRuntimeT("markdown-view.copy-code"));
   const copy = async (): Promise<void> => {
     await navigator.clipboard.writeText(contents);
-    button.textContent = "Copied";
-    setTimeout(() => (button.textContent = "Copy"), COPIED_MS);
+    button.textContent = panelsRuntimeT("markdown-view.copied");
+    setTimeout(() => (button.textContent = panelsRuntimeT("markdown-view.copy")), COPIED_MS);
   };
   button.addEventListener("click", (event) => {
     event.stopPropagation();
@@ -85,6 +86,7 @@ export default function MarkdownView({
   readonly text: string;
   readonly readImage: ReadImage;
 }) {
+  const t = usePanelsRuntimeT();
   const [html, setHtml] = useState<string | null>(null);
   useEffect(() => {
     let current = true;
@@ -110,7 +112,7 @@ export default function MarkdownView({
   if (html === null)
     return (
       <p role="status" className="flex items-center gap-2 p-4 text-sm text-muted-foreground">
-        <Spinner /> Rendering…
+        <Spinner /> {t("markdown-view.rendering")}
       </p>
     );
   return (

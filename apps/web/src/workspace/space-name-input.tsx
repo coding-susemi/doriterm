@@ -1,5 +1,6 @@
 import { cn, fieldLabelClass, Input, type Space } from "@doriface/ui";
 import { useId, useState } from "react";
+import { useWorkspaceT } from "../i18n/catalogs/workspace.ts";
 import { useSpaceRenaming } from "./space-rename-context.ts";
 
 export interface SpaceNameInputProps {
@@ -13,6 +14,7 @@ export interface SpaceNameInputProps {
  * name back unwritten. A name that cannot be used, or a write that fails, says why under the field and keeps it open.
  */
 export function SpaceNameInput({ space, onClose }: SpaceNameInputProps) {
+  const tWorkspace = useWorkspaceT();
   const renaming = useSpaceRenaming();
   const [name, setName] = useState(space.name);
   const [error, setError] = useState<string | null>(null);
@@ -36,7 +38,7 @@ export function SpaceNameInput({ space, onClose }: SpaceNameInputProps) {
       {/* The label is visible on purpose (#1497 C7, #1514): it takes a line, so starting a rename moves the rows below
           it down by that line. Accepted over hiding it or reserving the line in every row (#1915). */}
       <label id={`${inputId}-label`} htmlFor={inputId} className={cn("px-2", fieldLabelClass)}>
-        Rename space {space.name}
+        {tWorkspace("spaceNameInput.renameSpace")} {space.name}
       </label>
       <Input
         id={inputId}

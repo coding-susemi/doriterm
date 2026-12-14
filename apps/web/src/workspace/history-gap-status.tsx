@@ -1,18 +1,25 @@
 import { Button, StatusBarItem } from "@doriface/ui";
 import { History, Keyboard, X } from "lucide-react";
 import type { ReactNode } from "react";
+import { useWorkspaceT, workspaceT } from "../i18n/catalogs/workspace.ts";
 import { dismissHistoryGap, type HistoryGapCause, useHistoryGap } from "../terminal/history-gap-notice.ts";
 import { unsentInput } from "../terminal/unsent-notice.ts";
 
 export const GAP_LABEL: Record<HistoryGapCause, string> = {
-  reconnect: "Output from while disconnected may be missing",
-  stream: "Output from while the terminal reattached may be missing",
+  get reconnect() {
+    return workspaceT("historyGapStatus.reconnectOutputGapTitle");
+  },
+  get stream() {
+    return workspaceT("historyGapStatus.streamOutputGapTitle");
+  },
 };
 export const GAP_DETAIL: Record<HistoryGapCause, string> = {
-  reconnect:
-    "After the reconnect, output older than what could be read back from your host is not in this terminal's history.",
-  stream:
-    "The terminal's stream ended and it attached again: output older than what could be read back is not in its history.",
+  get reconnect() {
+    return workspaceT("historyGapStatus.reconnectOutputGapDetail");
+  },
+  get stream() {
+    return workspaceT("historyGapStatus.streamOutputGapDetail");
+  },
 };
 
 /** One terminal's note in the desktop status bar: small, outside the terminal, with its own Dismiss (#2257). */
@@ -23,6 +30,7 @@ function NoteStatus(props: {
   readonly detail: string;
   readonly onDismiss: () => void;
 }) {
+  const tWorkspace = useWorkspaceT();
   return (
     <span role="status" {...{ [props.mark]: "" }} className="flex min-w-0 items-center gap-1" title={props.detail}>
       <StatusBarItem icon={props.icon}>
@@ -31,8 +39,8 @@ function NoteStatus(props: {
       <Button
         variant="ghost"
         size="sm"
-        aria-label="Dismiss"
-        title="Dismiss"
+        aria-label={tWorkspace("historyGapStatus.dismissAnnouncement")}
+        title={tWorkspace("historyGapStatus.dismissAnnouncement")}
         onClick={props.onDismiss}
         className="h-5 px-1 text-muted-foreground"
       >
@@ -59,13 +67,14 @@ export function HistoryGapStatus({ address }: { readonly address: string | null 
 
 /** The note for the focused terminal when what was typed for it never reached its program (unsent-notice.ts). */
 export function UnsentStatus({ address }: { readonly address: string | null }) {
+  const tWorkspace = useWorkspaceT();
   const why = unsentInput.use(address);
   if (address === null || why === null) return null;
   return (
     <NoteStatus
       mark="data-unsent-input"
       icon={<Keyboard aria-hidden />}
-      label="Typed input was not sent"
+      label={tWorkspace("historyGapStatus.inputNotSent")}
       detail={`${why}. Type it again.`}
       onDismiss={() => unsentInput.dismiss(address)}
     />

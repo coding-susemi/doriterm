@@ -6,6 +6,7 @@ import {
   RESTORE_BLOB_BUCKETS,
 } from "@doriface/crypto";
 import { locatorKey, type RestoreEpoch, u64, wrappingKey } from "./keys.ts";
+import { panelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 const IV_BYTES = 12;
 const TAG_BYTES = 16;
@@ -53,7 +54,8 @@ async function open(key: CryptoKey, blob: Uint8Array, aad?: Uint8Array<ArrayBuff
 }
 
 function bindingBytes(binding: BlobBinding): Uint8Array<ArrayBuffer> {
-  if (!HOST_ID.test(binding.meshId) || !HOST_ID.test(binding.hostId)) throw new Error("invalid restore binding");
+  if (!HOST_ID.test(binding.meshId) || !HOST_ID.test(binding.hostId))
+    throw new Error(panelsRuntimeT("blobs.invalid-restore-binding"));
   return Uint8Array.from(
     concatBytes(u64(binding.version), u64(binding.epoch), utf8.encode(binding.meshId), utf8.encode(binding.hostId)),
   );
@@ -61,7 +63,7 @@ function bindingBytes(binding: BlobBinding): Uint8Array<ArrayBuffer> {
 
 /** Fixed 32-byte Ed25519 seed followed by padding. The format has no slot for a device or vault key. */
 export async function wrapCard(p0: Uint8Array, binding: BlobBinding, card: Uint8Array): Promise<Uint8Array> {
-  if (card.byteLength !== CARD_BYTES) throw new RangeError("not an Ed25519 card seed");
+  if (card.byteLength !== CARD_BYTES) throw new RangeError(panelsRuntimeT("blobs.not-an-ed25519-card-seed"));
   const bytes = new Uint8Array(RESTORE_BLOB_BUCKETS[0] - IV_BYTES - TAG_BYTES);
   bytes.set(card);
   try {
@@ -72,10 +74,11 @@ export async function wrapCard(p0: Uint8Array, binding: BlobBinding, card: Uint8
 }
 
 export async function unwrapCard(p0: Uint8Array, binding: BlobBinding, blob: Uint8Array): Promise<Uint8Array> {
-  if (!isRestoreBlobSize(blob.byteLength)) throw new RangeError("invalid restore envelope size");
+  if (!isRestoreBlobSize(blob.byteLength)) throw new RangeError(panelsRuntimeT("blobs.invalid-restore-envelope-size"));
   const payload = await open(await wrappingKey(p0, binding), blob, bindingBytes(binding));
   try {
-    if (payload.subarray(CARD_BYTES).some((byte) => byte !== 0)) throw new Error("invalid restore envelope padding");
+    if (payload.subarray(CARD_BYTES).some((byte) => byte !== 0))
+      throw new Error(panelsRuntimeT("blobs.invalid-restore-envelope-padding"));
     return payload.slice(0, CARD_BYTES);
   } finally {
     payload.fill(0);
@@ -85,18 +88,19 @@ export async function unwrapCard(p0: Uint8Array, binding: BlobBinding, blob: Uin
 export async function sealLocator(p0: Uint8Array, locator: RestoreLocator): Promise<Uint8Array> {
   const { relayUrl, epoch, r_e, holders } = locator;
   const bytes = utf8.encode(JSON.stringify({ v: 1, relayUrl, epoch, r_e: base64urlEncode(r_e), holders }));
-  if (bytes.byteLength + IV_BYTES + TAG_BYTES > MAX_LOCATOR) throw new RangeError("restore locator does not fit");
+  if (bytes.byteLength + IV_BYTES + TAG_BYTES > MAX_LOCATOR)
+    throw new RangeError(panelsRuntimeT("blobs.restore-locator-does-not-fit"));
   const valid = parseLocator(JSON.parse(decoder.decode(bytes)));
-  if (valid === undefined) throw new Error("invalid restore locator");
+  if (valid === undefined) throw new Error(panelsRuntimeT("blobs.invalid-restore-locator"));
   return seal(await locatorKey(p0), bytes);
 }
 
 export async function openLocator(p0: Uint8Array, blob: Uint8Array): Promise<RestoreLocator> {
-  if (blob.byteLength > MAX_LOCATOR) throw new RangeError("restore locator does not fit");
+  if (blob.byteLength > MAX_LOCATOR) throw new RangeError(panelsRuntimeT("blobs.restore-locator-does-not-fit"));
   const bytes = await open(await locatorKey(p0), blob);
   try {
     const locator = parseLocator(JSON.parse(decoder.decode(bytes)));
-    if (locator === undefined) throw new Error("invalid restore locator");
+    if (locator === undefined) throw new Error(panelsRuntimeT("blobs.invalid-restore-locator"));
     return locator;
   } finally {
     bytes.fill(0);

@@ -9,6 +9,7 @@ import { usePortrait, useWidthTier } from "../layout/width-tier.ts";
 import type { TerminalEnd } from "../terminal/terminal-end.ts";
 import type { LayoutPane, LayoutTab } from "./layout-model.ts";
 import { grantOf, paneAddress } from "@doriface/protocol/panels";
+import { useWorkspaceT } from "../i18n/catalogs/workspace.ts";
 import { BROWSER_MOD } from "../browser/browser-kind.ts";
 import type { PaneGrant } from "../browser/use-agent-grant.ts";
 import type { Session } from "./model.ts";
@@ -91,6 +92,7 @@ function driverIn(layout: Layout, tab: LayoutTab, pane: LayoutPane): string | nu
 }
 
 export function SplitPanes(props: SplitPanesProps) {
+  const tWorkspace = useWorkspaceT();
   const { connection, terminals, layout, titles, sends, dock } = props;
   const actions = usePaneActions(props);
   // A medium screen in portrait stacks side-by-side panes; a two-pane split along a device's hinge puts its line there.
@@ -141,7 +143,7 @@ export function SplitPanes(props: SplitPanesProps) {
   // Over the strip, a hollow tab opens where the pane will land as a tab of its own (landsAfter, as the write puts it).
   const slotAfter = drag?.onStrip === true ? landsAfter(layout.shown, drag.tab) : null;
   useEffect(() => {
-    stripDrop?.setSlot(slotAfter === null ? null : { after: slotAfter, label: "Move to new tab" });
+    stripDrop?.setSlot(slotAfter === null ? null : { after: slotAfter, label: tWorkspace("splitPanes.moveToNewTab") });
     return () => stripDrop?.setSlot(null);
   }, [slotAfter, stripDrop]);
   // A terminal dragged from the sidebar or tab strip drops on the tab in view, as a pane dragged by its header does.
@@ -182,7 +184,7 @@ export function SplitPanes(props: SplitPanesProps) {
               key={tab.mount ?? tab.key}
               id={panelId(tab.key)}
               role="tabpanel"
-              aria-label={titles.get(tab.key) ?? (tab.name === "" ? "Tab" : tab.name)}
+              aria-label={titles.get(tab.key) ?? (tab.name === "" ? tWorkspace("splitPanes.tab") : tab.name)}
               hidden={!selected}
               className="absolute inset-0"
             >

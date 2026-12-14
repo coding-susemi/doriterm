@@ -2,6 +2,7 @@ import type { HcConnection } from "@doriface/client";
 import type { Terminal } from "@doriface/protocol";
 import { Button, Dialog, Notice } from "@doriface/ui";
 import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useWorkspaceT, workspaceT } from "../i18n/catalogs/workspace.ts";
 import type { ListedSpace } from "./model.ts";
 import { NotNowLine } from "./not-now-line.tsx";
 import { closeCounts, closeRefusal, closeSpace, type SpaceCloseDrops } from "./space-close.ts";
@@ -26,7 +27,6 @@ export interface SpaceCloseProps {
   readonly children: ReactNode;
 }
 
-const counted = (count: number, word: string): string => `${count} ${word}${count === 1 ? "" : "s"}`;
 const messageOf = (cause: unknown): string => (cause instanceof Error ? cause.message : String(cause));
 
 /** Closing spaces for everything inside it (SpaceCloseContext), and the question for the space asked about. */
@@ -41,6 +41,7 @@ export function SpaceClose({
   phone,
   children,
 }: SpaceCloseProps) {
+  const tWorkspace = useWorkspaceT();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // The counts read as the question opens: they stay while the close takes the space out of the list behind it.
@@ -90,25 +91,35 @@ export function SpaceClose({
             // A close that is writing cannot be taken back: its question stays until the write settles (#1498).
             if (!open && !busy) onAsk(null);
           }}
-          title="Close space?"
-          description={`${asked.name} \u2014 ${counted(asked.tabs, "tab")}, ${counted(asked.terminals, "terminal")}`}
+          title={tWorkspace("closeTabDialog.confirmCloseWorkspace")}
+          description={tWorkspace("spaceClose.counts", {
+            name: asked.name,
+            tabs:
+              asked.tabs === 1
+                ? tWorkspace("count.tabOne", { count: asked.tabs })
+                : tWorkspace("count.tabMany", { count: asked.tabs }),
+            terminals:
+              asked.terminals === 1
+                ? tWorkspace("count.terminalOne", { count: asked.terminals })
+                : tWorkspace("count.terminalMany", { count: asked.terminals }),
+          })}
           actions={
             <>
               <Button variant="ghost" onClick={() => onAsk(null)} disabled={busy}>
-                Cancel
+                {tWorkspace("closeTabDialog.cancel")}
               </Button>
               <Button variant="destructive" loading={busy} disabled={refused !== null} onClick={() => submit(ask)}>
-                Close
+                {tWorkspace("closeTabDialog.close")}
               </Button>
             </>
           }
         >
           {error !== null ? (
-            <Notice tone="error" title="The space was not closed">
+            <Notice tone="error" title={tWorkspace("spaceCloseDialog.closeSpaceFailed")}>
               {error}
             </Notice>
           ) : refused !== null ? (
-            <NotNowLine action="Close" why={refused} />
+            <NotNowLine action={workspaceT("closeTabDialog.close")} why={refused} />
           ) : undefined}
         </Dialog>
       )}

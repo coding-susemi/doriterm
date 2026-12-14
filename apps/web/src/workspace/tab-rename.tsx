@@ -1,5 +1,6 @@
 import type { WorkspaceTab } from "@doriface/ui";
 import { type ReactNode, useState } from "react";
+import { workspaceT } from "../i18n/catalogs/workspace.ts";
 import { trackFeatureUsed } from "../telemetry/track.ts";
 import { RenameDialog } from "./rename-dialog.tsx";
 import type { Layout } from "./use-layout.ts";
@@ -54,7 +55,9 @@ export function useTabRename(
   const title = renamed.name !== "" ? renamed.name : /^\d*$/.test(shownTitle) ? `tab ${shownTitle}`.trim() : shownTitle;
   // A tab not in any document yet is no machine's to wait for: its press still says why it was not saved.
   const refused =
-    renamed.transient || renamed.readOnly === null ? null : `The layout cannot take changes now: ${renamed.readOnly}`;
+    renamed.transient || renamed.readOnly === null
+      ? null
+      : workspaceT("spaceClose.closeLayoutReadOnly", { reason: renamed.readOnly });
   return {
     open,
     dialog: (
@@ -65,7 +68,7 @@ export function useTabRename(
         busy={renaming.busy}
         error={renaming.error}
         refused={refused}
-        description="Every device shows the new name. Leave it empty to call the tab by its agent, or by its number, again."
+        description={workspaceT("tabRename.tabRenameDescription")}
         onRename={(name) => submit(renaming.key, name)}
         onCancel={() => setRenaming(null)}
       />

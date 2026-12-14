@@ -1,4 +1,5 @@
 import { isLoopbackHost } from "./loopback-address.ts";
+import { panelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 /**
  * The "Direct address" setting, read the one way the client may use it: an address that names only a host's
@@ -17,21 +18,23 @@ const SCHEME = /^[a-z][a-z0-9+.-]*:\/\//i;
  */
 export function parseDirectAddress(value: string): DirectAddress {
   const trimmed = value.trim();
-  if (trimmed === "") return { usable: false, reason: "no address is set" };
+  if (trimmed === "") return { usable: false, reason: panelsRuntimeT("direct-address.no-address-is-set") };
   let url: URL;
   try {
     url = new URL(SCHEME.test(trimmed) ? trimmed : `ws://${trimmed}`);
   } catch {
-    return { usable: false, reason: "this is not an address" };
+    return { usable: false, reason: panelsRuntimeT("direct-address.this-is-not-an-address") };
   }
   if (url.protocol !== "ws:" && url.protocol !== "wss:")
-    return { usable: false, reason: "only ws:// and wss:// are accepted" };
-  if (url.hostname === "") return { usable: false, reason: "the address names no machine" };
-  if (url.username !== "" || url.password !== "") return { usable: false, reason: "an address carries no credentials" };
+    return { usable: false, reason: panelsRuntimeT("direct-address.only-ws-and-wss-are-accepted") };
+  if (url.hostname === "")
+    return { usable: false, reason: panelsRuntimeT("direct-address.the-address-names-no-machine") };
+  if (url.username !== "" || url.password !== "")
+    return { usable: false, reason: panelsRuntimeT("direct-address.an-address-carries-no-credentials") };
   if (url.search !== "" || url.hash !== "")
-    return { usable: false, reason: "an address carries no query and no fragment" };
+    return { usable: false, reason: panelsRuntimeT("direct-address.an-address-carries-no-query-and-no-fragment") };
   if (url.pathname !== "/" && url.pathname !== E2EE_PATH)
-    return { usable: false, reason: `the only path is ${E2EE_PATH}` };
+    return { usable: false, reason: panelsRuntimeT("direct-address.the-only-path-is-path", { path: E2EE_PATH }) };
   return { usable: true, url: `${url.protocol}//${url.host}${E2EE_PATH}`, loopback: isLoopbackHost(url.hostname) };
 }
 
@@ -54,7 +57,7 @@ export function pageAccess(scope: { readonly isSecureContext?: boolean | undefin
   return { secureContext: scope.isSecureContext === true, forwardsPlainWs: false };
 }
 
-const MIXED_CONTENT = "this page can't open ws:// to another machine; use wss://";
+const mixedContent = () => panelsRuntimeT("direct-address.this-page-can-t-open-ws-to-another");
 
 /**
  * `wss://` is dialed by the page, and so is loopback `ws://`, which no secure context blocks. A plain `ws://` to another
@@ -64,5 +67,5 @@ export function directDial(address: Extract<DirectAddress, { readonly usable: tr
   if (address.url.startsWith("wss://") || address.loopback) return { kind: "dial", url: address.url };
   if (page.forwardsPlainWs) return { kind: "forward", url: address.url };
   if (!page.secureContext) return { kind: "dial", url: address.url };
-  return { kind: "blocked", reason: MIXED_CONTENT };
+  return { kind: "blocked", reason: mixedContent() };
 }

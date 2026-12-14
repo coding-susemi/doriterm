@@ -1,3 +1,5 @@
+import type { Locale } from "@doriface/i18n";
+import { webT, type WebKey } from "../i18n/index.ts";
 import {
   Bell,
   Keyboard,
@@ -50,6 +52,35 @@ export function groupSections<Entry extends { readonly group: string }>(
 
 export type SettingsSection = (typeof SECTIONS)[number];
 export type SectionId = SettingsSection["id"];
+
+const SECTION_LABEL_KEYS: Readonly<Record<SectionId, WebKey>> = {
+  device: "settings.section.device",
+  machines: "settings.section.machines",
+  appearance: "settings.section.appearance",
+  terminal: "settings.section.terminal",
+  keyboard: "settings.section.keyboard",
+  keybindings: "settings.section.keybindings",
+  voice: "settings.section.voice",
+  links: "settings.section.links",
+  notifications: "settings.section.notifications",
+  privacy: "settings.section.privacy",
+};
+
+const GROUP_LABEL_KEYS: Readonly<Record<string, WebKey>> = {
+  Connection: "settings.group.connection",
+  Look: "settings.group.look",
+  Input: "settings.group.input",
+  More: "settings.group.more",
+};
+
+export function sectionLabel(id: SectionId, locale?: Locale): string {
+  return webT(SECTION_LABEL_KEYS[id], undefined, locale);
+}
+
+export function sectionGroupLabel(group: string, locale?: Locale): string {
+  const key = GROUP_LABEL_KEYS[group];
+  return key === undefined ? group : webT(key, undefined, locale);
+}
 
 /** The id of the From a terminal group on Machines: connecting a machine joins it to your mesh, so they are one screen. */
 export const CONNECT_GROUP = "connect-a-machine";

@@ -1,3 +1,4 @@
+import { settingsExtraT, useSettingsExtraT } from "../i18n/catalogs/settings-extra.ts";
 import { MachinesListError } from "../workspace/machines-list-error.tsx";
 import type { HcConnection } from "@doriface/client";
 import type { MachineView, Terminal } from "@doriface/protocol";
@@ -21,13 +22,15 @@ import { AGENT_SKILL_ROW } from "./setting-rows.ts";
 
 const NO_TERMINALS: readonly Terminal[] = [];
 
-const STATE_WORDS: Readonly<Record<string, string>> = {
-  connected: "Connected",
-  reconnecting: "Reconnecting",
-  connecting: "Connecting",
-  needs_login: "Needs a login",
-  unreachable: "Offline",
-};
+function getStateWords(): Readonly<Record<string, string>> {
+  return {
+    connected: settingsExtraT("machines-section.connected"),
+    reconnecting: settingsExtraT("machines-section.reconnecting"),
+    connecting: settingsExtraT("machines-section.connecting"),
+    needs_login: settingsExtraT("machines-section.needs-a-login"),
+    unreachable: settingsExtraT("machines-section.offline"),
+  };
+}
 
 function title(icon: ReactNode, name: string) {
   return (
@@ -43,7 +46,9 @@ function title(icon: ReactNode, name: string) {
 function lastSeen(view: MachineView, now: number): string | undefined {
   if (view.state === "connected" || view.since_ms === undefined || view.since_ms === null) return undefined;
   const age = formatAge(view.since_ms, now);
-  return age === "<1m" ? "Last seen just now" : `Last seen ${age} ago`;
+  return age === "<1m"
+    ? settingsExtraT("machines-section.last-seen-just-now")
+    : settingsExtraT("machines-section.last-seen-ago", { age: age });
 }
 
 /** States that need the person: they get the attention hue and Try again; connecting is a routine redial. */
@@ -60,9 +65,10 @@ export interface AddedMachineProps {
 }
 
 export function AddedMachine({ view, now, onRetry, onRemove, skill }: AddedMachineProps) {
+  const st = useSettingsExtraT();
   const cause = machineCause(view);
   const seen = lastSeen(view, now);
-  const word = STATE_WORDS[view.state] ?? "Not connected";
+  const word = getStateWords()[view.state] ?? st("machines-section.not-connected");
   const problem = PROBLEMS.has(view.state);
   const retry = problem && cause?.retryless !== true;
   const remove = removable(view);
@@ -94,13 +100,14 @@ export function AddedMachine({ view, now, onRetry, onRemove, skill }: AddedMachi
 }
 
 function MachineRows({ connection, onAdd }: { readonly connection: HcConnection; readonly onAdd: () => void }) {
+  const st = useSettingsExtraT();
   const settings = useConnectionSettings();
   const ownComputer = desktopBridge() !== null && settings.mode === "loopback";
   const { views, retry, remove, listError } = useMachines(connection, NO_TERMINALS);
   const now = useNow();
   return (
     <div className="flex flex-col gap-3">
-      <ul aria-label="Machines" className="flex flex-col divide-y divide-border">
+      <ul aria-label={st("machines-section.machines")} className="flex flex-col divide-y divide-border">
         <AgentSkill connection={connection} machine={undefined} name={connection.hello.core.name}>
           {(skill) => (
             <li>
@@ -110,7 +117,7 @@ function MachineRows({ connection, onAdd }: { readonly connection: HcConnection;
                 title={title(<Monitor aria-hidden />, connection.hello.core.name)}
                 description={
                   <>
-                    {ownComputer ? "This machine" : "Online · Relay"}
+                    {ownComputer ? st("machines-section.this-machine") : st("machines-section.online-relay")}
                     {skill.line}
                   </>
                 }
@@ -136,7 +143,7 @@ function MachineRows({ connection, onAdd }: { readonly connection: HcConnection;
       <div>
         <Button onClick={onAdd}>
           <Plus aria-hidden />
-          Connect a device
+          {st("machines-section.connect-a-device")}
         </Button>
       </div>
     </div>
@@ -145,6 +152,7 @@ function MachineRows({ connection, onAdd }: { readonly connection: HcConnection;
 
 /** Every machine this host reaches, this one first: its state, and when it was last seen and why when it is offline. */
 export function MachinesSection() {
+  const st = useSettingsExtraT();
   const state = useConnection();
   const mesh = useBrowserMembership();
   const [inviter, setInviter] = useState<HcConnection | null>(null);
@@ -155,8 +163,8 @@ export function MachinesSection() {
       {mesh.phase !== "empty" ? (
         <MembershipMachines />
       ) : connection === null ? (
-        <Notice tone="info" title="Not connected">
-          Connect to your host to see its machines.
+        <Notice tone="info" title={st("machines-section.not-connected")}>
+          {st("machines-section.connect-to-your-host-to-see-its")}
         </Notice>
       ) : (
         <MachineRows connection={connection} onAdd={() => setInviter(connection)} />

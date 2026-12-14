@@ -1,5 +1,6 @@
 import type { HcConnection } from "@doriface/client";
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
+import { useWorkspaceT, workspaceT } from "../i18n/catalogs/workspace.ts";
 import { ApprovalOverlay } from "../approval/approval-overlay.tsx";
 import { RegionBoundary } from "../crash/region-boundary.tsx";
 import { useKeyBarSettings } from "../keybar/store.ts";
@@ -64,6 +65,7 @@ export interface PhoneTerminalProps {
 
 /** One session full screen on a phone, its terminal kept clear of the soft keyboard and the keys bar riding on it. */
 export function PhoneTerminal(props: PhoneTerminalProps) {
+  const tWorkspace = useWorkspaceT();
   const {
     connection,
     terminal,
@@ -178,8 +180,8 @@ export function PhoneTerminal(props: PhoneTerminalProps) {
     return (
       <RegionBoundary
         region={`pane:${session.address}`}
-        title="This terminal could not be drawn"
-        detail="The program keeps running on the host."
+        title={tWorkspace("pane.terminalRenderFailed")}
+        detail={workspaceT("terminal.programKeepsRunning")}
       >
         <KeepScreenOffline address={session.address} machine={sessionMachine} offline={session.offline === true} shown>
           {/* Under the output and over the keys, as in the mockup, so the card hides no line of the terminal. */}
@@ -200,7 +202,7 @@ export function PhoneTerminal(props: PhoneTerminalProps) {
                 // A soft keyboard is the phone's to ask for, so opening a terminal leaves it down (#1375); a narrow
                 // window driven by a mouse has none to raise, and keeps taking the focus as it starts (#287).
                 softKeyboard={!mouseOnly}
-                label={`${focused ? title : terminalTitle(session)} output`}
+                label={tWorkspace("pane.terminalOutputLabel", { title: focused ? title : terminalTitle(session) })}
                 {...(focused
                   ? {
                       transformInput: sticky.transform,
@@ -320,7 +322,7 @@ export function PhoneTerminal(props: PhoneTerminalProps) {
               role="status"
               className="pointer-events-none absolute top-2 right-4 z-10 rounded-full border border-border bg-chrome/90 px-2.5 py-1 text-xs font-medium text-muted-foreground shadow-lg backdrop-blur-md"
             >
-              Read-only
+              {tWorkspace("phoneKeys.keyboardReadOnly")}
             </p>
           ) : null}
         </main>

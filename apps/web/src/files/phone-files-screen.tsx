@@ -5,11 +5,12 @@ import { ChevronLeft, FolderX } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { PushedScreen } from "../workspace/pushed-screen.tsx";
 import { fileName } from "../viewer/viewer-kind.ts";
-import { MARK_WORDS } from "./file-tree-view.tsx";
+import { markWord } from "./file-tree-view.tsx";
 import { entryTarget, folderPath, homeShort, recentDetail } from "./phone-files-place.ts";
 import { readHome, readModified } from "./read-folder.ts";
 import { PhoneFiles } from "./phone-files.tsx";
 import { type FileTree, useFileTree } from "./use-file-tree.ts";
+import { usePanelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 export interface PhoneFilesScreenProps {
   readonly connection: HcConnection;
@@ -88,7 +89,7 @@ function FilesOfFolder(props: PhoneFilesScreenProps) {
       ? null
       : {
           path: props.recent,
-          detail: recentDetail(mark === undefined ? undefined : MARK_WORDS[mark], modified, Date.now()),
+          detail: recentDetail(mark === undefined ? undefined : markWord(mark), modified, Date.now()),
           ...(modified === null ? {} : { written: ABSOLUTE.format(modified) }),
         };
   return (
@@ -111,17 +112,18 @@ function FilesOfFolder(props: PhoneFilesScreenProps) {
 
 /** The phone's Files screen of a space (mockup 09), pushed over the space; a folder whose path is unknown says so. */
 export function PhoneFilesScreen(props: PhoneFilesScreenProps) {
+  const t = usePanelsRuntimeT();
   const body =
     props.root === "" ? (
       <>
         <header className="flex shrink-0 items-center px-2 pt-[max(0.5rem,var(--safe-top))]">
-          <IconButton label="Back" size="md" icon={<ChevronLeft />} onClick={props.onBack} />
+          <IconButton label={t("phone-files-screen.back")} size="md" icon={<ChevronLeft />} onClick={props.onBack} />
         </header>
         <EmptyState
           className="my-auto"
           icon={<FolderX aria-hidden />}
-          title="Folder not known yet"
-          description="Files shows this space's folder once one of its terminals reports where it runs."
+          title={t("phone-files-screen.folder-not-known-yet")}
+          description={t("phone-files-screen.files-shows-this-space-s-folder-once-one")}
         />
       </>
     ) : (

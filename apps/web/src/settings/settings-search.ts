@@ -1,12 +1,24 @@
 import { matchSettings } from "./setting-rows.ts";
-import type { SectionId } from "./settings-sections.tsx";
+import { sectionLabel, type SectionId } from "./settings-sections.tsx";
 
 /**
  * What each section holds, in the words its groups, rows and own searches use (#1460). A section's name always counts
  * as well, so it is not repeated here. Keep a section's words next to its rows when they change.
  */
 const SECTION_WORDS: Readonly<Record<SectionId, readonly string[]>> = {
-  links: ["web links", "email addresses", "hyperlink", "url", "open in", "browser", "mailto", "copy link"],
+  links: [
+    "web links",
+    "email addresses",
+    "hyperlink",
+    "url",
+    "open in",
+    "browser",
+    "mailto",
+    "copy link",
+    "웹 링크",
+    "이메일",
+    "링크",
+  ],
   device: [
     "host",
     "this device",
@@ -24,6 +36,10 @@ const SECTION_WORDS: Readonly<Record<SectionId, readonly string[]>> = {
     "connect through",
     "relay",
     "loopback",
+    "이 기기",
+    "호스트",
+    "릴레이",
+    "화면 켜짐",
   ],
   machines: [
     "mesh",
@@ -42,10 +58,42 @@ const SECTION_WORDS: Readonly<Record<SectionId, readonly string[]>> = {
     "phone",
     "command",
     "qr",
+    "머신",
+    "메시",
+    "초대",
+    "연결",
+    "승인",
   ],
-  terminal: ["font", "font size", "cursor", "scrollback", "ghostty", "config", "colors", "padding", "opacity", "bell"],
-  keyboard: ["keyboard", "key bar", "keys bar", "your keys", "packs", "extra keys", "phone keys", "ctrl chords"],
-  notifications: ["alerts", "push", "test notification", "following"],
+  terminal: [
+    "font",
+    "font size",
+    "cursor",
+    "scrollback",
+    "ghostty",
+    "config",
+    "colors",
+    "padding",
+    "opacity",
+    "bell",
+    "터미널",
+    "글꼴",
+    "커서",
+    "색상",
+  ],
+  keyboard: [
+    "keyboard",
+    "key bar",
+    "keys bar",
+    "your keys",
+    "packs",
+    "extra keys",
+    "phone keys",
+    "ctrl chords",
+    "키 바",
+    "키보드",
+    "단축키",
+  ],
+  notifications: ["alerts", "push", "test notification", "following", "알림", "푸시"],
   appearance: [
     "theme",
     "dark",
@@ -60,9 +108,14 @@ const SECTION_WORDS: Readonly<Record<SectionId, readonly string[]>> = {
     "wordmark",
     "logo",
     "herdr-app theme",
+    "language",
+    "언어",
+    "모양",
+    "테마",
+    "글자 크기",
   ],
-  keybindings: ["shortcuts", "shortcut", "bindings", "import keybindings"],
-  voice: ["dictation", "dictate", "speech recognition", "microphone", "language"],
+  keybindings: ["shortcuts", "shortcut", "bindings", "import keybindings", "단축키", "키 바인딩"],
+  voice: ["dictation", "dictate", "speech recognition", "microphone", "language", "음성", "받아쓰기", "마이크", "언어"],
   privacy: [
     "diagnostics",
     "telemetry",
@@ -74,6 +127,10 @@ const SECTION_WORDS: Readonly<Record<SectionId, readonly string[]>> = {
     "forget",
     "delete telemetry data",
     "privacy policy",
+    "개인정보",
+    "진단",
+    "사용 통계",
+    "텔레메트리",
   ],
 };
 
@@ -91,6 +148,7 @@ export function matchSections<T extends { readonly id: SectionId; readonly label
   return sections.filter(
     (section) =>
       section.label.toLowerCase().includes(wanted) ||
+      sectionLabel(section.id, "ko").toLowerCase().includes(wanted) ||
       SECTION_WORDS[section.id].some((word) => word.includes(wanted)) ||
       holding.has(section.id),
   );

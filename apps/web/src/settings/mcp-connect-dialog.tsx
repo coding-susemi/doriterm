@@ -1,3 +1,4 @@
+import { useSettingsExtraT } from "../i18n/catalogs/settings-extra.ts";
 import { Button, Dialog } from "@doriface/ui";
 import type { DesktopPairAnswer, PairOfferRequest } from "../desktop/pair-bridge.ts";
 import { AgentInvite, usePairOffer } from "./agent-invite.tsx";
@@ -15,6 +16,7 @@ export interface McpConnectDialogProps {
  * client is one more paired device.
  */
 export function McpConnectDialog({ open, onClose, pair }: McpConnectDialogProps) {
+  const st = useSettingsExtraT();
   const offer = usePairOffer(pair, open);
   const { view, again } = offer;
   const close = (): void => {
@@ -28,21 +30,21 @@ export function McpConnectDialog({ open, onClose, pair }: McpConnectDialogProps)
       onOpenChange={(next) => {
         if (!next) close();
       }}
-      title={view.kind === "paired" ? "The client is paired" : "Connect an MCP client"}
-      description={
+      title={
         view.kind === "paired"
-          ? undefined
-          : "It pairs like a phone and gets what a paired device gets on this computer: it can read and type into your terminals, run commands and write files."
+          ? st("mcp-connect-dialog.the-client-is-paired")
+          : st("mcp-connect-dialog.connect-an-mcp-client")
       }
+      description={view.kind === "paired" ? undefined : st("mcp-connect-dialog.it-pairs-like-a-phone-and-gets")}
       className="w-[min(30rem,calc(100%-2rem))]"
       actions={
         <>
           <Button variant={view.kind === "paired" ? "primary" : "ghost"} onClick={close}>
-            {view.kind === "paired" ? "Done" : "Close"}
+            {view.kind === "paired" ? st("mcp-connect-dialog.done") : st("mcp-connect-dialog.close")}
           </Button>
           {retry ? (
             <Button variant="primary" onClick={again}>
-              Open a new invite
+              {st("mcp-connect-dialog.open-a-new-invite")}
             </Button>
           ) : null}
         </>

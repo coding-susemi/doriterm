@@ -3,6 +3,7 @@ import { terminalSpaceName } from "@doriface/protocol";
 import { Button, NeedsYouPill, StatusChip, StatusIndicator } from "@doriface/ui";
 import { ChevronLeft } from "lucide-react";
 import { type ReactNode, useRef } from "react";
+import { useWorkspaceT } from "../i18n/catalogs/workspace.ts";
 import { useFitsWithin, useFittedLines } from "./fit-lines.ts";
 import { agentStatus, nextNeedingYou, waitingBesides } from "./attention.ts";
 import { machineOf, type Session, spaceOfAddress, terminalTitle } from "./model.ts";
@@ -65,6 +66,7 @@ export function PhoneHeader({
   split,
   panes = 1,
 }: PhoneHeaderProps) {
+  const tWorkspace = useWorkspaceT();
   const kind = agentKind(terminal);
   // The tab's own name, else the terminal's title: an agent's or a program's name, never the tab's place among its space's.
   const [now = terminal] = useShown([terminal]);
@@ -84,7 +86,9 @@ export function PhoneHeader({
   const pinch = usePinchReadout(terminal.address);
   // Under the title: its space, then the machine it runs on (Q's photo P3/P4: "website · studio").
   const where =
-    pinch === null ? `${space} · ${machine ?? host}${panes > 1 ? ` · ${panes} panes` : ""}` : readoutText(pinch);
+    pinch === null
+      ? `${space} · ${machine ?? host}${panes > 1 ? ` · ${tWorkspace("count.paneMany", { count: panes })}` : ""}`
+      : readoutText(pinch);
   return (
     <header
       data-titlebar
@@ -93,7 +97,13 @@ export function PhoneHeader({
     >
       <Button
         variant="ghost"
-        aria-label={backTo === null ? "Back to agents" : backTo === "" ? "Back" : `Back to ${backTo}`}
+        aria-label={
+          backTo === null
+            ? tWorkspace("phoneHeader.backToAgents")
+            : backTo === ""
+              ? tWorkspace("phoneHeader.back")
+              : tWorkspace("phoneHeader.backToDestination", { destination: backTo })
+        }
         className="min-w-11 shrink-0 px-1.5 text-foreground"
         onClick={onBack}
       >

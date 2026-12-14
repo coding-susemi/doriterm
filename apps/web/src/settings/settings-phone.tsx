@@ -1,9 +1,16 @@
 import { Button, cn } from "@doriface/ui";
 import { ChevronLeft } from "lucide-react";
 import type { ReactNode } from "react";
+import { useWebLocale, useWebT } from "../i18n/index.ts";
 import { LinkRow, SettingsCard, captionClass, sectionStackClass } from "./settings-layout.tsx";
 import { SettingsTitle } from "./settings-nav.tsx";
-import { groupSections, type SectionId, type SettingsSection } from "./settings-sections.tsx";
+import {
+  groupSections,
+  sectionGroupLabel,
+  sectionLabel,
+  type SectionId,
+  type SettingsSection,
+} from "./settings-sections.tsx";
 
 /**
  * The phone's header, as the Herdr phone app draws it: Done at the top right (Back to the list on a section's page), the
@@ -26,6 +33,7 @@ export function PhoneHeader({
   readonly onClose: () => void;
   readonly search?: ReactNode;
 }) {
+  const t = useWebT();
   return (
     <div
       {...titlebar}
@@ -42,17 +50,17 @@ export function PhoneHeader({
         ) : (
           <Button variant="ghost" onClick={onBack} className="gap-0.5 pr-2 pl-0 font-normal text-foreground">
             <ChevronLeft aria-hidden />
-            Settings
+            {t("settings.title")}
           </Button>
         )}
         <Button
           variant="secondary"
-          aria-label="Done, close settings"
+          aria-label={t("settings.doneClose")}
           aria-keyshortcuts="Escape"
           onClick={onClose}
           className="rounded-full px-4 font-semibold text-foreground"
         >
-          Done
+          {t("settings.done")}
         </Button>
       </div>
       <SettingsTitle>{title}</SettingsTitle>
@@ -69,16 +77,17 @@ export function PhoneSections({
   readonly shown: readonly SettingsSection[];
   readonly onOpen: (id: SectionId) => void;
 }) {
+  const locale = useWebLocale();
   return (
     <div data-settings-list className={cn(sectionStackClass, "md:hidden")}>
       {groupSections(shown).map(({ group, entries }) => (
         <section key={group} className="flex flex-col">
-          <h2 className={captionClass}>{group}</h2>
+          <h2 className={captionClass}>{sectionGroupLabel(group, locale)}</h2>
           <SettingsCard>
             {entries.map((entry) => (
               <LinkRow
                 key={entry.id}
-                title={entry.label}
+                title={sectionLabel(entry.id, locale)}
                 icon={entry.icon}
                 tile={entry.tile}
                 onClick={() => onOpen(entry.id)}

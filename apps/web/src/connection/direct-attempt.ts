@@ -1,6 +1,7 @@
 import type { ByteLink } from "@doriface/client";
 import { CloseCode, type SecureLink, SecureLinkError } from "@doriface/crypto";
 import { LinkAbortedError, LinkCloseError, openWebSocketLink } from "./ws-link.ts";
+import { panelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 /** How long the direct address has to answer with a proved handshake before the relay is dialed (#446 §2). */
 export const DIRECT_BUDGET_MS = 300;
@@ -49,12 +50,14 @@ export interface DirectAttemptOptions<S extends SecureLink = SecureLink> {
 function remaining(controller: AbortController): void {
   const reason: unknown = controller.signal.reason;
   if (!(reason instanceof DirectFailure))
-    controller.abort(new DirectFailure("no-answer", "the direct attempt was cancelled"));
+    controller.abort(new DirectFailure("no-answer", panelsRuntimeT("direct-attempt.the-direct-attempt-was-cancelled")));
 }
 
 const abortFailure = (controller: AbortController): DirectFailure => {
   const reason: unknown = controller.signal.reason;
-  return reason instanceof DirectFailure ? reason : new DirectFailure("no-answer", "the direct attempt was cancelled");
+  return reason instanceof DirectFailure
+    ? reason
+    : new DirectFailure("no-answer", panelsRuntimeT("direct-attempt.the-direct-attempt-was-cancelled"));
 };
 
 function reasonOf(error: unknown, expired: boolean): DirectReason {
@@ -90,7 +93,12 @@ export async function attemptDirect<S extends SecureLink>(options: DirectAttempt
   const timer = Number.isFinite(budget)
     ? setTimeout(() => {
         expired = true;
-        controller.abort(new DirectFailure("no-answer", `no answer within ${budget} ms`));
+        controller.abort(
+          new DirectFailure(
+            "no-answer",
+            panelsRuntimeT("direct-attempt.no-answer-within-milliseconds-ms", { milliseconds: budget }),
+          ),
+        );
       }, budget)
     : undefined;
   const caller = options.signal;

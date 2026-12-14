@@ -1,3 +1,4 @@
+import { settingsExtraT, useSettingsExtraT } from "../i18n/catalogs/settings-extra.ts";
 import type { KeyProtection } from "@doriface/vault";
 import { Button, Field, Input, Notice, Sheet, groupHeadingClass } from "@doriface/ui";
 import { Monitor } from "lucide-react";
@@ -11,28 +12,31 @@ export interface SonioxKeySheetProps {
   readonly onOpenChange: (open: boolean) => void;
 }
 
-const PROTECTION_LABEL: Readonly<Record<KeyProtection, string>> = {
-  "os-keystore": "OS key store",
-  "non-extractable": "Non-extractable browser key",
-  unprotected: "Unprotected key",
-};
+function getProtectionLabel(): Readonly<Record<KeyProtection, string>> {
+  return {
+    "os-keystore": settingsExtraT("soniox-key-sheet.os-key-store"),
+    "non-extractable": settingsExtraT("soniox-key-sheet.non-extractable-browser-key"),
+    unprotected: settingsExtraT("soniox-key-sheet.unprotected-key"),
+  };
+}
 
 function validateBaseUrl(raw: string): string | undefined {
   const trimmed = raw.trim();
-  if (trimmed === "") return "Enter an https Base URL, e.g. https://api.soniox.com.";
+  if (trimmed === "") return settingsExtraT("soniox-key-sheet.enter-an-https-base-url-e-g");
   let parsed: URL;
   try {
     parsed = new URL(trimmed);
   } catch {
-    return "Enter a valid https URL.";
+    return settingsExtraT("soniox-key-sheet.enter-a-valid-https-url");
   }
-  if (parsed.protocol !== "https:") return "Base URL must use https.";
-  if (!isSonioxHost(parsed.hostname)) return "Base URL must be a soniox.com address.";
+  if (parsed.protocol !== "https:") return settingsExtraT("soniox-key-sheet.base-url-must-use-https");
+  if (!isSonioxHost(parsed.hostname)) return settingsExtraT("soniox-key-sheet.base-url-must-be-a-soniox-com");
   return undefined;
 }
 
 /** Saves the Soniox API key, model, and Base URL into the mesh vault, encrypted on this device before it leaves. */
 export function SonioxKeySheet({ open, onOpenChange }: SonioxKeySheetProps) {
+  const st = useSettingsExtraT();
   const snapshot = useMeshVault();
   const savedModel = snapshot.soniox.kind === "saved" ? snapshot.soniox.model : SONIOX_DEFAULTS.model;
   const savedBaseUrl = snapshot.soniox.kind === "saved" ? snapshot.soniox.baseUrl : SONIOX_DEFAULTS.baseUrl;
@@ -77,7 +81,7 @@ export function SonioxKeySheet({ open, onOpenChange }: SonioxKeySheetProps) {
   const handleSubmit = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault();
     const trimmedKey = apiKey.trim();
-    const nextKeyError = trimmedKey === "" ? "Enter your Soniox API key." : undefined;
+    const nextKeyError = trimmedKey === "" ? st("soniox-key-sheet.enter-your-soniox-api-key") : undefined;
     const nextUrlError = validateBaseUrl(baseUrl);
     setKeyError(nextKeyError);
     setUrlError(nextUrlError);
@@ -99,16 +103,16 @@ export function SonioxKeySheet({ open, onOpenChange }: SonioxKeySheetProps) {
   };
 
   return (
-    <Sheet title="Soniox API key" side="bottom" open={open} onOpenChange={handleOpenChange}>
+    <Sheet title={st("soniox-key-sheet.soniox-api-key")} side="bottom" open={open} onOpenChange={handleOpenChange}>
       <form
         noValidate
         onSubmit={(event) => void handleSubmit(event)}
         className="mx-auto flex w-full max-w-lg flex-col gap-4"
       >
         <Field
-          label="API key"
+          label={st("soniox-key-sheet.api-key")}
           htmlFor={keyId}
-          hint="Paste the key from the Soniox console. It is encrypted on this device before it leaves."
+          hint={st("soniox-key-sheet.paste-the-key-from-the-soniox-console")}
           error={keyError}
         >
           <Input
@@ -126,7 +130,7 @@ export function SonioxKeySheet({ open, onOpenChange }: SonioxKeySheetProps) {
             }}
           />
         </Field>
-        <Field label="Model" htmlFor={modelId}>
+        <Field label={st("soniox-key-sheet.model")} htmlFor={modelId}>
           <Input
             id={modelId}
             mono
@@ -137,7 +141,12 @@ export function SonioxKeySheet({ open, onOpenChange }: SonioxKeySheetProps) {
             onValueChange={(next: string) => setModel(next)}
           />
         </Field>
-        <Field label="Base URL" htmlFor={urlId} hint="The key is used only with this address." error={urlError}>
+        <Field
+          label={st("soniox-key-sheet.base-url")}
+          htmlFor={urlId}
+          hint={st("soniox-key-sheet.the-key-is-used-only-with-this")}
+          error={urlError}
+        >
           <Input
             id={urlId}
             type="url"
@@ -155,10 +164,10 @@ export function SonioxKeySheet({ open, onOpenChange }: SonioxKeySheetProps) {
         </Field>
         <section aria-labelledby={membersId} className="flex flex-col gap-2">
           <h3 id={membersId} className={groupHeadingClass}>
-            Who can open it (mesh members)
+            {st("soniox-key-sheet.who-can-open-it-mesh-members")}
           </h3>
           {snapshot.members.length === 0 ? (
-            <p className="text-prose text-muted-foreground">No mesh members listed yet.</p>
+            <p className="text-prose text-muted-foreground">{st("soniox-key-sheet.no-mesh-members-listed-yet")}</p>
           ) : (
             <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
               {snapshot.members.map((member) => (
@@ -172,11 +181,13 @@ export function SonioxKeySheet({ open, onOpenChange }: SonioxKeySheetProps) {
                           : "truncate font-mono text-base text-foreground"
                       }
                     >
-                      {member.self ? "This device" : member.signPub.slice(0, 8)}
+                      {member.self ? st("soniox-key-sheet.this-device") : member.signPub.slice(0, 8)}
                     </p>
                     <p className="text-prose text-pretty text-muted-foreground">
-                      {member.opens ? "Holds the vault key" : "Gets it when it next connects"} ·{" "}
-                      {PROTECTION_LABEL[member.protection]}
+                      {member.opens
+                        ? st("soniox-key-sheet.holds-the-vault-key")
+                        : st("soniox-key-sheet.gets-it-when-it-next-connects")}{" "}
+                      · {getProtectionLabel()[member.protection]}
                     </p>
                   </div>
                   <span
@@ -193,16 +204,15 @@ export function SonioxKeySheet({ open, onOpenChange }: SonioxKeySheetProps) {
           )}
         </section>
         <p className="text-prose text-pretty text-muted-foreground">
-          Any connected machine can hand over the encrypted entry; each device decrypts it locally. Machines see only
-          ciphertext.
+          {st("soniox-key-sheet.any-connected-machine-can-hand-over-the")}
         </p>
         {saveError === undefined ? null : (
-          <Notice tone="error" title="Could not save the Soniox key">
+          <Notice tone="error" title={st("soniox-key-sheet.could-not-save-the-soniox-key")}>
             {saveError}
           </Notice>
         )}
         <Button type="submit" variant="primary" loading={saving} className="w-full">
-          Save to mesh vault
+          {st("soniox-key-sheet.save-to-mesh-vault")}
         </Button>
       </form>
     </Sheet>

@@ -12,6 +12,7 @@ import {
 import type { RestoreHolder, RestoreLocator } from "./blobs.ts";
 import { lookupFor } from "./keys.ts";
 import { anonymousRestore } from "./transport.ts";
+import { panelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 export function object(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -85,6 +86,6 @@ export async function verifiedRoster(
   );
   const found = merged.stored.find((record) => parseRecord(record)?.type === "found");
   if (found === undefined || meshIdOf(found) !== mesh || !viewOf(merged.stored).members.has(old))
-    throw new Error("This device is no longer a current mesh member. Ask for an invite.");
+    throw new Error(panelsRuntimeT("roster.this-device-is-no-longer-a-current-mesh"));
   return { records: merged.stored, responding: received.map(({ holder }) => holder) };
 }

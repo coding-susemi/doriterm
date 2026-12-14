@@ -5,6 +5,7 @@ import type { RendererOptions } from "../ghostty/render-options.ts";
 import { copiedText } from "./copied-text.ts";
 import { heldSelection } from "./held-selection.ts";
 import { choosePaste, filesOf } from "./paste-files.ts";
+import { panelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 export interface PendingPaste {
   readonly text: string;
@@ -46,7 +47,7 @@ export function useBehaviors(
       true,
     );
     on("dragover", (event) => {
-      if (event.dataTransfer?.types.includes("Files") !== true) return;
+      if (event.dataTransfer?.types.includes(panelsRuntimeT("use-behaviors.files")) !== true) return;
       event.preventDefault();
       event.dataTransfer.dropEffect = "copy";
     });

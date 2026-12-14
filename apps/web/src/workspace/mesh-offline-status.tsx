@@ -1,6 +1,7 @@
 import type { MeshUplink } from "@doriface/protocol";
 import { Spinner, StatusBarItem } from "@doriface/ui";
 import { CloudOff } from "lucide-react";
+import { useWorkspaceT, workspaceT } from "../i18n/catalogs/workspace.ts";
 import type { MeshRecovery } from "./mesh-recovery.ts";
 import { formatAge } from "./model.ts";
 import { RetryButton } from "./retry-button.tsx";
@@ -17,14 +18,17 @@ export function useMeshOffline(uplink: MeshUplink | undefined): MeshUplink | nul
 
 export function meshOfflineDetail(uplink: MeshUplink, now: number): string {
   const why = uplink.reason === null ? "" : ` (${uplink.reason})`;
-  const head = `This machine has had no link to the relay for ${formatAge(Date.parse(uplink.since), now)}${why}, so the other devices in your mesh see it offline.`;
+  const head = workspaceT("meshOfflineStatus.relayConnectionLost", {
+    duration: formatAge(Date.parse(uplink.since), now),
+    reason: why,
+  });
   switch (uplink.state) {
     case "reconnecting":
-      return `${head} It keeps reconnecting.`;
+      return workspaceT("meshOfflineStatus.relayReconnectInProgress", { head });
     case "stopped":
     case "unknown":
     case "up":
-      return `${head} It will not reconnect by itself: quit and reopen Doriterm, or restart doriface-host.`;
+      return workspaceT("meshOfflineStatus.relayManualReconnectRequired", { head });
   }
 }
 
@@ -39,7 +43,9 @@ export function MeshOfflineStatus({
   readonly uplink: MeshUplink;
   readonly recovery: MeshRecovery;
 }) {
-  const failed = recovery.failure === null ? "" : ` Restarting it failed: ${recovery.failure}`;
+  const tWorkspace = useWorkspaceT();
+  const failed =
+    recovery.failure === null ? "" : tWorkspace("meshOfflineStatus.hostRestartFailed", { failure: recovery.failure });
   const detail = `${meshOfflineDetail(uplink, Date.now())}${failed}`;
   const restarting = recovery.step === "restarting";
   return (
@@ -52,7 +58,9 @@ export function MeshOfflineStatus({
     >
       <StatusBarItem icon={restarting ? <Spinner /> : <CloudOff aria-hidden />}>
         <span className="text-foreground">
-          {restarting ? "Mesh offline · restarting this computer's host" : "Mesh offline"}
+          {restarting
+            ? tWorkspace("meshOfflineStatus.meshOfflineHostRestarting")
+            : tWorkspace("meshOfflineStatus.meshOffline")}
         </span>
       </StatusBarItem>
       {recovery.step === "retry" ? <RetryButton size="sm" onRetry={recovery.retry} /> : null}

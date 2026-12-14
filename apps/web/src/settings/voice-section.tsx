@@ -1,3 +1,4 @@
+import { settingsExtraT, useSettingsExtraT } from "../i18n/catalogs/settings-extra.ts";
 import { Notice, SegmentedControl } from "@doriface/ui";
 import { desktopDictation } from "../voice/desktop-recognizer.ts";
 import type { Engine } from "../voice/voice-settings.ts";
@@ -10,22 +11,23 @@ import { TestDictation } from "./test-dictation.tsx";
 import { VoiceLanguages } from "./voice-languages.tsx";
 import { inDesktopApp, type VoiceBlocked, voiceBlocked } from "./voice-support.ts";
 
-const ENGINE_NOTE: Readonly<Record<Engine, string>> = {
-  ask: "The browser recognizes speech. The first dictation asks before any audio goes to the browser's speech service, which may run outside this device.",
-  device: "Only the browser's on-device recognizer listens; the audio never leaves this device.",
-  service: "The browser sends the audio to its speech service, which may run outside this device.",
-  soniox:
-    "Soniox turns speech into text in real time. Audio goes from this device straight to Soniox. These settings live in your mesh vault, encrypted end to end.",
-};
+function getEngineNote(): Readonly<Record<Engine, string>> {
+  return {
+    ask: settingsExtraT("voice-section.the-browser-recognizes-speech-the-first-dictation"),
+    device: settingsExtraT("voice-section.only-the-browser-s-on-device-recognizer"),
+    service: settingsExtraT("voice-section.the-browser-sends-the-audio-to-its"),
+    soniox: settingsExtraT("voice-section.soniox-turns-speech-into-text-in-real"),
+  };
+}
 
-const BLOCKED: Readonly<Record<VoiceBlocked, string>> = {
-  unsupported:
-    "This browser has no speech recognition, so the mic cannot listen. Type instead, or open Doriterm in Chrome or Safari.",
-  insecure: "The browser only listens on a secure (https) page. Open Doriterm over https to dictate, or type instead.",
-  desktop: "The desktop app can't dictate yet. For dictation, use Doriterm in Chrome or Safari; here, type instead.",
-  "desktop-windows":
-    "The Windows app can't dictate yet. For dictation, use Doriterm in Chrome or Edge; here, type instead.",
-};
+function getBlocked(): Readonly<Record<VoiceBlocked, string>> {
+  return {
+    unsupported: settingsExtraT("voice-section.this-browser-has-no-speech-recognition-so"),
+    insecure: settingsExtraT("voice-section.the-browser-only-listens-on-a-secure"),
+    desktop: settingsExtraT("voice-section.the-desktop-app-can-t-dictate-yet"),
+    "desktop-windows": settingsExtraT("voice-section.the-windows-app-can-t-dictate-yet"),
+  };
+}
 
 const noteClass = `max-w-measure px-(--settings-caption-inset) text-pretty ${rowDetailClass}`;
 
@@ -34,6 +36,7 @@ const noteClass = `max-w-measure px-(--settings-caption-inset) text-pretty ${row
  * is chosen, the languages, and a test take. Where the page cannot listen at all it says so instead (#391).
  */
 export function VoiceSection() {
+  const st = useSettingsExtraT();
   const settings = useVoiceSettings();
   const blocked = voiceBlocked(window);
   const native = blocked === null ? desktopDictation() : null;
@@ -42,15 +45,15 @@ export function VoiceSection() {
   const listens = blocked === null || settings.engine === "soniox";
   const notice =
     blocked === null ? null : (
-      <Notice tone="info" title="Dictation isn't available here">
-        {BLOCKED[blocked]}
+      <Notice tone="info" title={st("voice-section.dictation-isn-t-available-here")}>
+        {getBlocked()[blocked]}
       </Notice>
     );
   return (
     <div className={sectionStackClass}>
       {/* On a phone the page's own title names the section; wide, this heading does. */}
       <div className="max-md:hidden">
-        <SectionHeader title="Voice input" />
+        <SectionHeader title={st("voice-section.voice-input")} />
       </div>
       {blocked === "insecure" ? (
         notice
@@ -58,10 +61,10 @@ export function VoiceSection() {
         <>
           <section aria-labelledby="voice-engine" className="flex flex-col gap-3">
             <h3 id="voice-engine" className={captionClass}>
-              Speech engine
+              {st("voice-section.speech-engine")}
             </h3>
             <SegmentedControl<ShownEngine>
-              label="Speech engine"
+              label={st("voice-section.speech-engine")}
               options={engineChoices(desktop)}
               value={shown}
               onValueChange={(next) => voiceStore.update({ engine: next })}
@@ -70,7 +73,7 @@ export function VoiceSection() {
             {/* The app's own recognizer is the system's, which the note under it names; the browser's notes do not apply. */}
             {desktop && shown === "device" ? null : (
               <p data-engine-note className={noteClass}>
-                {ENGINE_NOTE[settings.engine]}
+                {getEngineNote()[settings.engine]}
               </p>
             )}
             {native !== null && shown === "device" ? (

@@ -1,5 +1,6 @@
 import { RowDropCaret, RowDropIndicator, type Space, cn, rowPlacement, useListDrag } from "@doriface/ui";
 import { type KeyboardEvent, type ReactNode, useMemo, useRef, useState } from "react";
+import { useWorkspaceT } from "../i18n/catalogs/workspace.ts";
 import { resolveKeymap } from "../keys/keymap.ts";
 import { useOverrides } from "../keys/keymap-store.ts";
 import { currentPlatform } from "../keys/trigger.ts";
@@ -49,6 +50,7 @@ function staysIn(list: HTMLElement | null, clientX: number, clientY: number): bo
  * drop writes is the machine's layout document, so every device reads it; a drop the list does not take changes nothing.
  */
 export function SpaceList({ spaces, move, onDoubleClick, className, row }: SpaceListProps) {
+  const tWorkspace = useWorkspaceT();
   const list = useRef<HTMLDivElement | null>(null);
   const [said, setSaid] = useState("");
   const overrides = useOverrides();
@@ -59,7 +61,7 @@ export function SpaceList({ spaces, move, onDoubleClick, className, row }: Space
   const moveTo = (space: Space, to: number): void => {
     if (onMove === undefined) return;
     onMove(space.id, to);
-    setSaid(`Moved ${space.name} to position ${to + 1} of ${spaces.length}`);
+    setSaid(tWorkspace("spaceList.spaceMoved", { name: space.name, position: to + 1, count: spaces.length }));
   };
   const { drag, settle, onPointerDown, onClickCapture } = useListDrag(
     list,

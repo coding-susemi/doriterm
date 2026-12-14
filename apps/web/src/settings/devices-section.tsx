@@ -1,3 +1,4 @@
+import { settingsExtraT, useSettingsExtraT } from "../i18n/catalogs/settings-extra.ts";
 import { Button, SettingRow, TechnicalDetails } from "@doriface/ui";
 import { Laptop, Monitor, Server } from "lucide-react";
 import type { ReactNode } from "react";
@@ -20,23 +21,30 @@ function describe(state: ConnectionState): ReactNode {
     case "open":
       // A session being carried on is not connected: say why the host is not back, once a dial has said (#496).
       if (state.resuming === true)
-        return state.resumeFailure === undefined ? "Reconnecting" : hostFailure(state.resumeFailure);
-      return "Connected";
+        return state.resumeFailure === undefined
+          ? settingsExtraT("devices-section.reconnecting")
+          : hostFailure(state.resumeFailure);
+      return settingsExtraT("devices-section.connected");
     case "connecting":
       // A redial keeps saying why the host is not back, as a session being carried on does (#496, #3084).
-      return state.lastFailure === undefined ? "Connecting" : hostFailure(state.lastFailure);
+      return state.lastFailure === undefined
+        ? settingsExtraT("devices-section.connecting")
+        : hostFailure(state.lastFailure);
     case "failed":
       return (
         <>
           {hostFailure(state.error)}
           {/* The transport's own words (a close code) only behind a disclosure, for a report (#477, #3439). */}
-          <TechnicalDetails details={state.error.message} label="the connection to this host" />
+          <TechnicalDetails
+            details={state.error.message}
+            label={settingsExtraT("devices-section.the-connection-to-this-host")}
+          />
         </>
       );
     case "host-failed":
       return state.failure.message;
     case "unconfigured":
-      return "Not paired yet";
+      return settingsExtraT("devices-section.not-paired-yet");
   }
 }
 
@@ -59,13 +67,13 @@ function devicesDescription(view: PairedDevicesView): string {
     case "unsupported":
       return "";
     case "asking":
-      return "Asking this computer's host…";
+      return settingsExtraT("devices-section.asking-this-computer-s-host");
     case "failed":
       return view.reason;
     case "empty":
-      return "No phone or browser is paired with this computer.";
+      return settingsExtraT("devices-section.no-phone-or-browser-is-paired-with");
     case "listed":
-      return "These devices reach this computer's terminals. Revoking one closes its session at once.";
+      return settingsExtraT("devices-section.these-devices-reach-this-computer-s-terminals");
   }
 }
 
@@ -75,6 +83,7 @@ function devicesDescription(view: PairedDevicesView): string {
  * token-guarded loopback, so a member revokes a lost phone from the computer it was paired to, with no terminal.
  */
 function PairedDevicesSection() {
+  const st = useSettingsExtraT();
   const state = useConnection();
   const settings = useConnectionSettings();
   const route = hostRouteOf(settings);
@@ -85,19 +94,32 @@ function PairedDevicesSection() {
   // The host names itself as it answers; that name is kept beside the paired host, so the row still names it once the
   // link drops or the page is loaded again while it is down (#496). The id is only left when no name was ever learned.
   const name = state.phase === "open" ? state.connection.hello.core.name : settings.hostName;
-  const host = name !== "" ? name : settings.mode === "relay" ? settings.hostId || "No host" : settings.loopbackUrl;
+  const host =
+    name !== ""
+      ? name
+      : settings.mode === "relay"
+        ? settings.hostId || st("devices-section.no-host")
+        : settings.loopbackUrl;
 
   return (
     <>
       <SettingRow
-        title={label(<Monitor aria-hidden />, desktopBridge() === null ? "This browser" : host)}
+        title={label(<Monitor aria-hidden />, desktopBridge() === null ? st("devices-section.this-browser") : host)}
         description={
-          desktopBridge() !== null ? "This device" : state.phase === "open" ? admissionText(admission) : "Not in a mesh"
+          desktopBridge() !== null
+            ? st("devices-section.this-device")
+            : state.phase === "open"
+              ? admissionText(admission)
+              : st("devices-section.not-in-a-mesh")
         }
         control={null}
       />
       <SettingRow
-        title={label(<Server aria-hidden />, host, desktopBridge() === null ? "Connected through " : "")}
+        title={label(
+          <Server aria-hidden />,
+          host,
+          desktopBridge() === null ? st("devices-section.connected-through") : "",
+        )}
         description={
           <>
             {describe(state)}
@@ -105,7 +127,9 @@ function PairedDevicesSection() {
               <span className="block text-muted-foreground">
                 {sessionPathLabel(state.path, state.directReason)}
                 {linkFacts(state.connectMs, roundTrip).map((fact) =>
-                  fact.kind === "connect" ? ` · connected in ${fact.ms} ms` : ` · ${fact.ms} ms round trip`,
+                  fact.kind === "connect"
+                    ? st("devices-section.connected-in-ms", { ms: fact.ms })
+                    : st("devices-section.round-trip", { ms: fact.ms }),
                 )}
               </span>
             ) : route.label === undefined ? null : (
@@ -117,13 +141,13 @@ function PairedDevicesSection() {
       />
       {/* A connected browser is in its machine's mesh or being added to it; it is not asked to join one (#3069). */}
       {desktopBridge() === null && state.phase !== "open" ? (
-        <Button render={<a href="/join" />}>Join a mesh</Button>
+        <Button render={<a href="/join" />}>{st("devices-section.join-a-mesh")}</Button>
       ) : null}
       <PairDeviceOffer />
       {view.kind === "unsupported" ? null : (
         <>
           <SettingRow
-            title={label(<Laptop aria-hidden />, "Other devices")}
+            title={label(<Laptop aria-hidden />, st("devices-section.other-devices"))}
             description={devicesDescription(view)}
             control={null}
           />
@@ -133,7 +157,7 @@ function PairedDevicesSection() {
                   key={device.id}
                   title={device.name}
                   description={deviceSummary(device)}
-                  control={<Button onClick={() => paired.ask(device)}>Revoke</Button>}
+                  control={<Button onClick={() => paired.ask(device)}>{st("devices-section.revoke")}</Button>}
                 />
               ))
             : null}

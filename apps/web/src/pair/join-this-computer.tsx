@@ -1,3 +1,4 @@
+import { useFlowsT } from "../i18n/catalogs/flows.ts";
 import { buildPairingDeepLink } from "@doriface/crypto";
 import { Button, Notice } from "@doriface/ui";
 import { useNavigate } from "@tanstack/react-router";
@@ -26,6 +27,7 @@ export function JoinThisComputer({
   readonly join: (link: string) => Promise<MeshJoinAnswer>;
 }) {
   const [phase, setPhase] = useState<Phase>({ step: "ready" });
+  const t = useFlowsT();
   const navigate = useNavigate();
   if (offer.secret.mode !== "link") return null;
   const link = buildPairingDeepLink({
@@ -50,41 +52,37 @@ export function JoinThisComputer({
   if (phase.step === "done" && problem === null)
     return (
       <Notice
-        title="This computer joined the mesh"
+        title={t("flows.pair.computerJoined")}
         actions={
           bridge === null ? undefined : (
             <Button onClick={() => void startThisComputer(bridge, connectionStore).then(() => navigate({ to: "/" }))}>
-              Open its terminals
+              {t("flows.pair.openItsTerminals")}
             </Button>
           )
         }
       >
-        Its terminals show on every device in the mesh. Doriterm keeps running in the background so they stay reachable
-        after this window closes.
+        {t("flows.pair.computerJoinedBody")}
       </Notice>
     );
   return (
     <section aria-labelledby="join-this-computer" className="flex flex-col gap-3 rounded-lg border border-border p-4">
       <h2 id="join-this-computer" className="font-semibold text-foreground">
-        Add this computer to the mesh
+        {t("flows.pair.addComputer")}
       </h2>
-      <p className="max-w-measure text-prose text-muted-foreground">
-        Its terminals become reachable from every machine and device in the mesh. Join only on an invite from a computer
-        you own.
-      </p>
+      <p className="max-w-measure text-prose text-muted-foreground">{t("flows.pair.addComputerBody")}</p>
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
-        <dt className="text-muted-foreground">Inviting host</dt>
+        <dt className="text-muted-foreground">{t("flows.pair.invitingHost")}</dt>
         <dd className="font-mono break-all">{offer.hostId}</dd>
-        <dt className="text-muted-foreground">Host key</dt>
+        <dt className="text-muted-foreground">{t("flows.pair.hostKey")}</dt>
         <dd className="font-mono break-all">{offer.fingerprint}</dd>
       </dl>
       {problem === null ? null : (
-        <Notice tone="error" title="Not joined">
+        <Notice tone="error" title={t("flows.pair.notJoined")}>
           {problem}
         </Notice>
       )}
       <Button variant="primary" loading={phase.step === "joining"} onClick={start}>
-        Join this computer
+        {t("flows.pair.joinComputer")}
       </Button>
     </section>
   );

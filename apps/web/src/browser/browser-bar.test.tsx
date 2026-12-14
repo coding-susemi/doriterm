@@ -1,3 +1,4 @@
+import { getLocalePreference, setLocalePreference } from "@doriface/i18n";
 import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { BrowserBar } from "./browser-bar.tsx";
@@ -10,6 +11,31 @@ const classesOf = (markup: string, slot: string): readonly string[] => {
 };
 
 describe("BrowserBar layout contracts (#3552)", () => {
+  test("renders Korean labels without translating the machine name", () => {
+    const preference = getLocalePreference();
+    setLocalePreference("ko");
+    try {
+      const markup = renderToStaticMarkup(
+        <BrowserBar
+          address="http://localhost:3000"
+          via="remote-workstation-alpha"
+          live
+          loading={false}
+          canGoBack
+          canGoForward={false}
+          onAddress={noop}
+          onSubmit={noop}
+          onCommand={noop}
+        />,
+      );
+      expect(markup).toContain('aria-label="주소"');
+      expect(markup).toContain('placeholder="주소 입력"');
+      expect(markup).toContain("경유: remote-workstation-alpha");
+    } finally {
+      setLocalePreference(preference);
+    }
+  });
+
   test("toolbar uses min-h-9 with vertical padding instead of fixed h-9 so 44px coarse controls stay contained", () => {
     const markup = renderToStaticMarkup(
       <BrowserBar

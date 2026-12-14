@@ -1,3 +1,4 @@
+import { useFlowsT } from "../i18n/catalogs/flows.ts";
 import { Button } from "@doriface/ui";
 import { useState } from "react";
 import { useConnection } from "../connection/store.ts";
@@ -12,41 +13,33 @@ import { StorageMarkNotice } from "./storage-mark-notice.tsx";
 /** The same entry point for a fresh tab and a separate, empty iOS home-screen storage partition. */
 export function JoinEntry({ onOffer }: { readonly onOffer: (offer: PairingOffer) => void }) {
   const connection = useConnection();
+  const t = useFlowsT();
   const [connecting, setConnecting] = useState(false);
   const mark = useStorageMark();
   const marked = mark.kind !== "new" && connection.phase === "unconfigured";
   const restoreFirst = marked && mark.kind === "cleared";
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col justify-center gap-5 px-4 py-10 md:px-6">
-      <h1 className="text-2xl font-semibold text-balance">Join a mesh</h1>
-      <p className="max-w-measure text-base text-muted-foreground">
-        Open an invite from a machine you can see, or ask a member for one by a call or in person.
-      </p>
+      <h1 className="text-2xl font-semibold text-balance">{t("flows.pair.joinMesh")}</h1>
+      <p className="max-w-measure text-base text-muted-foreground">{t("flows.pair.findInvite")}</p>
       {marked ? (
         <StorageMarkNotice mark={mark} />
       ) : runsInstalled() && connection.phase === "unconfigured" ? (
         <p className="max-w-measure text-prose text-muted-foreground">
-          This app has its own storage, so it starts as a device of its own and is not paired with anything yet.
-          {isIos()
-            ? " An app added to the Home Screen keeps separate storage from the Safari tab you installed it from, which is why it asks again."
-            : " An installed app keeps separate storage from the tab you installed it from, which is why it asks again."}{" "}
-          {isIos()
-            ? "If this app was paired before, iOS cleared its data (it can do that to a Home Screen app's storage), so it needs pairing once more; your machines and their terminals are untouched."
-            : "If this app was paired before, the browser cleared its data, so it needs pairing once more."}{" "}
-          Opening or pasting an invite below pairs it in place.
+          {t("flows.pair.separateDevice")}
+          {isIos() ? t("flows.pair.separateHomeScreen") : t("flows.pair.separateInstalled")}{" "}
+          {isIos() ? t("flows.pair.iosClearedApp") : t("flows.pair.browserClearedApp")} {t("flows.pair.pairHere")}
         </p>
       ) : null}
       {connection.phase === "open" ? (
         <>
           <Button size="lg" onClick={() => setConnecting(true)}>
-            Connect a device
+            {t("flows.pair.connectDevice")}
           </Button>
           {connecting ? (
             <ConnectDeviceSheet connection={connection.connection} onClose={() => setConnecting(false)} />
           ) : null}
-          <h2 className="border-t border-border pt-4 font-semibold text-foreground">
-            Have an invite from another machine?
-          </h2>
+          <h2 className="border-t border-border pt-4 font-semibold text-foreground">{t("flows.pair.haveInvite")}</h2>
         </>
       ) : null}
       {restoreFirst ? <RestoreEntry primary /> : null}
@@ -55,7 +48,7 @@ export function JoinEntry({ onOffer }: { readonly onOffer: (offer: PairingOffer)
       {restoreFirst || connection.phase !== "unconfigured" ? null : <RestoreEntry primary={false} />}
       {connection.phase === "open" ? null : (
         <Button size="lg" render={<a href="/settings#connect" />}>
-          From a terminal
+          {t("flows.pair.fromTerminal")}
         </Button>
       )}
     </main>

@@ -1,3 +1,4 @@
+import { devicesKeysT as t } from "../i18n/catalogs/devices-keys.ts";
 import { JoinRefused } from "@doriface/mesh/join";
 import { useSyncExternalStore } from "react";
 
@@ -42,8 +43,8 @@ export function admissionText(admission: Admission | undefined): string {
   switch (admission?.kind) {
     case undefined:
     case "asking":
-      return "Adding this device to your mesh…";
+      return t("mesh.admissionAdding");
     case "refused":
-      return `Your machine has not added this device yet: ${admission.reason}`;
+      return t("mesh.admissionPending", { reason: admission.reason });
   }
 }

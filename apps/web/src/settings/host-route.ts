@@ -1,3 +1,4 @@
+import { settingsExtraT } from "../i18n/catalogs/settings-extra.ts";
 import type { ConnectionSettings } from "../connection/settings.ts";
 import { directPathAvailable } from "../connection/direct-switch.ts";
 
@@ -29,11 +30,21 @@ const addressOf = (url: string): string => (URL.canParse(url) ? new URL(url).hos
 export function hostRouteOf(settings: RouteSettings, directPath: boolean = directPathAvailable()): HostRouteText {
   if (settings.mode === "loopback") {
     const address = addressOf(settings.loopbackUrl);
-    return { route: "loopback", address, label: `Loopback ${address} · plain text, for development` };
+    return {
+      route: "loopback",
+      address,
+      label: settingsExtraT("host-route.loopback-plain-text-for-development", { address: address }),
+    };
   }
   const address = addressOf(settings.relayUrl);
   if (settings.hostId === "") return { route: "relay", address, label: undefined };
   const direct =
-    !directPath || settings.directUrl === "" ? "" : `, or direct to ${addressOf(settings.directUrl)} when it answers`;
-  return { route: "relay", address, label: `Through the relay ${address}${direct} · end-to-end encrypted` };
+    !directPath || settings.directUrl === ""
+      ? ""
+      : settingsExtraT("host-route.or-direct-to-when-it-answers", { value1: addressOf(settings.directUrl) });
+  return {
+    route: "relay",
+    address,
+    label: settingsExtraT("host-route.through-the-relay-end-to-end-encrypted", { address: address, direct: direct }),
+  };
 }

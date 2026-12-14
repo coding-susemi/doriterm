@@ -1,14 +1,18 @@
+import { settingsExtraT, useSettingsExtraT } from "../i18n/catalogs/settings-extra.ts";
 import { SettingRow, Switch } from "@doriface/ui";
 import { useEffect, useState } from "react";
 import type { BackgroundSetting } from "../desktop/bridge.ts";
 
-const TITLE = "Keep running in the background";
+function getTitle() {
+  return settingsExtraT("background-row.keep-running-in-the-background");
+}
 
 /**
  * The desktop app's Keep running in the background (#1500). The switch waits for the shell's saved answer before it
  * takes a click, and goes back when the shell did not keep a change.
  */
 export function BackgroundRow({ setting }: { readonly setting: BackgroundSetting }) {
+  const st = useSettingsExtraT();
   const [enabled, setEnabled] = useState<boolean | null>(null);
   useEffect(() => {
     let live = true;
@@ -31,15 +35,20 @@ export function BackgroundRow({ setting }: { readonly setting: BackgroundSetting
     );
   };
   const hidden = setting.mac
-    ? "Closing the window also removes Doriterm from the Dock and the menu bar"
-    : "Closing the window keeps Doriterm running without one";
+    ? st("background-row.closing-the-window-also-removes-doriterm-from")
+    : st("background-row.closing-the-window-keeps-doriterm-running-without");
   return (
     <SettingRow
       inline
-      title={TITLE}
-      description={`${hidden}, so your phone stays connected to this computer. Open Doriterm again to bring the window back.`}
+      title={getTitle()}
+      description={st("background-row.so-your-phone-stays-connected-to-this", { hidden: hidden })}
       control={
-        <Switch aria-label={TITLE} checked={enabled ?? false} disabled={enabled === null} onCheckedChange={change} />
+        <Switch
+          aria-label={getTitle()}
+          checked={enabled ?? false}
+          disabled={enabled === null}
+          onCheckedChange={change}
+        />
       }
     />
   );

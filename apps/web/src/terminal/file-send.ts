@@ -11,6 +11,7 @@ import {
   type Reach,
 } from "./file-plan.ts";
 import { base64Of, browserToPng, type Sendable, sendable, type ToPng } from "./paste-files.ts";
+import { panelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 type Calls = Pick<HcConnection, "call">;
 
@@ -97,13 +98,21 @@ async function reference(
   };
   return {
     text: fileRefToken(ref),
-    note: `${file.name} (${megabytesUp(ref.size)}) stays on ${machine}; the agent fetches it from there.`,
+    note: panelsRuntimeT("file-send.file-size-stays-on-machine-the-agent-fetches", {
+      file: file.name,
+      size: megabytesUp(ref.size),
+      machine,
+    }),
   };
 }
 
 /** What a browser is told for a file past what one put takes: the limit, and where it can go instead. */
 const tooLarge = (name: string, size: number): string =>
-  `${name} is ${megabytesUp(size)}; a browser can send at most ${MAX_PUT_BYTES >> 20} MB. Drop it from the Doriterm app on the computer that has it instead.`;
+  panelsRuntimeT("file-send.name-is-size-a-browser-can-send-at", {
+    name,
+    size: megabytesUp(size),
+    limit: MAX_PUT_BYTES >> 20,
+  });
 
 async function sendOne(
   connection: Calls,
@@ -118,10 +127,10 @@ async function sendOne(
     case "path":
       return { text: plan.path };
     case "reference": {
-      if (holder === null) return `${file.name} was not sent (no file on disk)`;
+      if (holder === null) return panelsRuntimeT("file-send.file-was-not-sent-no-file-on-disk", { file: file.name });
       const machine = context.names.get(holder.core) ?? plan.on ?? "";
-      return reference(connection, file, plan, holder, machine).catch(
-        (cause: unknown) => `${file.name} was not sent (${failure(cause)})`,
+      return reference(connection, file, plan, holder, machine).catch((cause: unknown) =>
+        panelsRuntimeT("file-send.file-was-not-sent-reason", { file: file.name, reason: failure(cause) }),
       );
     }
     case "too-large":
@@ -131,14 +140,16 @@ async function sendOne(
       try {
         ready = await sendable(file, options.toPng ?? browserToPng);
       } catch {
-        return `${file.name || "The image"} could not be read as an image`;
+        return panelsRuntimeT("file-send.file-could-not-be-read-as-an-image", {
+          file: file.name || panelsRuntimeT("file-send.image"),
+        });
       }
       if (ready.blob.size > MAX_PUT_BYTES) return tooLarge(ready.name, ready.blob.size);
       try {
         const data = base64Of(new Uint8Array(await ready.blob.arrayBuffer()));
         return { text: (await connection.call("terminal.put", { terminal, name: ready.name, data })).path };
       } catch (cause) {
-        return `${ready.name} was not sent (${failure(cause)})`;
+        return panelsRuntimeT("file-send.file-was-not-sent-reason-6", { file: ready.name, reason: failure(cause) });
       }
     }
   }

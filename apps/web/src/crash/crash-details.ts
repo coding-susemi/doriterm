@@ -1,3 +1,6 @@
+import { getLocale, type Locale } from "@doriface/i18n";
+import { flowsT } from "../i18n/catalogs/flows.ts";
+
 /** What a render error's Copy details holds: enough to file a bug, and nothing a terminal printed. */
 export interface CrashContext {
   /** The page's path. Its query and fragment are dropped here: a pairing link's secret lives in the fragment. */
@@ -9,11 +12,11 @@ export interface CrashContext {
 const STACK_FRAMES = 12;
 const THROWN_VALUE_CHARS = 500;
 
-function headline(error: unknown): string {
+function headline(error: unknown, locale: Locale): string {
   if (error instanceof Error) return `${error.name}: ${error.message}`;
   const text = typeof error === "string" ? error : String(error);
   const cut = text.length > THROWN_VALUE_CHARS ? `${text.slice(0, THROWN_VALUE_CHARS)}…` : text;
-  return `Thrown value (${typeof error}): ${cut}`;
+  return flowsT("flows.crash.thrownValue", { type: typeof error, value: cut }, locale);
 }
 
 /** A stack frame in V8's form ("at fn (url:line:col)") or WebKit's and Firefox's ("fn@url:line:col", "@url:line:col"). */
@@ -27,14 +30,14 @@ function frames(error: unknown): string[] {
     .slice(0, STACK_FRAMES);
 }
 
-export function crashDetails(error: unknown, context: CrashContext): string {
+export function crashDetails(error: unknown, context: CrashContext, locale: Locale = getLocale()): string {
   const route = context.route.split(/[?#]/, 1)[0] ?? "";
   return [
-    headline(error),
+    headline(error, locale),
     ...frames(error),
     "",
-    `Route: ${route}`,
-    `Browser: ${context.userAgent}`,
-    `Time: ${context.at.toISOString()}`,
+    flowsT("flows.crash.route", { route }, locale),
+    flowsT("flows.crash.browser", { browser: context.userAgent }, locale),
+    flowsT("flows.crash.time", { time: context.at.toISOString() }, locale),
   ].join("\n");
 }

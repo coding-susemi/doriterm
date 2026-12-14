@@ -1,3 +1,4 @@
+import { settingsExtraT } from "../i18n/catalogs/settings-extra.ts";
 import type { DesktopPairAnswer, DesktopPairOffer, DesktopPairedDevice } from "../desktop/pair-bridge.ts";
 import { formatCode } from "../pair/code.ts";
 
@@ -46,22 +47,24 @@ export function countdown(ms: number): string {
 
 export function expiryLine(offer: DesktopPairOffer, now: number): string {
   const left = remainingMs(offer, now);
-  return left === 0 ? "This offer has expired." : `Expires in ${countdown(left)}.`;
+  return left === 0
+    ? settingsExtraT("pair-device.this-offer-has-expired")
+    : settingsExtraT("pair-device.expires-in", { value1: countdown(left) });
 }
 
 /** Why typing the code may not work yet, in the CLI's terms; undefined when it does. */
 export function slotNote(offer: DesktopPairOffer): string | undefined {
   if (offer.codeUsable) return undefined;
   return offer.slot === "pending"
-    ? "This computer's relay uplink is not up yet, so the code may not work for a moment. The link and QR code already do."
-    : "Typing the code needs the relay, which has no slot for it yet. Scan the QR code or open the link instead.";
+    ? settingsExtraT("pair-device.this-computer-s-relay-uplink-is-not")
+    : settingsExtraT("pair-device.typing-the-code-needs-the-relay-which");
 }
 
 /** What opens the link, said plainly: the link is for another computer, the QR code for a phone. */
 export function linkOpens(opens: DesktopPairOffer["opens"]): string {
   return opens === "web"
-    ? "Opens the Doriterm web app on the device you pair."
-    : "Opens the Doriterm desktop app on another computer. On a phone, scan the QR code or type the code above.";
+    ? settingsExtraT("pair-device.opens-the-doriterm-web-app-on-the")
+    : settingsExtraT("pair-device.opens-the-doriterm-desktop-app-on-another");
 }
 
 /** What the QR code encodes: the phone's web link, or `link` from a host older than #700 that sends none. */

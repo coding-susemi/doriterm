@@ -1,6 +1,7 @@
 import { Button, IconButton } from "@doriface/ui";
 import { Check, Copy, WrapText } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
+import { panelsRuntimeT, usePanelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 const COPIED_MS = 1500;
 const PRESSED = "aria-pressed:bg-selected aria-pressed:text-foreground";
@@ -21,11 +22,12 @@ export function ViewerFooter({ start, end }: { readonly start: ReactNode; readon
 
 /** Wrap long lines, pressed while they wrap; the choice lives in the pane's props so an agent sees it. */
 export function WrapToggle({ wrap, onWrap }: { readonly wrap: boolean; readonly onWrap: (wrap: boolean) => void }) {
+  const t = usePanelsRuntimeT();
   return (
     <IconButton
       size="sm"
       variant="ghost"
-      label="Wrap lines"
+      label={t("text-controls.wrap-lines")}
       icon={<WrapText aria-hidden />}
       pressed={wrap}
       onClick={() => onWrap(!wrap)}
@@ -37,7 +39,14 @@ export function WrapToggle({ wrap, onWrap }: { readonly wrap: boolean; readonly 
  * Copies `text` (the whole file unless `label` says otherwise, e.g. "Copy patch") and says so for a moment. An icon, as
  * Wrap is, so a viewer header beside a terminal and the inspector keeps all its controls in view.
  */
-export function CopyButton({ text, label = "Copy file" }: { readonly text: string; readonly label?: string }) {
+export function CopyButton({
+  text,
+  label = panelsRuntimeT("text-controls.copy-file"),
+}: {
+  readonly text: string;
+  readonly label?: string;
+}) {
+  const t = usePanelsRuntimeT();
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return;
@@ -52,7 +61,7 @@ export function CopyButton({ text, label = "Copy file" }: { readonly text: strin
     <IconButton
       size="sm"
       variant="ghost"
-      label={copied ? "Copied" : label}
+      label={copied ? t("text-controls.copied") : label}
       icon={copied ? <Check aria-hidden /> : <Copy aria-hidden />}
       onClick={() => void copy()}
     />
@@ -62,9 +71,9 @@ export function CopyButton({ text, label = "Copy file" }: { readonly text: strin
 export type MarkdownMode = "source" | "split" | "preview";
 
 const MODES: readonly { readonly mode: MarkdownMode; readonly label: string }[] = [
-  { mode: "source", label: "Source" },
-  { mode: "split", label: "Split" },
-  { mode: "preview", label: "Preview" },
+  { mode: "source", label: panelsRuntimeT("text-controls.source") },
+  { mode: "split", label: panelsRuntimeT("text-controls.split") },
+  { mode: "preview", label: panelsRuntimeT("text-controls.preview") },
 ];
 
 /** Markdown's three views, as AutoRAG-app's Quick Look offers them: its source, both side by side, or the page. */
@@ -75,10 +84,11 @@ export function MarkdownModes({
   readonly mode: MarkdownMode;
   readonly onMode: (mode: MarkdownMode) => void;
 }) {
+  const t = usePanelsRuntimeT();
   return (
     <span
       role="group"
-      aria-label="Markdown view"
+      aria-label={t("text-controls.markdown-view")}
       className="flex shrink-0 items-center gap-0.5 rounded-md bg-muted p-0.5"
     >
       {MODES.map((option) => (

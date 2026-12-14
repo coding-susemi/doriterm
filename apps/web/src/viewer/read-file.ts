@@ -1,12 +1,17 @@
 import type { HcConnection } from "@doriface/client";
 import { FILE_REFUSALS, fileBytesArgv, parseFileBytes } from "@doriface/protocol";
 import { formatSize } from "./viewer-kind.ts";
+import { panelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 /** The most a viewer reads: hc keeps 8 MB of a program's output, and a preview never needs more (design, screen 5). */
 export const VIEW_LIMIT = 8 * 1024 * 1024 - 4096;
 
 export const tooLargeMessage = (name: string, size: number): string =>
-  `${name} is ${formatSize(size)}, larger than the ${formatSize(VIEW_LIMIT + 4096)} preview limit.`;
+  panelsRuntimeT("read-file.name-is-size-larger-than-the-limit-preview", {
+    name,
+    size: formatSize(size),
+    limit: formatSize(VIEW_LIMIT + 4096),
+  });
 
 export type FileRead =
   | { readonly kind: "read"; readonly size: number; readonly data: Uint8Array }
@@ -68,6 +73,10 @@ export async function readViewerFile(
     return { ...remote, on };
   const local = await readFile(connection, path, null);
   return local.kind === "not-found"
-    ? { ...local, on: null, reason: `No such file on ${on} or local: ${path}` }
+    ? {
+        ...local,
+        on: null,
+        reason: panelsRuntimeT("read-file.no-such-file-on-machine-or-local-path", { machine: on, path }),
+      }
     : { ...local, on: null };
 }

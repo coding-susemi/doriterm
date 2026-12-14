@@ -1,3 +1,4 @@
+import { devicesKeysT as t } from "../i18n/catalogs/devices-keys.ts";
 import { base64urlEncode, type KeyPair, type StaticKey } from "@doriface/crypto";
 import {
   checkWelcome,
@@ -85,7 +86,7 @@ export async function joinOnLink(
           ...anchor,
           name: deps.name,
           relayUrl: inviter.relayUrl,
-          inviterName: deps.inviterName ?? "the inviting machine",
+          inviterName: deps.inviterName ?? t("mesh.inviter"),
           keySlot: deps.membership.slot,
           ...(deps.membership.enrollment === undefined ? {} : { generation: deps.membership.enrollment.generation }),
         } satisfies BrowserJoinAnchor),
@@ -106,10 +107,10 @@ export async function joinOnLink(
       relayUrl: inviter.relayUrl,
       joinedAt: new Date(now()).toISOString(),
     };
-    if (!(await deps.membership.adopt(next))) throw new Error("a mesh appeared on this member meanwhile");
+    if (!(await deps.membership.adopt(next))) throw new Error(t("mesh.adoptRace"));
     await storage.put(JOIN_ANCHOR_KEY, null);
     const stored = await deps.membership.read();
-    if (stored === undefined) throw new Error("the joined membership was cleared");
+    if (stored === undefined) throw new Error(t("mesh.joinedCleared"));
     log("mesh: browser joined");
     return { meshId: next.meshId, membership: stored, members: membersOf(stored.records) };
   } catch (error) {

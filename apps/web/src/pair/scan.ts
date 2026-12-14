@@ -1,3 +1,5 @@
+import { getLocale, type Locale } from "@doriface/i18n";
+import { flowsT } from "../i18n/catalogs/flows.ts";
 import { parsePairingFragment, type PairingParse } from "./fragment.ts";
 
 /**
@@ -16,10 +18,10 @@ export class ScanError extends Error {
 }
 
 /** What a decoded code means: only a pairing link is accepted, and only through the spec's own parser. */
-export function offerFromScan(text: string): PairingParse {
+export function offerFromScan(text: string, locale: Locale = getLocale()): PairingParse {
   const hash = text.indexOf("#");
-  if (hash === -1) return { ok: false, reason: "That code is not an invite link: it carries no invite." };
-  return parsePairingFragment(text.slice(hash));
+  if (hash === -1) return { ok: false, reason: flowsT("flows.pair.qrNotInvite", undefined, locale) };
+  return parsePairingFragment(text.slice(hash), locale);
 }
 
 /** A frame as `getImageData` yields it; structural so a decoder test can build one without a canvas. */
@@ -46,17 +48,15 @@ export interface ScanHandles {
   readonly stop: () => void;
 }
 
-const UNSUPPORTED = "This browser cannot read QR codes. Open the invite link instead.";
-
 export interface CodeSource {
   readonly detect: (video: HTMLVideoElement) => Promise<string | undefined>;
 }
 
 /** Opens the rear camera. The caller owns the stream and must call `stop`. */
-export async function openCamera(): Promise<ScanHandles> {
+export async function openCamera(locale: Locale = getLocale()): Promise<ScanHandles> {
   const media = navigator.mediaDevices;
   if (media === undefined || typeof media.getUserMedia !== "function") {
-    throw new Error("This browser has no camera access. Open the invite link instead.");
+    throw new Error(flowsT("flows.pair.noCameraAccess", undefined, locale));
   }
   const stream = await media.getUserMedia({ video: { facingMode: "environment" }, audio: false });
   return { stream, stop: () => stream.getTracks().forEach((track) => track.stop()) };
@@ -88,9 +88,10 @@ async function decodeVideo(video: HTMLVideoElement, decode: DecodeQr): Promise<s
   return decodePixels(decode, context.getImageData(0, 0, canvas.width, canvas.height));
 }
 
-async function barcodeDetectorSource(): Promise<CodeSource> {
+async function barcodeDetectorSource(locale: Locale): Promise<CodeSource> {
   const Detector: unknown = Reflect.get(globalThis, "BarcodeDetector");
-  if (typeof Detector !== "function") throw new ScanError("unsupported", UNSUPPORTED);
+  if (typeof Detector !== "function")
+    throw new ScanError("unsupported", flowsT("flows.pair.qrUnsupportedBody", undefined, locale));
   const detector: unknown = Reflect.construct(Detector, [{ formats: ["qr_code"] }]);
   const detect: unknown = Reflect.get(Object(detector), "detect");
   return {
@@ -107,13 +108,13 @@ async function barcodeDetectorSource(): Promise<CodeSource> {
   };
 }
 
-async function jsqrSource(): Promise<CodeSource> {
+async function jsqrSource(locale: Locale): Promise<CodeSource> {
   let decode: DecodeQr;
   try {
     const { default: jsQR } = await import("jsqr");
     decode = jsQR;
   } catch {
-    throw new ScanError("unsupported", UNSUPPORTED);
+    throw new ScanError("unsupported", flowsT("flows.pair.qrUnsupportedBody", undefined, locale));
   }
   return { detect: async (video) => decodeVideo(video, decode) };
 }
@@ -123,16 +124,17 @@ async function jsqrSource(): Promise<CodeSource> {
  * also expose the API without supporting qr_code, hence the question rather than the assumption. Chosen once per scan:
  * the detector is stateful, and jsqr stays unloaded on the browsers that do not need it.
  */
-export async function chooseCodeSource(): Promise<CodeSource> {
-  return (await supportsQrCodes()) ? barcodeDetectorSource() : jsqrSource();
+export async function chooseCodeSource(locale: Locale = getLocale()): Promise<CodeSource> {
+  return (await supportsQrCodes()) ? barcodeDetectorSource(locale) : jsqrSource(locale);
 }
 
 export async function scanOnce(
   video: HTMLVideoElement,
   options: { readonly signal?: AbortSignal; readonly everyMs?: number; readonly timeoutMs?: number } = {},
+  locale: Locale = getLocale(),
 ): Promise<string> {
-  const source = await chooseCodeSource();
-  return pollForCode(() => source.detect(video), options);
+  const source = await chooseCodeSource(locale);
+  return pollForCode(() => source.detect(video), options, locale);
 }
 
 export interface PollOptions {
@@ -142,7 +144,11 @@ export interface PollOptions {
 }
 
 /** The polling loop on its own, so its three endings are tested without a camera or a DOM. */
-export async function pollForCode(read: () => Promise<string | undefined>, options: PollOptions = {}): Promise<string> {
+export async function pollForCode(
+  read: () => Promise<string | undefined>,
+  options: PollOptions = {},
+  locale: Locale = getLocale(),
+): Promise<string> {
   const everyMs = options.everyMs ?? 250;
   const deadline = Date.now() + (options.timeoutMs ?? 90_000);
   return new Promise<string>((resolve, reject) => {
@@ -152,7 +158,8 @@ export async function pollForCode(read: () => Promise<string | undefined>, optio
       reject(new ScanError(failure, reason));
     };
     const tick = async (): Promise<void> => {
-      if (options.signal?.aborted === true) return stopBecause("stopped", "The scan was stopped.");
+      if (options.signal?.aborted === true)
+        return stopBecause("stopped", flowsT("flows.pair.scanStopped", undefined, locale));
       let text: string | undefined;
       try {
         text = await read();
@@ -164,7 +171,7 @@ export async function pollForCode(read: () => Promise<string | undefined>, optio
         return resolve(text);
       }
       if (Date.now() > deadline) {
-        return stopBecause("timeout", "No QR code was read. Move closer, or open the invite link instead.");
+        return stopBecause("timeout", flowsT("flows.pair.qrTimeout", undefined, locale));
       }
       timer = setTimeout(() => void tick(), everyMs);
     };
@@ -184,14 +191,15 @@ export interface StartScanOptions {
  * every exit. A stop or an unmount that lands while the camera request is still pending stops the stream the moment it
  * arrives, which is the only place that can: the component is already gone by then.
  */
-export async function startScan(options: StartScanOptions): Promise<string> {
-  const open = options.open ?? openCamera;
-  const read = options.read ?? scanOnce;
+export async function startScan(options: StartScanOptions, locale: Locale = getLocale()): Promise<string> {
+  const open = options.open ?? (() => openCamera(locale));
+  const read =
+    options.read ?? ((video: HTMLVideoElement, readOptions: PollOptions) => scanOnce(video, readOptions, locale));
   const handles = await open();
   const element = options.video;
   if (options.signal.aborted || element === null) {
     handles.stop();
-    throw new ScanError("stopped", "The scan was stopped.");
+    throw new ScanError("stopped", flowsT("flows.pair.scanStopped", undefined, locale));
   }
   element.srcObject = handles.stream;
   try {

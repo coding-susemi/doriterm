@@ -5,6 +5,7 @@ import { connectRelayClient } from "@doriface/relay-client";
 import { BROWSER_DEPS, type RelayDeps } from "./relay-deps.ts";
 import { resolveRelayTraffic } from "./relay-traffic.ts";
 import { isConfigured, type ConnectionSettings } from "./settings.ts";
+import { panelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 const meta = { "io.modelcontextprotocol/protocolVersion": "2026-07-28" };
 
@@ -14,7 +15,7 @@ export async function openBrowserMcp(
   deps: RelayDeps = BROWSER_DEPS,
 ): Promise<ByteLink> {
   if (settings.mode !== "relay" || settings.viewMember || !isConfigured(settings)) {
-    throw new Error("Pair this browser with a host first.");
+    throw new Error(panelsRuntimeT("browser-mcp.pair-this-browser-with-a-host-first"));
   }
   signal.throwIfAborted();
   const traffic = resolveRelayTraffic();
@@ -56,9 +57,10 @@ export const HOST_TOOL = "doriterm";
 function terminalAddresses(stdout: string): readonly string[] {
   const listing: unknown = JSON.parse(stdout);
   if (!isJsonObject(listing) || !Array.isArray(listing["terminals"]))
-    throw new Error("The host did not return a terminal list.");
+    throw new Error(panelsRuntimeT("browser-mcp.the-host-did-not-return-a-terminal-list"));
   return listing["terminals"].map((term: unknown) => {
-    if (!isJsonObject(term) || typeof term["address"] !== "string") throw new Error("Invalid terminal address.");
+    if (!isJsonObject(term) || typeof term["address"] !== "string")
+      throw new Error(panelsRuntimeT("browser-mcp.invalid-terminal-address"));
     return term["address"];
   });
 }
@@ -74,19 +76,19 @@ export function mcpRequester(link: ByteLink, signal: AbortSignal): McpRequest {
       let line = "";
       let bytes = 0;
       const requestId = ++id;
-      const abort = () => end(undefined, new Error("MCP request cancelled."));
+      const abort = () => end(undefined, new Error(panelsRuntimeT("browser-mcp.mcp-request-cancelled")));
       const offClose = link.onClose((error) =>
-        end(undefined, error ?? new Error("The host closed the MCP connection.")),
+        end(undefined, error ?? new Error(panelsRuntimeT("browser-mcp.the-host-closed-the-mcp-connection"))),
       );
       const offData = link.onData((chunk) => {
         try {
           bytes += chunk.length;
-          if (bytes > 256 * 1024) throw new Error("MCP reply too large.");
+          if (bytes > 256 * 1024) throw new Error(panelsRuntimeT("browser-mcp.mcp-reply-too-large"));
           line += decoder.decode(chunk, { stream: true });
           if (!line.includes("\n")) return;
           const reply: unknown = JSON.parse(line);
           if (!isJsonObject(reply) || reply["jsonrpc"] !== "2.0" || reply["id"] !== requestId || !("result" in reply)) {
-            throw new Error("The host did not accept the MCP request.");
+            throw new Error(panelsRuntimeT("browser-mcp.the-host-did-not-accept-the-mcp-request"));
           }
           end(reply["result"]);
         } catch (error) {
@@ -124,7 +126,7 @@ export async function listBrowserMcpTerminals(link: ByteLink, signal: AbortSigna
       !isJsonObject(discovery["capabilities"]) ||
       !("tools" in discovery["capabilities"])
     ) {
-      throw new Error("This host does not offer MCP tools.");
+      throw new Error(panelsRuntimeT("browser-mcp.this-host-does-not-offer-mcp-tools"));
     }
     const tools = await request("tools/list", {});
     if (
@@ -132,7 +134,7 @@ export async function listBrowserMcpTerminals(link: ByteLink, signal: AbortSigna
       !Array.isArray(tools["tools"]) ||
       !tools["tools"].some((t: unknown) => isJsonObject(t) && t["name"] === HOST_TOOL)
     ) {
-      throw new Error(`This host does not offer ${HOST_TOOL}.`);
+      throw new Error(panelsRuntimeT("browser-mcp.this-host-does-not-offer-tool", { tool: HOST_TOOL }));
     }
     const answer = await request("tools/call", { name: HOST_TOOL, arguments: { args: ["ls", "--json"] } });
     if (
@@ -142,7 +144,7 @@ export async function listBrowserMcpTerminals(link: ByteLink, signal: AbortSigna
       answer["structuredContent"]["exitCode"] !== 0 ||
       typeof answer["structuredContent"]["stdout"] !== "string"
     ) {
-      throw new Error("The host did not return a terminal list.");
+      throw new Error(panelsRuntimeT("browser-mcp.the-host-did-not-return-a-terminal-list"));
     }
     return terminalAddresses(answer["structuredContent"]["stdout"]);
   } finally {

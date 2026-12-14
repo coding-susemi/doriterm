@@ -1,3 +1,4 @@
+import { settingsExtraT } from "../i18n/catalogs/settings-extra.ts";
 import type { HcConnection } from "@doriface/client";
 import { HOST_INFO_DOC, type SkillStatus } from "@doriface/protocol";
 import { Button } from "@doriface/ui";
@@ -26,7 +27,8 @@ export function skillParts(
 ): SkillParts {
   const line = read === null ? null : skillLine(read.skill);
   if (line === null) return NONE;
-  const label = line.action === "update" ? "Update" : "Install";
+  const label =
+    line.action === "update" ? settingsExtraT("agent-skill-line.update") : settingsExtraT("agent-skill-line.install");
   // One request installs and updates every skill the host carries, so the button names them all.
   return {
     line: (
@@ -41,7 +43,12 @@ export function skillParts(
     ),
     action:
       line.action === null ? null : (
-        <Button variant="secondary" loading={busy} aria-label={`${label} agent skill on ${name}`} onClick={onInstall}>
+        <Button
+          variant="secondary"
+          loading={busy}
+          aria-label={settingsExtraT("agent-skill-line.agent-skill-on", { label: label, name: name })}
+          onClick={onInstall}
+        >
           {label}
         </Button>
       ),

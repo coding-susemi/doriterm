@@ -1,4 +1,5 @@
 import { bridgeMethod } from "./bridge.ts";
+import { panelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 export type OpenPathMode = "open" | "reveal";
 
@@ -16,7 +17,10 @@ const answerOf = (value: unknown): OpenPathAnswer => {
   const refused = field("refused");
   const reason = field("reason");
   if (refused === "invalid" || refused === "missing" || refused === "gesture") return { refused };
-  return { refused: "failed", reason: typeof reason === "string" ? reason : "the shell returned no answer" };
+  return {
+    refused: "failed",
+    reason: typeof reason === "string" ? reason : panelsRuntimeT("open-path.the-shell-returned-no-answer"),
+  };
 };
 
 export interface DesktopOpener {
@@ -47,10 +51,10 @@ export function desktopOpener(scope: object = globalThis): DesktopOpener | null 
 /** Words for a refusal, for a toast; null when the shell did what was asked. */
 export function openPathProblem(answer: OpenPathAnswer): string | null {
   if (!("refused" in answer)) return null;
-  if (answer.refused === "missing") return "The file is no longer on this computer.";
-  if (answer.refused === "invalid") return "The path is not one this computer can open.";
-  if (answer.refused === "gesture") return "Click again to open it.";
-  return answer.reason ?? "The system could not open it.";
+  if (answer.refused === "missing") return panelsRuntimeT("open-path.the-file-is-no-longer-on-this-computer");
+  if (answer.refused === "invalid") return panelsRuntimeT("open-path.the-path-is-not-one-this-computer-can");
+  if (answer.refused === "gesture") return panelsRuntimeT("open-path.click-again-to-open-it");
+  return answer.reason ?? panelsRuntimeT("open-path.the-system-could-not-open-it");
 }
 
 /** Cmd+Click on a Mac, Ctrl+Click elsewhere: open in the default app instead of the in-app viewer. */

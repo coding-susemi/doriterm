@@ -1,3 +1,6 @@
+import type { Locale } from "@doriface/i18n";
+import { uiT, type UiKey } from "../lib/i18n.ts";
+
 /**
  * Why a dictation ended without a transcript. `mic-system`, `speech-system`, `device-mac` and `dictation-mac` come
  * only from the macOS desktop app, whose recognizer is the system's own (#726); `mic-windows` and `device-windows` only from the Windows
@@ -19,7 +22,7 @@ export type VoiceError =
   | "mic-windows"
   | "device-windows";
 
-interface ErrorCopy {
+export interface VoiceErrorCopy {
   readonly tone: "warning" | "error";
   readonly title: (language: string) => string;
   readonly body: (language: string) => string;
@@ -27,8 +30,55 @@ interface ErrorCopy {
   readonly retry: boolean;
 }
 
+const VOICE_ERROR_KEYS: Readonly<
+  Record<
+    VoiceError,
+    { readonly tone: "warning" | "error"; readonly titleKey: UiKey; readonly bodyKey: UiKey; readonly retry: boolean }
+  >
+> = {
+  permission: { tone: "error", titleKey: "voice.permission.title", bodyKey: "voice.permission.body", retry: true },
+  "no-speech": { tone: "warning", titleKey: "voice.noSpeech.title", bodyKey: "voice.noSpeech.body", retry: true },
+  microphone: { tone: "error", titleKey: "voice.microphone.title", bodyKey: "voice.microphone.body", retry: true },
+  network: { tone: "warning", titleKey: "voice.network.title", bodyKey: "voice.network.body", retry: true },
+  language: { tone: "warning", titleKey: "voice.language.title", bodyKey: "voice.language.body", retry: false },
+  service: { tone: "error", titleKey: "voice.service.title", bodyKey: "voice.service.body", retry: true },
+  "soniox-key": { tone: "warning", titleKey: "voice.sonioxKey.title", bodyKey: "voice.sonioxKey.body", retry: false },
+  device: { tone: "warning", titleKey: "voice.device.title", bodyKey: "voice.device.body", retry: false },
+  "mic-system": { tone: "error", titleKey: "voice.micSystem.title", bodyKey: "voice.micSystem.body", retry: true },
+  "speech-system": {
+    tone: "error",
+    titleKey: "voice.speechSystem.title",
+    bodyKey: "voice.speechSystem.body",
+    retry: true,
+  },
+  "device-mac": { tone: "warning", titleKey: "voice.deviceMac.title", bodyKey: "voice.deviceMac.body", retry: true },
+  "dictation-mac": {
+    tone: "error",
+    titleKey: "voice.dictationMac.title",
+    bodyKey: "voice.dictationMac.body",
+    retry: true,
+  },
+  "mic-windows": { tone: "error", titleKey: "voice.micWindows.title", bodyKey: "voice.micWindows.body", retry: true },
+  "device-windows": {
+    tone: "warning",
+    titleKey: "voice.deviceWindows.title",
+    bodyKey: "voice.deviceWindows.body",
+    retry: false,
+  },
+};
+
+export function voiceErrorCopy(reason: VoiceError, locale?: Locale): VoiceErrorCopy {
+  const entry = VOICE_ERROR_KEYS[reason];
+  return {
+    tone: entry.tone,
+    title: (language) => uiT(entry.titleKey, { language }, locale),
+    body: (language) => uiT(entry.bodyKey, { language }, locale),
+    retry: entry.retry,
+  };
+}
+
 /** Every failure says that nothing was typed, or what to change before trying again. */
-export const VOICE_ERROR_COPY: Readonly<Record<VoiceError, ErrorCopy>> = {
+export const VOICE_ERROR_COPY: Readonly<Record<VoiceError, VoiceErrorCopy>> = {
   permission: {
     tone: "error",
     title: () => "Microphone access is off",

@@ -1,3 +1,4 @@
+import { useSettingsExtraT } from "../i18n/catalogs/settings-extra.ts";
 import { base64urlDecode } from "@doriface/crypto";
 import type { HcConnection } from "@doriface/client";
 import { Button, Dialog, Notice } from "@doriface/ui";
@@ -18,6 +19,7 @@ import { BrowserMemberList, RevokeCommand } from "./browser-members.tsx";
 import { useNow } from "../workspace/use-now.ts";
 
 export function RemovedMembership() {
+  const st = useSettingsExtraT();
   const { replacedAt } = useBrowserMembership();
   const [error, setError] = useState<string>();
   const again = async (): Promise<void> => {
@@ -32,28 +34,31 @@ export function RemovedMembership() {
     <div className="flex flex-col gap-4 p-6">
       <Notice
         title={
-          replacedAt === undefined ? "This browser was removed from the mesh" : "This device was replaced by a restore"
+          replacedAt === undefined
+            ? st("membership-device.this-browser-was-removed-from-the-mesh")
+            : st("membership-device.this-device-was-replaced-by-a-restore")
         }
       >
         {replacedAt === undefined ? null : (
           <p>
-            Readmitted at{" "}
+            {st("membership-device.readmitted-at")}{" "}
             <time dateTime={new Date(replacedAt).toISOString()}>{new Date(replacedAt).toLocaleString()}</time>.
           </p>
         )}
-        Join again with an invite to make a new browser identity.
+        {st("membership-device.join-again-with-an-invite-to-make")}
       </Notice>
       {error === undefined ? null : (
-        <Notice tone="error" title="Could not clear this identity">
+        <Notice tone="error" title={st("membership-device.could-not-clear-this-identity")}>
           {error}
         </Notice>
       )}
-      <Button onClick={() => void again()}>Join again</Button>
+      <Button onClick={() => void again()}>{st("membership-device.join-again")}</Button>
     </div>
   );
 }
 
 export function LeaveMeshDialog({ open, close }: { readonly open: boolean; readonly close: () => void }) {
+  const st = useSettingsExtraT();
   const mesh = useBrowserMembership();
   const othersStay = useHeldMeshes().length > 1;
   const [failure, setFailure] = useState<string>();
@@ -78,29 +83,29 @@ export function LeaveMeshDialog({ open, close }: { readonly open: boolean; reado
       onOpenChange={(next) => {
         if (!next) close();
       }}
-      title="Leave this mesh"
-      description="Remove this browser's membership and delete its keys from this device."
+      title={st("membership-device.leave-this-mesh")}
+      description={st("membership-device.remove-this-browser-s-membership-and-delete")}
       actions={
         <>
           <Button variant="ghost" onClick={close}>
-            Cancel
+            {st("membership-device.cancel")}
           </Button>
           <Button loading={busy} onClick={() => void leave(false)}>
-            Leave this mesh
+            {st("membership-device.leave-this-mesh")}
           </Button>
         </>
       }
     >
       {failure === undefined ? null : (
         <div className="flex flex-col gap-3">
-          <Notice title="Could not reach the mesh" tone="warning">
+          <Notice title={st("membership-device.could-not-reach-the-mesh")} tone="warning">
             {failure}
           </Notice>
           <p className="text-prose text-muted-foreground">
-            The mesh still lists this browser until a member removes it.
+            {st("membership-device.the-mesh-still-lists-this-browser-until")}
           </p>
           <RevokeCommand name={mesh.self?.name ?? "browser"} />
-          <Button onClick={() => void leave(true)}>Forget this mesh here</Button>
+          <Button onClick={() => void leave(true)}>{st("membership-device.forget-this-mesh-here")}</Button>
         </div>
       )}
     </Dialog>

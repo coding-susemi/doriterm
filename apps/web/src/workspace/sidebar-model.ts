@@ -1,5 +1,6 @@
 import type { Agent, AgentStatus, AvatarColor, Space } from "@doriface/ui";
 import { AVATAR_COLORS, STATUS_ORDER, statusRank } from "@doriface/ui";
+import { workspaceT } from "../i18n/catalogs/workspace.ts";
 import type { AgentPlaces } from "./agent-places.ts";
 import { isAgentSession } from "./agent-kind.ts";
 import { agentTree, foldRows, withShape } from "./agent-tree.ts";
@@ -37,11 +38,39 @@ export interface AgentGroup {
 }
 
 const STATUS_GROUPS = [
-  { key: "blocked", title: "Needs you", tone: "text-status-blocked-text" },
-  { key: "done", title: "Done", tone: "text-status-done-text" },
-  { key: "working", title: "Working", tone: "text-status-working-text" },
-  { key: "idle", title: "Idle" },
-  { key: "offline", title: "Offline" },
+  {
+    key: "blocked",
+    get title() {
+      return workspaceT("phoneAgentSections.agentFilterNeedsAttention");
+    },
+    tone: "text-status-blocked-text",
+  },
+  {
+    key: "done",
+    get title() {
+      return workspaceT("connectDeviceDialog.done");
+    },
+    tone: "text-status-done-text",
+  },
+  {
+    key: "working",
+    get title() {
+      return workspaceT("phoneAgentSections.agentFilterWorking");
+    },
+    tone: "text-status-working-text",
+  },
+  {
+    key: "idle",
+    get title() {
+      return workspaceT("sidebarModel.statusIdle");
+    },
+  },
+  {
+    key: "offline",
+    get title() {
+      return workspaceT("phoneTerminalLine.terminalOffline");
+    },
+  },
 ] as const;
 
 /** A top-level row with the sub-agents drawn under it: what a group lists, sorts and counts as one. */
@@ -152,7 +181,9 @@ export function agentGroups(
   const pinned = all.filter((branch) => branch.pinned);
   const rest = all.filter((branch) => !branch.pinned);
   const head: AgentGroup[] =
-    pinned.length === 0 ? [] : [{ key: "pinned", title: "Pinned", compactBlocked: false, ...listed(pinned) }];
+    pinned.length === 0
+      ? []
+      : [{ key: "pinned", title: workspaceT("sidebarModel.statusPinned"), compactBlocked: false, ...listed(pinned) }];
   if (sort === "status") {
     return [
       ...head,

@@ -11,6 +11,7 @@ import { expandHome, underFolder } from "./files-path.ts";
 import { placeKey, viewerOpenProps } from "./files-state.ts";
 import { readHome } from "./read-folder.ts";
 import { useFileTree } from "./use-file-tree.ts";
+import { usePanelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 const EMPTY_HOMES: readonly string[] = [];
 
@@ -72,6 +73,7 @@ export function FilesTreeBody({
   onNavigateFolder,
   openPanel,
 }: FilesTreeBodyProps) {
+  const t = usePanelsRuntimeT();
   const on = state.on === undefined || state.on === "" ? null : state.on;
   const folder = state.folder;
   const tree = useFileTree(connection, folder, on, state.expanded ?? [], homes);
@@ -123,7 +125,7 @@ export function FilesTreeBody({
           data-slot="files-needs-core"
           className="shrink-0 border-t border-border px-3 py-2 text-xs text-muted-foreground"
         >
-          Live updates need a newer core. Files refreshes when this window is focused.
+          {t("files-tree-body.live-updates-need-a-newer-core-files-refreshes")}
         </p>
       )}
     </>

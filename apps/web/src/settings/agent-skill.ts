@@ -1,3 +1,4 @@
+import { settingsExtraT } from "../i18n/catalogs/settings-extra.ts";
 import type { HcConnection } from "@doriface/client";
 import {
   HcRpcError,
@@ -26,32 +27,55 @@ const versioned = (word: string, version: string | undefined): string =>
 
 /** How a person knows each skill: `doriterm` is the agent skill, `doriterm-ultimate` the SDK skill. */
 export const skillLabel = (name: string): string =>
-  name === "doriterm" ? "Agent skill" : name === "doriterm-ultimate" ? "SDK skill" : `${name} skill`;
+  name === "doriterm"
+    ? settingsExtraT("agent-skill.agent-skill")
+    : name === "doriterm-ultimate"
+      ? settingsExtraT("agent-skill.sdk-skill")
+      : settingsExtraT("agent-skill.skill", { name: name });
 
 /** One skill's line and the action it asks for; a copy changed by hand is named, since no update will touch it. */
 function oneLine({ name, bundled, dirs }: NamedSkillStatus): { readonly text: string; readonly action: Action } | null {
   const label = skillLabel(name);
   if (bundled === null)
-    return name === "doriterm" ? { text: "This host build has no agent skill", action: null } : null;
+    return name === "doriterm"
+      ? { text: settingsExtraT("agent-skill.this-host-build-has-no-agent-skill"), action: null }
+      : null;
   const edited = dirs.filter((dir) => dir.kept === "edited").map((dir) => dir.dir);
   const unmanaged = dirs.filter((dir) => dir.state === "foreign" && dir.kept !== "edited").map((dir) => dir.dir);
-  const note = [
-    edited.length === 0 ? "" : `; changed by you in ${edited.join(", ")}, so not updated`,
-    unmanaged.length === 0 ? "" : `; not installed by Doriterm in ${unmanaged.join(", ")}, so left alone`,
-  ].join("");
+  const unmanagedNote =
+    unmanaged.length === 0
+      ? ""
+      : settingsExtraT("agent-skill.not-installed-by-doriterm-in-so-left", { value1: unmanaged.join(", ") });
+  const editedNote =
+    edited.length === 0
+      ? ""
+      : settingsExtraT("agent-skill.changed-by-you-in-so-not-updated", { value1: edited.join(", ") });
+  const note = editedNote + unmanagedNote;
   const outdated = dirs.find((dir) => dir.state === "outdated");
   if (outdated !== undefined)
     return {
-      text: `${label} outdated${outdated.version === undefined ? "" : ` (v${outdated.version})`}${note}`,
+      text: settingsExtraT("agent-skill.outdated", {
+        label: label,
+        value2: outdated.version === undefined ? "" : ` (v${outdated.version})`,
+        note: note,
+      }),
       action: "update",
     };
-  if (dirs.some((dir) => dir.state === "missing")) return { text: `${label} not installed${note}`, action: "install" };
+  if (dirs.some((dir) => dir.state === "missing"))
+    return { text: settingsExtraT("agent-skill.not-installed", { label: label, note: note }), action: "install" };
   const installed = dirs.find((dir) => dir.state === "installed");
   if (installed !== undefined)
-    return { text: `${versioned(`${label} installed`, installed.version)}${note}`, action: null };
+    return {
+      text: `${versioned(settingsExtraT("agent-skill.installed", { label: label }), installed.version)}${note}`,
+      action: null,
+    };
   if (edited.length > 0)
-    return { text: `${label} changed by you, so not updated${note.replace(/^; changed[^;]*/, "")}`, action: null };
-  if (dirs.length > 0) return { text: `${label} not managed by Doriterm`, action: null };
+    return {
+      text: settingsExtraT("agent-skill.changed-by-you-so-not-updated", { label: label, value2: unmanagedNote }),
+      action: null,
+    };
+  if (dirs.length > 0)
+    return { text: settingsExtraT("agent-skill.not-managed-by-doriterm", { label: label }), action: null };
   return null;
 }
 
@@ -62,7 +86,7 @@ function oneLine({ name, bundled, dirs }: NamedSkillStatus): { readonly text: st
  */
 export function skillLine(skill: SkillStatus | undefined): SkillLine | null {
   if (skill === undefined)
-    return { lines: ["Agent skill not reported (its host is older than the skill)"], action: null };
+    return { lines: [settingsExtraT("agent-skill.agent-skill-not-reported-its-host-is")], action: null };
   const each = skillsOf(skill).flatMap((named) => oneLine(named) ?? []);
   if (each.length === 0) return null;
   const action: Action = each.some((line) => line.action === "update")
@@ -160,7 +184,7 @@ export function requestSkill(
       link.onDoc((on, name) => (on === (machine ?? null) && name === SKILL_REQUEST_DOC ? void check() : undefined)),
       link.onGap(() => void check()),
     ];
-    const timer = setTimeout(() => fail("The host did not answer. Try again."), timeoutMs);
+    const timer = setTimeout(() => fail(settingsExtraT("agent-skill.the-host-did-not-answer-try-again")), timeoutMs);
     writeRequest(link, machine, request).then(() => {
       written = true;
       return check();

@@ -7,6 +7,7 @@ export interface LocalHostEndpoint {
   readonly token: string;
 }
 import type { KeyholderRequest } from "@doriface/vault";
+import { panelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 /** Why this computer's host did not start; `details` is its raw output, shown only on request. */
 export interface HostStartFailure {
@@ -96,7 +97,9 @@ export function directForwardBridge(scope: object = globalThis): DirectForwardBr
       const url = field("url");
       if (typeof url === "string") return { url };
       const refused = field("refused");
-      return { refused: typeof refused === "string" ? refused : "the shell returned no forward" };
+      return {
+        refused: typeof refused === "string" ? refused : panelsRuntimeT("bridge.the-shell-returned-no-forward"),
+      };
     },
     cancel: async (url) => (await cancel(url)) === true,
   };
@@ -256,7 +259,7 @@ export function desktopBridge(scope: object = globalThis): DesktopBridge | null 
       const answer: unknown = await Reflect.apply(start, bridge, []);
       const failure = failureOf(answer);
       if (failure !== undefined) throw new HostStartError(failure);
-      if (!isEndpoint(answer)) throw new Error("the desktop app returned no local host address");
+      if (!isEndpoint(answer)) throw new Error(panelsRuntimeT("bridge.the-desktop-app-returned-no-local-host-address"));
       return answer;
     },
   };
@@ -284,7 +287,7 @@ export function desktopHcInstaller(
       typeof installed === "object" && installed !== null ? Reflect.get(installed, "version") : undefined;
     const message: unknown = typeof failed === "object" && failed !== null ? Reflect.get(failed, "message") : undefined;
     if (typeof version === "string") return { version };
-    return { error: typeof message === "string" ? message : "the desktop app gave no answer" };
+    return { error: typeof message === "string" ? message : panelsRuntimeT("bridge.the-desktop-app-gave-no-answer") };
   };
 }
 

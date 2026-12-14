@@ -1,5 +1,6 @@
 import { ShowGate, type ShowTiming } from "@doriface/ui";
 import { useSyncExternalStore } from "react";
+import { usePanelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 /** A networked terminal's grid held through a move shows the veil after 120 ms, so a quick nudge never flashes it. */
 export const VEIL_TIMING: ShowTiming = { delayMs: 120, minMs: 0 };
@@ -33,6 +34,7 @@ export class ResizeVeilState {
  * (motion-arrive with opacity only, which reduced motion keeps) and is gone the moment the hold settles.
  */
 export function ResizeVeil({ veil }: { readonly veil: ResizeVeilState }) {
+  const t = usePanelsRuntimeT();
   const shown = useSyncExternalStore(veil.subscribe, veil.shown);
   if (!shown) return null;
   return (
@@ -41,7 +43,7 @@ export function ResizeVeil({ veil }: { readonly veil: ResizeVeilState }) {
       data-slot="terminal-resize-veil"
       className="motion-arrive pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-term-bg/40 [--arrive-duration:var(--duration-micro)] [--arrive-from:none]"
     >
-      <span className="rounded-md bg-term-bg px-2 py-0.5 text-xs text-term-fg">Resizing…</span>
+      <span className="rounded-md bg-term-bg px-2 py-0.5 text-xs text-term-fg">{t("resize-veil.resizing")}</span>
     </div>
   );
 }

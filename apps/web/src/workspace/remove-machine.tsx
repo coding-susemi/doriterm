@@ -1,6 +1,7 @@
 import type { MachineView } from "@doriface/protocol";
 import { Button, type ButtonProps, Dialog, Notice } from "@doriface/ui";
 import { useState } from "react";
+import { useWorkspaceT } from "../i18n/catalogs/workspace.ts";
 import { meshLineHostId } from "../mesh/groups.ts";
 
 /**
@@ -23,6 +24,7 @@ export interface RemoveMachineDialogProps {
 
 /** The one confirmation: what leaves and what keeps running. A refusal stays in the question, with hc's reason. */
 export function RemoveMachineDialog({ name, onClose, onRemove }: RemoveMachineDialogProps) {
+  const tWorkspace = useWorkspaceT();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [asked, setAsked] = useState<string | null>(name);
@@ -47,21 +49,21 @@ export function RemoveMachineDialog({ name, onClose, onRemove }: RemoveMachineDi
         // A remove on its way cannot be taken back: the question stays until hc answers.
         if (!open && !busy) onClose();
       }}
-      title={`Remove ${name}?`}
-      description="Its spaces leave this list; anything running there keeps running."
+      title={tWorkspace("removeMachine.confirmRemoveDevice", { name })}
+      description={tWorkspace("removeMachine.removeDeviceDescription")}
       actions={
         <>
           <Button variant="ghost" onClick={onClose} disabled={busy}>
-            Cancel
+            {tWorkspace("closeTabDialog.cancel")}
           </Button>
           <Button variant="destructive" loading={busy} onClick={submit}>
-            Remove
+            {tWorkspace("removeMachine.remove")}
           </Button>
         </>
       }
     >
       {error === null ? undefined : (
-        <Notice tone="error" title={`${name} was not removed`}>
+        <Notice tone="error" title={tWorkspace("removeMachine.removeDeviceFailed", { name })}>
           {error}
         </Notice>
       )}
@@ -79,6 +81,7 @@ export interface RemoveMachineButtonProps extends Pick<ButtonProps, "size" | "cl
  * Remove… and keeps the name in its accessible name: a long name would push it past a phone's width (#2456).
  */
 export function RemoveMachineButton({ name, onRemove, size, className }: RemoveMachineButtonProps) {
+  const tWorkspace = useWorkspaceT();
   const [asking, setAsking] = useState(false);
   return (
     <>
@@ -89,7 +92,7 @@ export function RemoveMachineButton({ name, onRemove, size, className }: RemoveM
         {...(size === undefined ? {} : { size })}
         {...(className === undefined ? {} : { className })}
       >
-        Remove…
+        {tWorkspace("removeMachine.openRemoveDeviceDialog")}
       </Button>
       <RemoveMachineDialog name={asking ? name : null} onClose={() => setAsking(false)} onRemove={onRemove} />
     </>

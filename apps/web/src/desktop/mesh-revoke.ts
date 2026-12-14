@@ -1,4 +1,5 @@
 import { bridgeMethod } from "./bridge.ts";
+import { panelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 /** One machine or browser a revoke names, mirrored from apps/desktop/src/shared/mesh-revoke.ts. */
 export interface RevokeRef {
@@ -24,8 +25,8 @@ const refsOf = (value: unknown): readonly RevokeRef[] | undefined => {
 };
 
 const REFUSED: Readonly<Record<string, string>> = {
-  gesture: "Click Disconnect again.",
-  invalid: "This machine cannot be disconnected from here.",
+  gesture: panelsRuntimeT("mesh-revoke.click-disconnect-again"),
+  invalid: panelsRuntimeT("mesh-revoke.this-machine-cannot-be-disconnected-from-here"),
 };
 
 /** The shell's answer, read as an untrusted boundary. */
@@ -40,7 +41,9 @@ export function revokeAnswerOf(value: unknown): RevokeAnswer {
   const refused = field("refused");
   const reason = field("reason");
   if (typeof refused === "string" && REFUSED[refused] !== undefined) return { refused: REFUSED[refused] };
-  return { refused: typeof reason === "string" ? reason : "The desktop app returned no answer." };
+  return {
+    refused: typeof reason === "string" ? reason : panelsRuntimeT("mesh-revoke.the-desktop-app-returned-no-answer"),
+  };
 }
 
 /**

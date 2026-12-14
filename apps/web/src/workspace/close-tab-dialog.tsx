@@ -2,6 +2,7 @@ import type { HcConnection } from "@doriface/client";
 import type { MachineView, Terminal } from "@doriface/protocol";
 import { Button, Dialog, useToastManager } from "@doriface/ui";
 import { useEffect, useRef, useState } from "react";
+import { useWorkspaceT, workspaceT } from "../i18n/catalogs/workspace.ts";
 import { useTerminalConfig } from "../ghostty/config-store.ts";
 import { single } from "../ghostty/config.ts";
 import { terminalInput } from "./focus-targets.ts";
@@ -29,8 +30,6 @@ export interface CloseTabDialogProps {
   readonly onKept: (address: string) => void;
 }
 
-const counted = (count: number, word: string): string => `${count} ${word}${count === 1 ? "" : "s"}`;
-
 /**
  * Why the Ends that failed did not, and where the sessions they kept are shown again: the tab is gone as they fail, so
  * they run with no tab to show them until they are adopted again, a few seconds after End takes its mark off them
@@ -40,12 +39,12 @@ function endsFailed(failed: number, cause: unknown): { readonly title: string; r
   const why = (cause instanceof Error ? cause.message : String(cause)).replace(/\.$/, "");
   return failed === 1
     ? {
-        title: "The session did not end",
-        description: `${why}. It keeps running outside any tab, and opens as a tab again within a few seconds.`,
+        title: workspaceT("closeTabDialog.sessionEndFailed"),
+        description: workspaceT("closeTabDialog.sessionEndFailedDetails", { reason: why }),
       }
     : {
-        title: `${failed} sessions did not end`,
-        description: `${why}. They keep running outside any tab, and open as tabs again within a few seconds.`,
+        title: workspaceT("closeTabDialog.multipleSessionsEndFailed", { failed }),
+        description: workspaceT("closeTabDialog.multipleSessionsEndFailedDetails", { reason: why }),
       };
 }
 
@@ -68,6 +67,7 @@ export function CloseTabDialog({
   onDone,
   onKept,
 }: CloseTabDialogProps) {
+  const tWorkspace = useWorkspaceT();
   const toasts = useToastManager();
   // Asked with focus on the page body (a terminal whose renderer had not started yet), or from an element gone by now,
   // the question gives focus to the focused pane's terminal, as the session's own question does.
@@ -76,10 +76,7 @@ export function CloseTabDialog({
     opener instanceof HTMLElement && opener !== document.body && opener.isConnected ? true : (terminalInput() ?? true);
   const shown = new Set(endedWith(tab));
   const lent = tab.panes.filter((pane) => borrowed(tab, pane)).length;
-  const kept =
-    lent === 0
-      ? ""
-      : ` ${lent === 1 ? "The terminal" : "Terminals"} of another machine ${lent === 1 ? "keeps" : "keep"} running there.`;
+  const kept = lent === 0 ? "" : lent === 1 ? tWorkspace("closeTab.borrowedOne") : tWorkspace("closeTab.borrowedMany");
   const live = useShown(
     terminals.filter((terminal) => shown.has(terminal.address) && terminal.state === "live"),
     titleAndProgram,
@@ -134,21 +131,34 @@ export function CloseTabDialog({
         if (!open) onDone();
       }}
       finalFocus={backTo}
-      title={space !== undefined ? "Close space?" : tabs > 1 ? `Close ${tabs} tabs?` : "Close this tab?"}
+      title={
+        space !== undefined
+          ? tWorkspace("closeTabDialog.confirmCloseWorkspace")
+          : tabs > 1
+            ? tWorkspace("closeTabDialog.confirmCloseMultipleTabs", { tabs })
+            : tWorkspace("closeTabDialog.confirmCloseCurrentTab")
+      }
       description={
         space !== undefined
-          ? `${space.name} \u2014 ${counted(1, "tab")}, ${counted(shown.size, "terminal")}`
+          ? tWorkspace("spaceClose.counts", {
+              name: space.name,
+              tabs: tWorkspace("count.tabOne", { count: 1 }),
+              terminals:
+                shown.size === 1
+                  ? tWorkspace("count.terminalOne", { count: shown.size })
+                  : tWorkspace("count.terminalMany", { count: shown.size }),
+            })
           : count === 1
-            ? `The running program will end.${kept}`
-            : `Its ${count} sessions will end.${kept}`
+            ? tWorkspace("closeTabDialog.runningProgramWillEnd", { kept })
+            : tWorkspace("closeTabDialog.sessionsWillEnd", { count, kept })
       }
       actions={
         <>
           <Button variant="ghost" onClick={onDone}>
-            Cancel
+            {tWorkspace("closeTabDialog.cancel")}
           </Button>
           <Button variant="destructive" onClick={end}>
-            Close
+            {tWorkspace("closeTabDialog.close")}
           </Button>
         </>
       }

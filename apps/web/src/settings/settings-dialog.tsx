@@ -1,6 +1,7 @@
 import { cn, MOTION, useSurfaceRef } from "@doriface/ui";
 import { useRouter } from "@tanstack/react-router";
 import { createContext, use, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
+import { useWebT } from "../i18n/index.ts";
 import { useEdgeSwipeBack } from "../workspace/edge-swipe-back.ts";
 import { useLeaveMotion } from "../workspace/leave-motion.ts";
 import { useOverlayTransition } from "../transitions/overlay.ts";
@@ -43,6 +44,7 @@ function useSettingsLeft(): () => boolean {
  * trailing edge as any phone screen is, and slid off again as Back slides one (DESIGN.md 6, Settings).
  */
 export function SettingsSheet({ children, arrived }: { readonly children: ReactNode; readonly arrived?: boolean }) {
+  const t = useWebT();
   const sheet = useRef<HTMLDivElement>(null);
   const surface = useSurfaceRef("route-edge", sheet);
   useEdgeSwipeBack(sheet, useSettingsClose());
@@ -65,7 +67,7 @@ export function SettingsSheet({ children, arrived }: { readonly children: ReactN
       data-arrived={arrived || undefined}
       role="dialog"
       aria-modal="true"
-      aria-label="Settings"
+      aria-label={t("settings.title")}
       data-settings-sheet
       className="motion-arrive fixed inset-0 bg-background motion-push"
     >
@@ -80,6 +82,7 @@ export function SettingsSheet({ children, arrived }: { readonly children: ReactN
  * backdrop closes it, as Escape does. Focus moves into the dialog when it opens.
  */
 export function SettingsDialog({ children, arrived }: { readonly children: ReactNode; readonly arrived?: boolean }) {
+  const t = useWebT();
   const close = useSettingsClose();
   const { panel, surface, scrim } = useOverlayTransition("settings", useSettingsLeft());
   useLayoutEffect(() => {
@@ -109,7 +112,7 @@ export function SettingsDialog({ children, arrived }: { readonly children: React
         data-arrived={arrived || undefined}
         role="dialog"
         aria-modal="true"
-        aria-label="Settings"
+        aria-label={t("settings.title")}
         tabIndex={-1}
         data-settings-dialog
         className={cn(

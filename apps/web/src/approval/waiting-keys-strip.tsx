@@ -1,8 +1,8 @@
 import type { HcConnection } from "@doriface/client";
-import { WaitingKeysCard } from "@doriface/ui";
+import { WaitingKeysCard, useLocale } from "@doriface/ui";
 import { useState, useSyncExternalStore } from "react";
 import { mirroredScreen, onMirroredScreen } from "../terminal/mirrored-screens.ts";
-import { latestPress, promptLine, WAITING_KEYS } from "./waiting-keys.ts";
+import { latestPress, promptLine, waitingKeys } from "./waiting-keys.ts";
 
 const nothing = () => () => undefined;
 
@@ -24,6 +24,7 @@ function usePromptLine(address: string): string | undefined {
  * can be tapped again.
  */
 export function WaitingKeysStrip({ connection, address }: { connection: HcConnection; address: string }) {
+  const locale = useLocale();
   const [failed, setFailed] = useState(false);
   const [pressed, setPressed] = useState<string | undefined>(undefined);
   const [send] = useState(() => latestPress(setFailed));
@@ -40,7 +41,7 @@ export function WaitingKeysStrip({ connection, address }: { connection: HcConnec
     <WaitingKeysCard
       data-waiting-keys={address}
       prompt={prompt}
-      keys={WAITING_KEYS}
+      keys={waitingKeys(locale)}
       pressed={pressed}
       failed={failed}
       onPress={press}

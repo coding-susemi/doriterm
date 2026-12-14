@@ -2,6 +2,7 @@ import type { EventFeed, HcConnection } from "@doriface/client";
 import { DEFAULT_PAIRING_WEB_ORIGIN } from "@doriface/crypto";
 import { HcRpcError, MESH_OFFER_DOC, parseMeshOfferDoc } from "@doriface/protocol";
 import { useEffect, useRef, useState } from "react";
+import { workspaceT } from "../i18n/catalogs/workspace.ts";
 
 /** get.doriterm.com answers curl with the stable channel's install.sh, and GitHub's when it is not mirrored (#1969). */
 export const INSTALL_SCRIPT_URL = "https://get.doriterm.com";
@@ -144,8 +145,7 @@ export function useJoinOffer(connection: HcConnection, open: boolean, client = f
       if (answered) return;
       settle({
         phase: "failed",
-        reason:
-          "This host did not answer. It may be older than this app: update doriface-host, or use the steps below.",
+        reason: workspaceT("joinCommand.joinHostNoResponse"),
       });
     }, OFFER_ANSWER_MS);
     let failures = 0;

@@ -1,3 +1,4 @@
+import type { SettingsExtraKey } from "../i18n/catalogs/settings-extra.ts";
 import { LIVE, unsupported, type KeyDef } from "./schema.ts";
 
 const color = (cellColors: boolean) => ({ type: "color", cellColors }) as const;
@@ -50,6 +51,55 @@ export const CURSOR_KEYS: readonly KeyDef[] = [
     support: LIVE,
   },
 ];
+
+export const CURSOR_COLOR_COPY = {
+  "cursor-style": {
+    description: "ghostty.cursor-style.description",
+  },
+  "cursor-style-blink": {
+    description: "ghostty.cursor-style-blink.description",
+  },
+  "cursor-color": {
+    description: "ghostty.cursor-color.description",
+  },
+  "cursor-text": {
+    description: "ghostty.cursor-text.description",
+  },
+  "cursor-opacity": {
+    description: "ghostty.cursor-opacity.description",
+  },
+  theme: {
+    description: "ghostty.theme.description",
+  },
+  background: {
+    description: "ghostty.background.description",
+  },
+  foreground: {
+    description: "ghostty.foreground.description",
+  },
+  palette: {
+    description: "ghostty.palette.description",
+  },
+  "selection-background": {
+    description: "ghostty.selection-background.description",
+  },
+  "selection-foreground": {
+    description: "ghostty.selection-foreground.description",
+  },
+  "minimum-contrast": {
+    description: "ghostty.minimum-contrast.description",
+    reason: "ghostty.minimum-contrast.reason",
+  },
+  "bold-is-bright": {
+    description: "ghostty.bold-is-bright.description",
+    reason: "ghostty.bold-is-bright.reason",
+  },
+  "background-opacity": {
+    description: "ghostty.background-opacity.description",
+  },
+} as const satisfies Readonly<
+  Record<string, Readonly<Partial<Record<"label" | "description" | "reason", SettingsExtraKey>>>>
+>;
 
 export const COLOR_KEYS: readonly KeyDef[] = [
   {

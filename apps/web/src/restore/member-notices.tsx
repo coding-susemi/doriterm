@@ -8,6 +8,7 @@ import { inViewSlot, membershipBundle, useBrowserMembership } from "../mesh/memb
 import { deviceStore } from "../storage/idb.ts";
 import type { RestoreHolder } from "./blobs.ts";
 import { restoreOwner } from "./transport.ts";
+import { usePanelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 interface Prompt {
   /** The mesh and slot the request was read for: it is answered only while they are still in view. */
@@ -19,6 +20,7 @@ interface Prompt {
 }
 
 export function RestoreMemberNotices() {
+  const t = usePanelsRuntimeT();
   const mesh = useBrowserMembership();
   const slot = inViewSlot();
   const [prompt, setPrompt] = useState<Prompt>();
@@ -81,12 +83,12 @@ export function RestoreMemberNotices() {
         ? { by: self, sig: base64urlEncode(await identity.card.sign(readmitApprovalMessage(mesh.mesh, proof))) }
         : null;
       if ((await restoreOwner(relayUrl, holder, identity, { t: "answer", proof, approval })) !== true)
-        throw new Error("The machine no longer has this restore request.");
+        throw new Error(t("member-notices.the-machine-no-longer-has-this-restore-request"));
       setIgnored(proof.newSig);
       setPrompt(undefined);
       setCode("");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "The machine did not accept the answer.");
+      setError(cause instanceof Error ? cause.message : t("member-notices.the-machine-did-not-accept-the-answer"));
     } finally {
       setBusy(false);
     }
@@ -94,19 +96,19 @@ export function RestoreMemberNotices() {
   return (
     <>
       {readmission === undefined ? null : (
-        <Notice title={`${readmission.name} was restored on a new device`}>
-          Readmitted at{" "}
+        <Notice title={t("member-notices.name-was-restored-on-a-new-device", { name: readmission.name })}>
+          {t("member-notices.readmitted-at")}{" "}
           <time dateTime={new Date(readmission.at).toISOString()}>{new Date(readmission.at).toLocaleString()}</time>.
           <Button variant="ghost" onClick={() => dismiss(new Set([...dismissed, readmission.newSig]))}>
-            Dismiss
+            {t("member-notices.dismiss")}
           </Button>
         </Notice>
       )}
       {current === undefined ? null : (
-        <Notice title={`Allow ${current.proof.name} to restore on a new device?`}>
-          <p>Ask for the code shown on the new device to confirm that this is the request you expect.</p>
+        <Notice title={t("member-notices.allow-name-to-restore-on-a-new-device", { name: current.proof.name })}>
+          <p>{t("member-notices.ask-for-the-code-shown-on-the-new")}</p>
           <label>
-            Restore comparison code
+            {t("member-notices.restore-comparison-code")}
             <input
               className="ml-2 rounded border p-1"
               inputMode="numeric"
@@ -117,10 +119,10 @@ export function RestoreMemberNotices() {
           </label>
           <div className="flex gap-2">
             <Button disabled={busy || code !== readmitCode(mesh.mesh, current.proof)} onClick={() => void answer(true)}>
-              Allow restore
+              {t("member-notices.allow-restore")}
             </Button>
             <Button variant="secondary" disabled={busy} onClick={() => void answer(false)}>
-              Deny restore
+              {t("member-notices.deny-restore")}
             </Button>
           </div>
           {error === undefined ? null : <p role="status">{error}</p>}

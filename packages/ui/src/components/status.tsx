@@ -1,4 +1,6 @@
+import type { Locale } from "@doriface/i18n";
 import { cn } from "../lib/cn.ts";
+import { uiT, useLocale, useUiT, type UiKey } from "../lib/i18n.ts";
 import { Spinner } from "./spinner.tsx";
 
 export type AgentStatus = "working" | "blocked" | "done" | "idle" | "unknown";
@@ -21,6 +23,18 @@ export const STATUS_LABEL: Readonly<Record<AgentStatus, string>> = {
   unknown: "Unknown",
 };
 
+const STATUS_KEYS: Readonly<Record<AgentStatus, UiKey>> = {
+  working: "status.working",
+  blocked: "status.blocked",
+  done: "status.done",
+  idle: "status.idle",
+  unknown: "status.unknown",
+};
+
+export function statusLabel(status: AgentStatus, locale?: Locale): string {
+  return uiT(STATUS_KEYS[status], undefined, locale);
+}
+
 const COLOR: Readonly<Record<AgentStatus, string>> = {
   working: "text-status-working",
   blocked: "text-status-blocked",
@@ -41,7 +55,8 @@ export interface StatusIndicatorProps {
  * done is a filled dot, idle and unknown are a ring.
  */
 export function StatusIndicator({ status, className, decorative = false }: StatusIndicatorProps) {
-  const label = decorative ? undefined : STATUS_LABEL[status];
+  const t = useUiT();
+  const label = decorative ? undefined : t(STATUS_KEYS[status]);
   return (
     <span
       role={label === undefined ? undefined : "img"}
@@ -72,6 +87,7 @@ export interface StatusChipProps {
 
 /** The labelled form: the shape plus its word, used where there is room. */
 export function StatusChip({ status, glyph = true, className }: StatusChipProps) {
+  const locale = useLocale();
   const tint = {
     working: "bg-status-working/15 text-status-working-text",
     blocked: "bg-status-blocked/15 text-status-blocked-text",
@@ -88,7 +104,7 @@ export function StatusChip({ status, glyph = true, className }: StatusChipProps)
       )}
     >
       {glyph ? <StatusIndicator status={status} decorative className="size-3" /> : null}
-      {STATUS_LABEL[status]}
+      {statusLabel(status, locale)}
     </span>
   );
 }

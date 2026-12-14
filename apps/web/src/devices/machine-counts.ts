@@ -1,7 +1,8 @@
+import { DEVICES_KEYS_EN } from "../i18n/catalogs/devices-keys.ts";
 import type { ListedSpace } from "../workspace/model.ts";
 
 /** What a connected machine's row says while none of its counts is known yet: never a number (#3226). */
-export const COUNTING = "Counting…";
+export const COUNTING = DEVICES_KEYS_EN["devices.detail.counting"];
 
 /** What a connected machine's row counts: its spaces, and the live terminals their tabs show. */
 export interface MachineCount {

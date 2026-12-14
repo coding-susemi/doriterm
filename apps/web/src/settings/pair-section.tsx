@@ -1,3 +1,4 @@
+import { useSettingsExtraT } from "../i18n/catalogs/settings-extra.ts";
 import { SettingRow } from "@doriface/ui";
 import { Command } from "../mesh/mesh-rows.tsx";
 import { PairDeviceOffer } from "./pair-device-offer.tsx";
@@ -9,36 +10,42 @@ import { PairDeviceOffer } from "./pair-device-offer.tsx";
  * is looking for (review of #772).
  */
 export function PairSection() {
+  const st = useSettingsExtraT();
   return (
     <div className="flex flex-col">
       <PairDeviceOffer />
       <SettingRow
-        title="Open an invite on your host"
+        title={st("pair-section.open-an-invite-on-your-host")}
         description={
           <>
-            Prints a link, and a QR code to scan, that one other computer or phone can join with. It ends after ten
-            minutes, or once it is used.
-            <Command command="doriface-host mesh pair" label="Copy the command that opens an invite" />
+            {st("pair-section.prints-a-link-and-a-qr-code")}
+            <Command
+              command="doriface-host mesh pair"
+              label={st("pair-section.copy-the-command-that-opens-an-invite")}
+            />
           </>
         }
         control={null}
       />
       <SettingRow
-        title="Join from the other computer"
+        title={st("pair-section.join-from-the-other-computer")}
         description={
           <>
-            Run this there with the link or the code the invite printed.
-            <Command command="doriface-host mesh join <link or code>" label="Copy the command that joins a mesh" />
+            {st("pair-section.run-this-there-with-the-link-or")}
+            <Command
+              command="doriface-host mesh join <link or code>"
+              label={st("pair-section.copy-the-command-that-joins-a-mesh")}
+            />
           </>
         }
         control={null}
       />
       <SettingRow
-        title="A phone that uses one host only"
+        title={st("pair-section.a-phone-that-uses-one-host-only")}
         description={
           <>
-            A phone without a mesh pairs with a single host: the command prints the link the app opens on the phone.
-            <Command command="doriface-host pair" label="Copy the command that pairs a phone with one host" />
+            {st("pair-section.a-phone-without-a-mesh-pairs-with")}
+            <Command command="doriface-host pair" label={st("pair-section.copy-the-command-that-pairs-a-phone")} />
           </>
         }
         control={null}

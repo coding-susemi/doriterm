@@ -1,8 +1,7 @@
+import { useFlowsT } from "../i18n/catalogs/flows.ts";
 import { Notice } from "@doriface/ui";
 import { isIos } from "../device/install.ts";
 import type { StorageMark } from "../storage/storage-mark.ts";
-
-const UNTOUCHED = "Your machines and their terminals are untouched.";
 
 /**
  * What Join a mesh says about an empty launch whose marker was there (#3114, #3159). Each case names its one next step:
@@ -11,6 +10,7 @@ const UNTOUCHED = "Your machines and their terminals are untouched.";
  * data is gone, and a sibling container says nothing here was lost.
  */
 export function StorageMarkNotice({ mark }: { readonly mark: StorageMark }) {
+  const t = useFlowsT();
   switch (mark.kind) {
     case "new":
       return null;
@@ -18,10 +18,9 @@ export function StorageMarkNotice({ mark }: { readonly mark: StorageMark }) {
       if (mark.container === null) {
         return (
           <div data-storage-mark="cleared">
-            <Notice tone="warning" title="This site's storage was cleared">
-              {isIos() ? "iOS removed this site's data" : "The browser removed this site's data"}, and with it the key
-              that joined your mesh, so it starts as a new device. {UNTOUCHED} Open or paste an invite below to join
-              again.
+            <Notice tone="warning" title={t("flows.pair.siteStorageCleared")}>
+              {t(isIos() ? "flows.pair.oldSiteClearedIos" : "flows.pair.oldSiteClearedBrowser")}{" "}
+              {t("flows.pair.machinesUntouched")} {t("flows.pair.rejoinInvite")}
             </Notice>
           </div>
         );
@@ -30,20 +29,25 @@ export function StorageMarkNotice({ mark }: { readonly mark: StorageMark }) {
         <div data-storage-mark="cleared-tab">
           <Notice
             tone="warning"
-            title={isIos() ? "Safari cleared this site's data" : "The browser cleared this site's data"}
+            title={isIos() ? t("flows.pair.safariDataCleared") : t("flows.pair.browserDataCleared")}
           >
-            {isIos()
-              ? "Safari removes a website's data when it goes 7 days without use, and with it the key that joined your mesh. Add Doriterm to the Home Screen (Share, then Add to Home Screen) and join there once: the app keeps its own storage. "
-              : "The browser removed this site's data, and with it the key that joined your mesh. Open or paste an invite below to join again. "}
-            {UNTOUCHED}
+            {isIos() ? t("flows.pair.safariStorageExplanation") : t("flows.pair.browserStorageExplanation")}
+            {t("flows.pair.machinesUntouched")}
           </Notice>
         </div>
       ) : (
         <div data-storage-mark="cleared-app">
-          <Notice tone="warning" title="This device's storage was cleared">
-            {isIos() ? "iOS removed this app's data" : "The browser removed this app's data"}
-            {mark.kept === "kept" ? ", even though it had agreed to keep it," : ""} and with it the key that joined your
-            mesh, so it starts as a new device. {UNTOUCHED} Open or paste an invite below to join again.
+          <Notice tone="warning" title={t("flows.pair.deviceStorageCleared")}>
+            {t(
+              isIos()
+                ? mark.kept === "kept"
+                  ? "flows.pair.iosAppClearedKept"
+                  : "flows.pair.iosAppCleared"
+                : mark.kept === "kept"
+                  ? "flows.pair.browserAppClearedKept"
+                  : "flows.pair.browserAppCleared",
+            )}{" "}
+            {t("flows.pair.machinesUntouched")} {t("flows.pair.rejoinInvite")}
           </Notice>
         </div>
       );
@@ -52,11 +56,9 @@ export function StorageMarkNotice({ mark }: { readonly mark: StorageMark }) {
         <div data-storage-mark={`sibling-${mark.from}`}>
           <Notice
             tone="info"
-            title={mark.from === "tab" ? "This app joins on its own" : "Your Home Screen app is joined"}
+            title={mark.from === "tab" ? t("flows.pair.appJoinsSeparately") : t("flows.pair.homeScreenStillJoined")}
           >
-            {mark.from === "tab"
-              ? "An app on the Home Screen keeps its storage apart from the browser tab it was added from, so the tab's pairing does not carry over; nothing was cleared. Open or paste an invite below to join this app once."
-              : "This browser tab keeps its storage apart from the Doriterm app on your Home Screen, which stays joined. Open Doriterm from the Home Screen instead; nothing was cleared."}
+            {mark.from === "tab" ? t("flows.pair.homeAppSeparateStorage") : t("flows.pair.tabSeparateStorage")}
           </Notice>
         </div>
       );

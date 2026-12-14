@@ -1,4 +1,5 @@
 import { createContext, useContext } from "react";
+import { workspaceT } from "../i18n/catalogs/workspace.ts";
 
 /** Renaming spaces, for the sidebar: ask with the dialog, or check and write a name typed in place. */
 export interface SpaceRenaming {
@@ -14,9 +15,9 @@ export interface SpaceRenaming {
 
 const NOT_PROVIDED: SpaceRenaming = {
   ask: () => undefined,
-  refusal: () => "Spaces cannot be renamed here.",
-  problem: () => "Spaces cannot be renamed here.",
-  rename: () => Promise.reject(new Error("Spaces cannot be renamed here.")),
+  refusal: () => workspaceT("spaceRenameContext.renameSpaceUnavailable"),
+  problem: () => workspaceT("spaceRenameContext.renameSpaceUnavailable"),
+  rename: () => Promise.reject(new Error(workspaceT("spaceRenameContext.renameSpaceUnavailable"))),
 };
 
 export const SpaceRenameContext = createContext<SpaceRenaming>(NOT_PROVIDED);

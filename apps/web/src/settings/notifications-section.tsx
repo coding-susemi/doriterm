@@ -1,3 +1,4 @@
+import { settingsExtraT, useSettingsExtraT } from "../i18n/catalogs/settings-extra.ts";
 import type { HcConnection } from "@doriface/client";
 import { NOTICE_EVENTS, type NoticeEvent, type PushPrefs, type Terminal } from "@doriface/protocol";
 import { Button, Notice, SettingRow, Switch } from "@doriface/ui";
@@ -12,71 +13,93 @@ import { Subgroup, sectionStackClass } from "./settings-layout.tsx";
 
 const NO_TERMINALS: readonly Terminal[] = [];
 
-const EVENT_ROWS: Readonly<Record<NoticeEvent, { readonly title: string; readonly description: string }>> = {
-  input: { title: "An agent asks for input", description: "It stopped to ask you something." },
-  permission: {
-    title: "An agent asks for permission",
-    description: "With Allow and Deny on the notification where this device shows them.",
-  },
-  done: { title: "An agent finishes its turn", description: "It is done and waiting for what comes next." },
-  error: { title: "An agent stops with an error", description: "Its turn ended in an error." },
-};
+function getEventRows(): Readonly<Record<NoticeEvent, { readonly title: string; readonly description: string }>> {
+  return {
+    input: {
+      title: settingsExtraT("notifications-section.an-agent-asks-for-input"),
+      description: settingsExtraT("notifications-section.it-stopped-to-ask-you-something"),
+    },
+    permission: {
+      title: settingsExtraT("notifications-section.an-agent-asks-for-permission"),
+      description: settingsExtraT("notifications-section.with-allow-and-deny-on-the-notification"),
+    },
+    done: {
+      title: settingsExtraT("notifications-section.an-agent-finishes-its-turn"),
+      description: settingsExtraT("notifications-section.it-is-done-and-waiting-for-what"),
+    },
+    error: {
+      title: settingsExtraT("notifications-section.an-agent-stops-with-an-error"),
+      description: settingsExtraT("notifications-section.its-turn-ended-in-an-error"),
+    },
+  };
+}
 
-const UNSUPPORTED: Readonly<Record<Exclude<PushView["support"], "supported">, { title: string; body: string }>> = {
-  "install-first": {
-    title: "Add Doriterm to your Home Screen first",
-    body: "On iPhone and iPad, notifications work in the installed app. In Safari, tap Share, then Add to Home Screen, and turn notifications on from there.",
-  },
-  "desktop-app": {
-    title: "This computer cannot show notifications",
-    body: "Doriterm found no notification service on this system. On Linux, start your desktop's notification daemon, then come back here.",
-  },
-  unsupported: {
-    title: "This browser cannot show notifications from Doriterm",
-    body: "Open Doriterm in a current Chrome, Edge, Firefox or Safari to turn them on.",
-  },
-};
+function getUnsupported(): Readonly<
+  Record<Exclude<PushView["support"], "supported">, { title: string; body: string }>
+> {
+  return {
+    "install-first": {
+      title: settingsExtraT("notifications-section.add-doriterm-to-your-home-screen-first"),
+      body: settingsExtraT("notifications-section.on-iphone-and-ipad-notifications-work-in"),
+    },
+    "desktop-app": {
+      title: settingsExtraT("notifications-section.this-computer-cannot-show-notifications"),
+      body: settingsExtraT("notifications-section.doriterm-found-no-notification-service-on-this"),
+    },
+    unsupported: {
+      title: settingsExtraT("notifications-section.this-browser-cannot-show-notifications-from-doriterm"),
+      body: settingsExtraT("notifications-section.open-doriterm-in-a-current-chrome-edge"),
+    },
+  };
+}
 
 /** Web push or, in the desktop app, its native notifications: one Settings section drives either. */
 type NoticeSettings = Pick<DesktopNotices, "subscribe" | "view" | "load" | "turnOn" | "turnOff" | "setPrefs" | "test">;
 const settings: NoticeSettings = desktopNotices ?? pushSettings;
 const desktop = desktopNotices !== null;
 
-const REMEDY =
-  "Allow Doriterm in your system's notification settings (on macOS: System Settings > Notifications > Doriterm), then check again.";
+function getRemedy() {
+  return settingsExtraT("notifications-section.allow-doriterm-in-your-system-s-notification");
+}
 
 /** The agents in a wanted state as the feed last told, kept live: the trigger announces changes, never a state already held. */
 function waitingText(view: PushView): string {
   if (view.waiting === null) return "";
-  if (view.waiting === 0) return " No agent is waiting right now; you hear about changes from now on.";
-  const agents = view.waiting === 1 ? "1 agent is" : `${view.waiting} agents are`;
-  return ` ${agents} already waiting and will not be announced again; you hear about changes from now on.`;
+  if (view.waiting === 0) return settingsExtraT("notifications-section.no-agent-is-waiting-right-now-you");
+  const agents =
+    view.waiting === 1
+      ? settingsExtraT("notifications-section.1-agent-is")
+      : settingsExtraT("notifications-section.agents-are", { waiting: view.waiting });
+  return settingsExtraT("notifications-section.already-waiting-and-will-not-be-announced", { agents: agents });
 }
 
 function desktopStatusText(view: PushView): string {
   if (view.permission === "denied")
-    return `Blocked by this computer: it does not show Doriterm's notifications. ${REMEDY}`;
+    return settingsExtraT("notifications-section.blocked-by-this-computer-it-does-not", { REMEDY: getRemedy() });
   if (!view.on) {
     return view.permission === "default"
-      ? "Hear when an agent asks for input or permission, finishes, or stops with an error, while Doriterm runs. This computer asks whether to allow them when the first one is shown."
-      : "Hear when an agent asks for input or permission, finishes, or stops with an error, while Doriterm runs.";
+      ? settingsExtraT("notifications-section.hear-when-an-agent-asks-for-input")
+      : settingsExtraT("notifications-section.hear-when-an-agent-asks-for-input-2");
   }
   const shown =
     view.permission === "granted"
-      ? "On. This computer allows Doriterm's notifications; you hear about agents while Doriterm runs, even with its window in the background."
+      ? settingsExtraT("notifications-section.on-this-computer-allows-doriterm-s-notifications")
       : view.permission === "default"
-        ? "On. This computer asks whether to allow Doriterm's notifications when the first one is shown."
-        : `On. This computer decides whether Doriterm's notifications appear. If none do, ${REMEDY.charAt(0).toLowerCase()}${REMEDY.slice(1)}`;
+        ? settingsExtraT("notifications-section.on-this-computer-asks-whether-to-allow")
+        : settingsExtraT("notifications-section.on-this-computer-decides-whether-doriterm-s", {
+            value1: getRemedy().charAt(0).toLowerCase(),
+            value2: getRemedy().slice(1),
+          });
   return shown + waitingText(view);
 }
 
 function statusText(view: PushView): string {
   if (desktop) return desktopStatusText(view);
-  if (view.on) return "On. You hear about agents even with Doriterm closed.";
+  if (view.on) return settingsExtraT("notifications-section.on-you-hear-about-agents-even-with");
   if (view.permission === "denied") {
-    return "Blocked for this site. Allow notifications in this browser's site settings, then come back here.";
+    return settingsExtraT("notifications-section.blocked-for-this-site-allow-notifications-in");
   }
-  return "Hear when an agent asks for input or permission, finishes, or stops with an error, even with Doriterm closed.";
+  return settingsExtraT("notifications-section.hear-when-an-agent-asks-for-input-3");
 }
 
 function MachineMutes({
@@ -88,6 +111,7 @@ function MachineMutes({
   readonly prefs: PushPrefs;
   readonly disabled: boolean;
 }) {
+  const st = useSettingsExtraT();
   const { views } = useMachines(connection, NO_TERMINALS);
   const machines = [
     { id: idOfMachine(undefined), name: connection.hello.core.name },
@@ -98,7 +122,7 @@ function MachineMutes({
     void settings.setPrefs({ ...prefs, muted });
   };
   return (
-    <ul aria-label="Machines" className="flex flex-col">
+    <ul aria-label={st("notifications-section.machines")} className="flex flex-col">
       {machines.map((machine) => (
         <li key={machine.id}>
           <SettingRow
@@ -110,7 +134,7 @@ function MachineMutes({
             }
             control={
               <Switch
-                aria-label={`Notifications from ${machine.name}`}
+                aria-label={st("notifications-section.notifications-from", { name: machine.name })}
                 data-push-machine={machine.id}
                 disabled={disabled}
                 checked={!prefs.muted.includes(machine.id)}
@@ -126,13 +150,14 @@ function MachineMutes({
 
 /** Settings > Notifications: the permission is asked for only from Turn on. */
 export function NotificationsSection() {
+  const st = useSettingsExtraT();
   const view = useSyncExternalStore(settings.subscribe, () => settings.view);
   const state = useConnection();
   useEffect(() => {
     void settings.load();
   }, []);
   if (view.support !== "supported") {
-    const reason = UNSUPPORTED[view.support];
+    const reason = getUnsupported()[view.support];
     return (
       <div data-push-state={view.support}>
         <Notice tone="info" title={reason.title}>
@@ -150,7 +175,7 @@ export function NotificationsSection() {
     <div className={sectionStackClass} data-push-state={blocked ? "blocked" : view.on ? "on" : "off"}>
       <div className="flex flex-col">
         <SettingRow
-          title="Notifications on this device"
+          title={st("notifications-section.notifications-on-this-device")}
           description={statusText(view)}
           control={
             <div className="flex gap-2">
@@ -162,7 +187,7 @@ export function NotificationsSection() {
                     disabled={view.busy !== null}
                     onClick={() => void settings.load()}
                   >
-                    Check again
+                    {st("notifications-section.check-again")}
                   </Button>
                 ) : action === "turn-off" ? (
                   <Button
@@ -171,7 +196,7 @@ export function NotificationsSection() {
                     disabled={view.busy !== null}
                     onClick={() => void settings.turnOff()}
                   >
-                    Turn off
+                    {st("notifications-section.turn-off")}
                   </Button>
                 ) : (
                   <Button
@@ -181,7 +206,7 @@ export function NotificationsSection() {
                     disabled={controls.turnOnDisabled}
                     onClick={() => void settings.turnOn()}
                   >
-                    Turn on
+                    {st("notifications-section.turn-on")}
                   </Button>
                 ),
               )}
@@ -189,41 +214,44 @@ export function NotificationsSection() {
           }
         />
         <SettingRow
-          title="Send a test notification"
+          title={st("notifications-section.send-a-test-notification")}
           description={
             view.tested
-              ? "Sent. It should appear in a moment."
+              ? st("notifications-section.sent-it-should-appear-in-a-moment")
               : desktop
-                ? "Runs the checks an agent's notification passes, whichever machine it runs on, then shows one."
-                : "Checks that this device gets them."
+                ? st("notifications-section.runs-the-checks-an-agent-s-notification")
+                : st("notifications-section.checks-that-this-device-gets-them")
           }
           control={
             <Button disabled={off} loading={controls.running === "test"} onClick={() => void settings.test()}>
-              Send test
+              {st("notifications-section.send-test")}
             </Button>
           }
         />
       </div>
       {view.error === null ? null : (
-        <Notice tone="error" title="Notifications">
+        <Notice tone="error" title={st("notifications-section.notifications")}>
           {view.error}
         </Notice>
       )}
       {view.retry === null ? null : (
-        <Notice tone="warning" title="Following the agents again">
-          {`Could not follow the agents: ${view.retry.reason}. Trying again in ${Math.ceil(view.retry.inMs / 1000)} s.`}
+        <Notice tone="warning" title={st("notifications-section.following-the-agents-again")}>
+          {st("notifications-section.could-not-follow-the-agents-trying-again", {
+            reason: view.retry.reason,
+            value2: Math.ceil(view.retry.inMs / 1000),
+          })}
         </Notice>
       )}
-      <Subgroup id="push-events" title="Notify me when">
+      <Subgroup id="push-events" title={st("notifications-section.notify-me-when")}>
         {NOTICE_EVENTS.map((event) => (
           <SettingRow
             key={event}
             inline
-            title={EVENT_ROWS[event].title}
-            description={EVENT_ROWS[event].description}
+            title={getEventRows()[event].title}
+            description={getEventRows()[event].description}
             control={
               <Switch
-                aria-label={EVENT_ROWS[event].title}
+                aria-label={getEventRows()[event].title}
                 data-push-event={event}
                 disabled={off}
                 checked={view.prefs.events[event]}
@@ -234,14 +262,14 @@ export function NotificationsSection() {
         ))}
       </Subgroup>
       {state.phase === "open" ? (
-        <Subgroup id="push-machines" title="From these machines">
+        <Subgroup id="push-machines" title={st("notifications-section.from-these-machines")}>
           <MachineMutes connection={state.connection} prefs={view.prefs} disabled={off} />
         </Subgroup>
       ) : null}
       <p className="text-prose text-pretty text-muted-foreground">
         {desktop
-          ? "A notification carries no command or output. Clicking one opens the session it is about."
-          : "A notification carries no command or output. When you open one, your host tells this device which session it is about over the encrypted connection."}
+          ? st("notifications-section.a-notification-carries-no-command-or-output")
+          : st("notifications-section.a-notification-carries-no-command-or-output-2")}
       </p>
     </div>
   );

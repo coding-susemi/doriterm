@@ -1,17 +1,27 @@
 import type { HcConnection } from "@doriface/client";
 import { Button, Notice, SegmentedControl, Spinner } from "@doriface/ui";
 import { useEffect, useRef, useState } from "react";
+import { useWorkspaceT, workspaceT } from "../i18n/catalogs/workspace.ts";
 import { useJoinOffer } from "./join-command.ts";
 import type { MachineEntry } from "./machines.ts";
 
 const STEPS = [
-  { where: "On the machine to add, start a pairing. It prints a link and a code.", command: "doriface-host pair" },
   {
-    where: "On this machine, pair with it using that link.",
+    get where() {
+      return workspaceT("joinCommandBlock.startPairingOnNewDevice");
+    },
+    command: "doriface-host pair",
+  },
+  {
+    get where() {
+      return workspaceT("joinCommandBlock.pairUsingLink");
+    },
     command: "doriface-host connect '<link>' < /dev/null",
   },
   {
-    where: "Still on this machine, add it under a name. Its terminals then show here.",
+    get where() {
+      return workspaceT("joinCommandBlock.addDeviceWithName");
+    },
     command: "hc machine add --via 'doriface-host connect <hostId>' --name <name>",
   },
 ] as const;
@@ -43,23 +53,32 @@ const coreOf = (machine: MachineEntry): string => machine.core;
 export type JoinSystem = "unix" | "windows";
 
 const SYSTEMS = [
-  { value: "unix", label: "macOS or Linux" },
-  { value: "windows", label: "Windows" },
+  {
+    value: "unix",
+    get label() {
+      return workspaceT("joinCommandBlock.macosOrLinux");
+    },
+  },
+  {
+    value: "windows",
+    get label() {
+      return workspaceT("joinCommandBlock.windows");
+    },
+  },
 ] as const;
 
 /** What the computer to add is handed: the install line, or on Windows the invite its Doriterm app opens. */
 export function joinShown(system: JoinSystem, offer: { readonly command: string; readonly link: string }) {
   return system === "windows"
     ? {
-        label: "Join invite",
+        label: workspaceT("joinCommandBlock.joinInvite"),
         text: offer.link,
-        where:
-          "On the Windows PC, install Doriterm from get.doriterm.com, then open this invite there (or paste it into Connect a device) and choose Join this computer:",
+        where: workspaceT("joinCommandBlock.joinFromWindows"),
       }
     : {
-        label: "Join command",
+        label: workspaceT("joinCommandBlock.joinCommand"),
         text: offer.command,
-        where: "On the machine to add, run this. It joins without asking:",
+        where: workspaceT("joinCommandBlock.runJoinCommandOnNewDevice"),
       };
 }
 
@@ -76,6 +95,7 @@ export function JoinCommandBlock({
   readonly open: boolean;
   readonly machines?: readonly MachineEntry[];
 }) {
+  const tWorkspace = useWorkspaceT();
   const offer = useJoinOffer(connection, open);
   const watching = open && (offer.phase === "ready" || offer.phase === "joined");
   const added = useArrival(
@@ -93,12 +113,12 @@ export function JoinCommandBlock({
     <div className="flex flex-col gap-4">
       {offer.phase === "asking" ? (
         <p className="flex items-center gap-2 text-prose text-muted-foreground">
-          <Spinner /> Asking this host for a join command…
+          <Spinner /> {tWorkspace("joinCommandBlock.requestingJoinCommand")}
         </p>
       ) : shown !== null ? (
         <div className="flex flex-col gap-2">
           <SegmentedControl
-            label="The computer to add runs"
+            label={tWorkspace("joinCommandBlock.runOnNewDevice")}
             options={SYSTEMS}
             value={system}
             onValueChange={(next) => {
@@ -112,33 +132,39 @@ export function JoinCommandBlock({
           </code>
           <div className="flex items-center gap-3">
             <Button variant="primary" onClick={() => copy(shown.text)}>
-              {copied ? "Copied" : "Copy"}
+              {copied ? tWorkspace("joinCommandBlock.copied") : tWorkspace("joinCommandBlock.copy")}
             </Button>
-            <span className="text-prose text-muted-foreground">It works once, for 10 minutes.</span>
+            <span className="text-prose text-muted-foreground">
+              {tWorkspace("joinCommandBlock.joinCommandSingleUse")}
+            </span>
           </div>
           <p role="status" className="flex items-center gap-2 text-prose text-muted-foreground">
-            <Spinner /> Waiting for the machine to join…
+            <Spinner /> {tWorkspace("joinCommandBlock.waitingForMachineToJoin")}
           </p>
         </div>
       ) : offer.phase === "joined" ? (
         added === undefined ? (
-          <Notice title={`${offer.name} joined this host's mesh`}>
-            Its terminals show here once its host connects.
+          <Notice title={tWorkspace("joinCommandBlock.machineJoinedHostMesh", { name: offer.name })}>
+            {tWorkspace("joinCommandBlock.terminalsVisibleAfterHostConnects")}
           </Notice>
         ) : (
-          <Notice title={`Added ${added.name}`}>Its terminals show here.</Notice>
+          <Notice title={tWorkspace("joinCommandBlock.machineAdded", { name: added.name })}>
+            {tWorkspace("joinCommandBlock.addedMachineTerminalsVisible")}
+          </Notice>
         )
       ) : offer.phase === "expired" ? (
-        <Notice tone="warning" title="The command expired">
-          Close this dialog and open it again for a new one.
+        <Notice tone="warning" title={tWorkspace("joinCommandBlock.joinCommandExpired")}>
+          {tWorkspace("joinCommandBlock.reopenForNewJoinCommand")}
         </Notice>
       ) : offer.phase === "failed" ? (
-        <Notice tone="warning" title="No join command">
+        <Notice tone="warning" title={tWorkspace("joinCommandBlock.noJoinCommand")}>
           {offer.reason}
         </Notice>
       ) : null}
       <details className="text-sm">
-        <summary className="cursor-pointer text-muted-foreground">Advanced: pair and add by hand</summary>
+        <summary className="cursor-pointer text-muted-foreground">
+          {tWorkspace("joinCommandBlock.advancedManualPairAndAdd")}
+        </summary>
         <ol className="mt-3 flex flex-col gap-4">
           {STEPS.map((step, index) => (
             <li key={step.command} className="flex flex-col gap-1.5">

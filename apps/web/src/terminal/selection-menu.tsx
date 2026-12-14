@@ -7,6 +7,7 @@ import { heldSelection } from "./held-selection.ts";
 import type { Point } from "./long-press.ts";
 import { readClipboard } from "./paste-files.ts";
 import { pasteInto } from "./terminal-port.ts";
+import { usePanelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 interface SelectionMenuProps {
   /** Where a held touch lifted, while the menu is open. */
@@ -21,6 +22,7 @@ interface SelectionMenuProps {
 
 /** The menu of Copy and Paste a held touch opens over the terminal's selection. */
 export function SelectionMenu({ at, handle, trimCopy, pasteFiles, onClose, readOnly = false }: SelectionMenuProps) {
+  const t = usePanelsRuntimeT();
   const toasts = useToastManager();
   const copySelection = (): void => {
     const instance = handle.current?.instance;
@@ -38,11 +40,11 @@ export function SelectionMenu({ at, handle, trimCopy, pasteFiles, onClose, readO
       .then(() => readClipboard(navigator.clipboard))
       .then(
         (read) => ("files" in read ? pasteFiles(read.files) : pasteInto(instance.element, read.text)),
-        () => toasts.add({ type: "warning", title: "Paste needs access to the clipboard" }),
+        () => toasts.add({ type: "warning", title: t("selection-menu.paste-needs-access-to-the-clipboard") }),
       );
   };
   return (
-    <PointMenu at={at} onClose={onClose} label="Selected text">
+    <PointMenu at={at} onClose={onClose} label={t("selection-menu.selected-text")}>
       <MenuItem
         icon={<Copy aria-hidden />}
         onClick={() => {
@@ -50,7 +52,7 @@ export function SelectionMenu({ at, handle, trimCopy, pasteFiles, onClose, readO
           onClose();
         }}
       >
-        Copy
+        {t("selection-menu.copy")}
       </MenuItem>
       {readOnly ? null : (
         <MenuItem
@@ -60,7 +62,7 @@ export function SelectionMenu({ at, handle, trimCopy, pasteFiles, onClose, readO
             onClose();
           }}
         >
-          Paste
+          {t("selection-menu.paste")}
         </MenuItem>
       )}
     </PointMenu>

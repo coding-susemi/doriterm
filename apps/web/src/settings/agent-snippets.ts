@@ -1,3 +1,4 @@
+import { settingsExtraT } from "../i18n/catalogs/settings-extra.ts";
 /** The agents set up by hand, in the order the tab and the docs list them; OmO leads the tab with its own prompt. */
 export const AGENTS = ["claude-code", "codex", "cursor", "other"] as const;
 
@@ -48,7 +49,11 @@ export function agentSnippet(agent: AgentId, hostId: string): AgentSnippet {
     case "cursor":
       return { title: "Cursor", where: ".cursor/mcp.json", text: mcpConfig(hostId) };
     case "other":
-      return { title: "Other", where: "its MCP settings", text: mcpConfig(hostId) };
+      return {
+        title: settingsExtraT("agent-snippets.other"),
+        where: settingsExtraT("agent-snippets.its-mcp-settings"),
+        text: mcpConfig(hostId),
+      };
   }
 }
 
@@ -60,12 +65,12 @@ export const OMO_MCP_FILE = "~/.omo/agent/mcp.json";
  * settings file; any other agent's says "your own MCP settings".
  */
 export function agentPrompt(link: string, hostId: string, agent: "omo" | "any" = "any"): string {
-  const where = agent === "omo" ? OMO_MCP_FILE : "your own MCP settings";
+  const where = agent === "omo" ? OMO_MCP_FILE : settingsExtraT("agent-snippets.your-own-mcp-settings");
   return [
-    "Connect yourself to my Doriterm. Run these in a terminal on this computer:",
-    "1. If doriface-host is not installed: curl -fsSL https://get.doriterm.com | sh -s -- --no-service --no-pair",
-    `2. Pair this computer once: ${connectCommand(link)} < /dev/null`,
-    `3. Add an MCP server named doriterm to ${where} that runs: doriface-host connect --mcp ${hostId}`,
-    "Then tell me it is connected.",
+    settingsExtraT("agent-snippets.connect-yourself-to-my-doriterm-run-these"),
+    settingsExtraT("agent-snippets.1-if-doriface-host-is-not-installed"),
+    settingsExtraT("agent-snippets.2-pair-this-computer-once-dev-null", { value1: connectCommand(link) }),
+    settingsExtraT("agent-snippets.3-add-an-mcp-server-named-doriterm", { where: where, hostId: hostId }),
+    settingsExtraT("agent-snippets.then-tell-me-it-is-connected"),
   ].join("\n");
 }

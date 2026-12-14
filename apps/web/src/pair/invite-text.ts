@@ -1,3 +1,6 @@
+import { getLocale, type Locale } from "@doriface/i18n";
+import { flowsT } from "../i18n/catalogs/flows.ts";
+
 /** Where an invite's fragment ends inside pasted text: a space, a quote or an angle bracket (shell and chat wrapping). */
 const FRAGMENT_END = /[\s'"<>`]/;
 
@@ -47,15 +50,16 @@ export function inviteIn(text: string): string {
  * Added to "used already" on an iPhone or iPad Home Screen app: tapping an invite there opens it in Safari, whose storage is
  * separate, so Safari pairs and spends it and pasting the same invite here is refused (Q, 2026-11-27).
  */
-export function usedInSafariHint(installedOnIos: boolean): string {
-  return installedOnIos
-    ? " On iPhone and iPad, tapping an invite opens it in Safari and uses it there: ask for a new code and type it into this app."
-    : "";
+export function usedInSafariHint(installedOnIos: boolean, locale: Locale = getLocale()): string {
+  return installedOnIos ? flowsT("flows.pair.iosInvite", undefined, locale) : "";
 }
 
 /** What the field says when the pasted invite is this app's own offer for another machine (#2795). */
-export const OWN_INVITE =
-  "This is this app's invite for adding another machine. Run the whole line in that machine's terminal; pasting it here would use up the invite.";
+export const OWN_INVITE = ownInviteCopy("en");
+
+export function ownInviteCopy(locale: Locale = getLocale()): string {
+  return flowsT("flows.pair.ownInvite", undefined, locale);
+}
 
 /**
  * Whether `hostId` (the invite's host) is one this app already reaches: its selected host or a member of its roster. Such an

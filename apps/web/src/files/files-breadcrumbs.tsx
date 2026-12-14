@@ -2,6 +2,7 @@ import { cn, IconButton, Menu, MenuItem } from "@doriface/ui";
 import { ChevronRight, Home } from "lucide-react";
 import { Fragment, type ReactNode, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type BreadcrumbSegment, foldBreadcrumbs, type FoldedBreadcrumbs, pathSegments } from "./files-path.ts";
+import { usePanelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 const SEGMENT_BUTTON = cn(
   "inline-flex h-7 shrink-0 items-center justify-center rounded-md px-1.5 text-xs text-muted-foreground outline-none whitespace-nowrap",
@@ -35,6 +36,7 @@ export interface FilesPathBarProps {
  * that fold whole middle ancestors left-to-right into one clickable ellipsis menu without ever folding the current folder.
  */
 export function FilesPathBar({ folder, homes, onHome, onNavigate, leading }: FilesPathBarProps) {
+  const t = usePanelsRuntimeT();
   const segments = useMemo(() => pathSegments(folder, homes), [folder, homes]);
   const navRef = useRef<HTMLElement>(null);
   const measureRef = useRef<HTMLDivElement>(null);
@@ -92,14 +94,14 @@ export function FilesPathBar({ folder, homes, onHome, onNavigate, leading }: Fil
     >
       {leading}
       <IconButton
-        label="Home folder"
+        label={t("files-breadcrumbs.home-folder")}
         icon={<Home aria-hidden className="size-3.5" />}
         onClick={onHome}
         className="size-7 shrink-0 text-muted-foreground coarse:size-11"
       />
       <nav
         ref={navRef}
-        aria-label="Path"
+        aria-label={t("files-breadcrumbs.path")}
         data-slot="files-breadcrumbs"
         data-scroll-edges={edges.left ? (edges.right ? "both" : "left") : edges.right ? "right" : "none"}
         style={{
@@ -160,7 +162,7 @@ export function FilesPathBar({ folder, homes, onHome, onNavigate, leading }: Fil
                   <button
                     type="button"
                     data-slot="files-breadcrumbs-ellipsis"
-                    aria-label="Show parent folders"
+                    aria-label={t("files-breadcrumbs.show-parent-folders")}
                     className={SEGMENT_BUTTON}
                   >
                     …

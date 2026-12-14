@@ -1,5 +1,6 @@
 import { base64urlEncode, concatBytes } from "@doriface/crypto";
 import { sha256 } from "@noble/hashes/sha2.js";
+import { panelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 const encoder = new TextEncoder();
 const utf8 = (value: string): Uint8Array<ArrayBuffer> => encoder.encode(value);
@@ -12,7 +13,8 @@ export interface RestoreEpoch {
 export const prfSalt = (): Uint8Array<ArrayBuffer> => Uint8Array.from(sha256(utf8("doriterm prf v1")));
 
 export function u64(value: number): Uint8Array<ArrayBuffer> {
-  if (!Number.isSafeInteger(value) || value < 0) throw new RangeError("invalid restore version or epoch");
+  if (!Number.isSafeInteger(value) || value < 0)
+    throw new RangeError(panelsRuntimeT("keys.invalid-restore-version-or-epoch"));
   const bytes = new Uint8Array(8);
   new DataView(bytes.buffer).setBigUint64(0, BigInt(value));
   return bytes;
@@ -29,7 +31,7 @@ function params(label: string, ...binding: Uint8Array[]): HkdfParams {
 
 async function material(p0: Uint8Array, epoch?: RestoreEpoch): Promise<CryptoKey> {
   if (p0.byteLength !== 32 || (epoch !== undefined && epoch.r_e.byteLength !== 32))
-    throw new RangeError("restore keys require 32-byte PRF output and epoch secret");
+    throw new RangeError(panelsRuntimeT("keys.restore-keys-require-32-byte-prf-output-and"));
   const bytes = epoch === undefined ? Uint8Array.from(p0) : Uint8Array.from(concatBytes(p0, epoch.r_e));
   try {
     return await crypto.subtle.importKey("raw", bytes, "HKDF", false, ["deriveKey", "deriveBits"]);

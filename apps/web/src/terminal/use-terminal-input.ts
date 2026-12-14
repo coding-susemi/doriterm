@@ -14,6 +14,7 @@ import { desktopHolder } from "../desktop/local-files.ts";
 import { scrollTerminal } from "./terminal-scroll.tsx";
 import type { TerminalInput } from "./terminal-view-props.ts";
 import { unsentInput } from "./unsent-notice.ts";
+import { panelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
 
 export interface TerminalInputPath {
   /**
@@ -64,11 +65,14 @@ interface InputSources {
 export function notSent(why: Dropped, machine: string | undefined): string {
   if (machine === undefined)
     return why === "expired"
-      ? `Typed input was not sent because this terminal could not be reached for ${HOLD_MS / 1000} s`
-      : "Typed input was not sent because too much was typed while this terminal could not be reached";
+      ? panelsRuntimeT("use-terminal-input.typed-input-was-not-sent-because-this-terminal", { seconds: HOLD_MS / 1000 })
+      : panelsRuntimeT("use-terminal-input.typed-input-was-not-sent-because-too-much");
   return why === "expired"
-    ? `Typed input was not sent because ${machine} did not reconnect within ${HOLD_MS / 1000} s`
-    : `Typed input was not sent because too much was typed while ${machine} was reconnecting`;
+    ? panelsRuntimeT("use-terminal-input.typed-input-was-not-sent-because-machine-did", {
+        machine,
+        seconds: HOLD_MS / 1000,
+      })
+    : panelsRuntimeT("use-terminal-input.typed-input-was-not-sent-because-too-much-4", { machine });
 }
 
 /** What a pane does with what the person types: one ordered path to the program, queued while no stream is open. */

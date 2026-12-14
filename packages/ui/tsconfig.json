@@ -7,5 +7,10 @@
     "jsx": "react-jsx",
     "types": ["bun"]
   },
-  "include": ["src", "showcase", "scripts"]
+  "include": ["src", "showcase", "scripts"],
+  "references": [
+    {
+      "path": "../i18n"
+    }
+  ]
 }

@@ -1,6 +1,7 @@
 import { IconButton, MachineHeader, RowWithActions, SidebarSection, SpaceRow, cn, type Space } from "@doriface/ui";
 import { Plus } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
+import { useWorkspaceT } from "../i18n/catalogs/workspace.ts";
 import { desktopBridge } from "../desktop/bridge.ts";
 import { useConnectionSettings } from "../connection/store.ts";
 import { SpaceActions, SpaceMenuItems } from "./space-actions.tsx";
@@ -40,6 +41,7 @@ const ALARM = new Set(["unreachable", "needs_login"]);
  * disabled state dims with them, never a fade over its label (#1243).
  */
 function NewSpaceThere({ disabled, onClick }: { readonly disabled: boolean; readonly onClick: () => void }) {
+  const tWorkspace = useWorkspaceT();
   return (
     <button
       type="button"
@@ -52,7 +54,7 @@ function NewSpaceThere({ disabled, onClick }: { readonly disabled: boolean; read
       )}
     >
       <Plus aria-hidden className="size-4 shrink-0" />
-      <span className="truncate">New space there</span>
+      <span className="truncate">{tWorkspace("spacesGroup.createSpaceThere")}</span>
     </button>
   );
 }
@@ -72,14 +74,19 @@ export function SpacesGroup({ onOpen, rail = false, query = "", filterable = fal
 
 /** Holds the spaces' place, labeled, until the first machine.list answer: one row, where the first machine row goes. */
 function SpacesLoading({ rail }: { readonly rail: boolean }) {
+  const tWorkspace = useWorkspaceT();
   return (
-    <SidebarSection title="Spaces" className={rail ? "[&>header]:sr-only" : "pt-2"}>
+    <SidebarSection title={tWorkspace("phoneTabBar.spaces")} className={rail ? "[&>header]:sr-only" : "pt-2"}>
       <div
         role="status"
-        aria-label="Loading machines and spaces"
+        aria-label={tWorkspace("spacesGroup.loadingMachinesAndSpaces")}
         className={cn("flex h-(--row) items-center text-xs text-muted-foreground", rail ? "justify-center" : "px-2")}
       >
-        {rail ? <span aria-hidden className="size-1.5 rounded-full bg-dim" /> : "Loading machines…"}
+        {rail ? (
+          <span aria-hidden className="size-1.5 rounded-full bg-dim" />
+        ) : (
+          tWorkspace("spacesGroup.loadingDevices")
+        )}
       </div>
     </SidebarSection>
   );
@@ -99,6 +106,7 @@ function SpacesLists({
   readonly phone: boolean;
   readonly machines: ReturnType<typeof useMachinesContext>;
 }) {
+  const tWorkspace = useWorkspaceT();
   const settings = useConnectionSettings();
   const ownComputer = desktopBridge() !== null && settings.mode === "loopback";
   // The layout documents' spaces (#404): picking one shows it on the tab it showed last.
@@ -176,7 +184,7 @@ function SpacesLists({
   const newHere =
     // The phone's Spaces screen hides this header under its own title, whose + already starts one.
     allGrouped !== undefined || local === undefined || rail || phone ? undefined : (
-      <IconButton label="New space" icon={<Plus />} onClick={() => machines.start({})} />
+      <IconButton label={tWorkspace("spacesGroup.newWorkspace")} icon={<Plus />} onClick={() => machines.start({})} />
     );
   // While this device's own link is down, the machine list it last read is not news: no row claims a live link (#476).
   const notice = useConnectionNotice();
@@ -186,7 +194,13 @@ function SpacesLists({
       {...(button === undefined ? {} : { buttonProps: button })}
       name={machine.name}
       local={machine.local && ownComputer}
-      state={linkDown !== null ? linkDown : machine.local && ownComputer ? "this machine" : stateLabel(machine.state)}
+      state={
+        linkDown !== null
+          ? linkDown
+          : machine.local && ownComputer
+            ? tWorkspace("spacesGroup.thisDevice")
+            : stateLabel(machine.state)
+      }
       alarm={linkDown === null && ALARM.has(machine.state)}
       tabs={tabs}
       connected={linkDown === null && machine.state === "connected"}
@@ -200,7 +214,7 @@ function SpacesLists({
   );
   return (
     <SidebarSection
-      title="Spaces"
+      title={tWorkspace("phoneTabBar.spaces")}
       {...(grouped === undefined ? { count: shownSpaces.length } : {})}
       {...(showFilter || newHere !== undefined
         ? {
@@ -220,7 +234,13 @@ function SpacesLists({
         <MachinesListError cause={machines.listError} className="mx-1 mt-1" />
       )}
       {grouped === undefined ? (
-        <section aria-label={ownComputer ? "Spaces on this machine" : "Spaces on connected machine"}>
+        <section
+          aria-label={
+            ownComputer
+              ? tWorkspace("spacesGroup.localWorkspaces")
+              : tWorkspace("spacesGroup.connectedDeviceWorkspaces")
+          }
+        >
           {listOf(shownSpaces, false)}
         </section>
       ) : (

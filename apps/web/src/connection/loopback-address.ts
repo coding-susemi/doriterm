@@ -1,3 +1,5 @@
+import { panelsRuntimeT } from "../i18n/catalogs/panels-runtime.ts";
+
 /** A loopback address that names another machine, or carries more than the path: the token is never sent there. */
 export class LoopbackAddressError extends Error {
   override readonly name = "LoopbackAddressError";
@@ -30,7 +32,7 @@ export function loopbackOnly(url: string, kind: "hc" | "push"): string {
     parsed.pathname === `/v1/${kind}`;
   if (!ok) {
     throw new LoopbackAddressError(
-      `The loopback address must be on this computer: /v1/${kind} on 127.0.0.1, ::1 or localhost. The token was not sent.`,
+      panelsRuntimeT("loopback-address.the-loopback-address-must-be-on-this-computer", { kind }),
     );
   }
   return url;

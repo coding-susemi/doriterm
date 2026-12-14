@@ -1,5 +1,6 @@
 import { SPACE_LABEL, type Terminal } from "@doriface/protocol";
 import { renameSpace as renamedIn } from "@doriface/protocol/layout";
+import { workspaceT } from "../i18n/catalogs/workspace.ts";
 import type { ListedSpace } from "./model.ts";
 import { isGone, type SessionCalls } from "./session-actions.ts";
 import { spacePlace } from "./space-place.ts";
@@ -8,9 +9,9 @@ import type { MachineLayout } from "./use-layout-docs.ts";
 /** Why space `id` cannot be renamed now: its layout takes no edits (or it is gone); null when it can. */
 export function renameRefusal(layouts: readonly MachineLayout[], id: string): string | null {
   const place = spacePlace(layouts, id);
-  if (place === undefined) return "This space is no longer in the layout.";
+  if (place === undefined) return workspaceT("spaceClose.closeSpaceMissing");
   const { readOnly } = place.layout;
-  return readOnly === null ? null : `The layout cannot take changes now: ${readOnly}`;
+  return readOnly === null ? null : workspaceT("spaceClose.closeLayoutReadOnly", { reason: readOnly });
 }
 
 /**
@@ -19,10 +20,10 @@ export function renameRefusal(layouts: readonly MachineLayout[], id: string): st
  */
 export function spaceNameProblem(spaces: readonly ListedSpace[], id: string, name: string): string | null {
   const wanted = name.trim();
-  if (wanted === "") return "A space needs a name.";
+  if (wanted === "") return workspaceT("spaceRename.spaceNameRequired");
   const machine = spaces.find((space) => space.id === id)?.machine;
   const taken = spaces.some((space) => space.id !== id && space.machine === machine && space.name === wanted);
-  return taken ? `Another space on this machine is already called ${wanted}.` : null;
+  return taken ? workspaceT("spaceRename.spaceNameDuplicate", { wanted }) : null;
 }
 
 /**
@@ -42,7 +43,7 @@ export async function renameSpace(
   const wanted = name.trim();
   const refusal = renameRefusal(layouts, id);
   const place = spacePlace(layouts, id);
-  if (refusal !== null || place === undefined) throw new Error(refusal ?? "This space is no longer in the layout.");
+  if (refusal !== null || place === undefined) throw new Error(refusal ?? workspaceT("spaceClose.closeSpaceMissing"));
   await place.layout.edit((doc) => (doc === null ? null : renamedIn(doc, place.space, wanted)));
   const addresses = new Set(spaces.find((space) => space.id === id)?.addresses ?? []);
   const members = terminals.filter((terminal) => terminal.state === "live" && addresses.has(terminal.address));

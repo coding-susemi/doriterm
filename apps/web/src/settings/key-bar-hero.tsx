@@ -1,3 +1,4 @@
+import { useSettingsExtraT } from "../i18n/catalogs/settings-extra.ts";
 import { ExtraKeysBar, IconButton } from "@doriface/ui";
 import { Mic } from "lucide-react";
 import { useState } from "react";
@@ -19,6 +20,7 @@ const toggle = (latched: readonly string[], id: string): readonly string[] =>
  * phone will show. Its modifiers latch on a tap to show what latching looks like; nothing here can send anything.
  */
 export function KeyBarHero({ settings, host }: KeyBarHeroProps) {
+  const st = useSettingsExtraT();
   const [latched, setLatched] = useState<readonly string[]>([]);
   return (
     <div data-key-bar-hero className="-mx-1.5">
@@ -28,7 +30,7 @@ export function KeyBarHero({ settings, host }: KeyBarHeroProps) {
         latched={latched}
         keyboardDown
         onInputBox={() => undefined}
-        mic={<IconButton label="Dictate" icon={<Mic />} size="md" className="text-foreground" />}
+        mic={<IconButton label={st("key-bar-hero.dictate")} icon={<Mic />} size="md" className="text-foreground" />}
         onKey={(id) => {
           if (MODIFIERS.has(id)) setLatched((current) => toggle(current, id));
         }}

@@ -1,3 +1,4 @@
+import { settingsExtraT, useSettingsExtraT } from "../i18n/catalogs/settings-extra.ts";
 import { Button, Dialog, Field, Fingerprint, Input, Notice, QrCode } from "@doriface/ui";
 import { useEffect, useMemo, useState } from "react";
 import { desktopPairOffer, type DesktopPairAnswer, type PairOfferRequest } from "../desktop/pair-bridge.ts";
@@ -28,6 +29,7 @@ export interface PairDeviceDialogProps {
  * used it. Every answer comes from the shell, which asks the running doriface-host over its token-guarded loopback.
  */
 export function PairDeviceDialog({ open, onClose, pair }: PairDeviceDialogProps) {
+  const st = useSettingsExtraT();
   const ask = useMemo(() => (pair === undefined ? desktopPairOffer() : pair), [pair]);
   const [answer, setAnswer] = useState<DesktopPairAnswer | null>(null);
   const [round, setRound] = useState(0);
@@ -37,7 +39,7 @@ export function PairDeviceDialog({ open, onClose, pair }: PairDeviceDialogProps)
   const now = useNow(POLL_MS, open && answer?.state === "pending");
   const view: PairDeviceView =
     ask === null
-      ? { kind: "unavailable", reason: "This build has no way to ask this computer's host for an offer." }
+      ? { kind: "unavailable", reason: st("pair-device-dialog.this-build-has-no-way-to-ask") }
       : pairDeviceView(answer, now);
   const scanned = view.kind === "offer" ? qrLink(view.offer) : null;
   const modules = useMemo(() => (scanned === null ? null : qrModules(scanned)), [scanned]);
@@ -91,26 +93,26 @@ export function PairDeviceDialog({ open, onClose, pair }: PairDeviceDialogProps)
       onOpenChange={(next) => {
         if (!next) onClose();
       }}
-      title="Pair a device"
-      description="The device you pair reaches this computer's terminals through the relay, end to end encrypted."
+      title={st("pair-device-dialog.pair-a-device")}
+      description={st("pair-device-dialog.the-device-you-pair-reaches-this-computer")}
       className="w-[min(30rem,calc(100%-2rem))]"
       actions={actionsFor(view.kind, { onClose, again, busy })}
     >
       {view.kind === "asking" ? (
-        <p className="text-prose text-muted-foreground">Asking this computer's host for a code…</p>
+        <p className="text-prose text-muted-foreground">{st("pair-device-dialog.asking-this-computer-s-host-for-a")}</p>
       ) : view.kind === "offer" ? (
         <div className="flex flex-col gap-4">
           {modules === null ? null : (
             <QrCode
               modules={modules}
-              label="QR code for this computer's pairing link"
+              label={st("pair-device-dialog.qr-code-for-this-computer-s-pairing")}
               className="mx-auto w-44 border border-border p-1"
             />
           )}
           <p data-pair-code className="text-center font-mono text-2xl tracking-[0.25em] text-foreground">
             {offerCode(view.offer)}
           </p>
-          <Field label="Pairing link" htmlFor="pair-link" hint={linkOpens(view.offer.opens)}>
+          <Field label={st("pair-device-dialog.pairing-link")} htmlFor="pair-link" hint={linkOpens(view.offer.opens)}>
             <div className="flex items-start gap-2">
               <Input
                 id="pair-link"
@@ -121,14 +123,17 @@ export function PairDeviceDialog({ open, onClose, pair }: PairDeviceDialogProps)
                 onFocus={(event) => event.currentTarget.select()}
               />
               <Button variant="secondary" onClick={() => void copy(view.offer.link)}>
-                {copied ? "Copied" : "Copy"}
+                {copied ? st("pair-device-dialog.copied") : st("pair-device-dialog.copy")}
               </Button>
             </div>
           </Field>
           <div className="rounded-lg bg-raised p-4">
-            <Fingerprint label="This computer's key (SHA-256)" value={view.offer.fingerprint.replaceAll(" ", "")} />
+            <Fingerprint
+              label={st("pair-device-dialog.this-computer-s-key-sha-256")}
+              value={view.offer.fingerprint.replaceAll(" ", "")}
+            />
             <p className="mt-2 text-prose text-pretty text-muted-foreground">
-              The other device shows the same groups before it pairs.
+              {st("pair-device-dialog.the-other-device-shows-the-same-groups")}
             </p>
           </div>
           {slotNote(view.offer) === undefined ? null : (
@@ -138,24 +143,25 @@ export function PairDeviceDialog({ open, onClose, pair }: PairDeviceDialogProps)
         </div>
       ) : view.kind === "paired" ? (
         view.device === null ? (
-          <Notice title="Paired" tone="info">
-            The device can open this computer's terminals now.
+          <Notice title={st("pair-device-dialog.paired")} tone="info">
+            {st("pair-device-dialog.the-device-can-open-this-computer-s")}
           </Notice>
         ) : (
-          <Notice title={`Paired with ${view.device.name}`} tone="info">
-            Device {view.device.id}. It can open this computer's terminals now.
+          <Notice title={st("pair-device-dialog.paired-with", { name: view.device.name })} tone="info">
+            {st("pair-device-dialog.device")} {view.device.id}
+            {st("pair-device-dialog.it-can-open-this-computer-s-terminals")}
           </Notice>
         )
       ) : view.kind === "approval" ? (
-        <Notice tone="info" title="Waiting for your approval">
-          The device that used this offer asks to pair. Approve it in Settings, under Machines.
+        <Notice tone="info" title={st("pair-device-dialog.waiting-for-your-approval")}>
+          {st("pair-device-dialog.the-device-that-used-this-offer-asks")}
         </Notice>
       ) : view.kind === "expired" ? (
-        <Notice tone="warning" title="This offer has expired">
-          Open a new one to pair a device.
+        <Notice tone="warning" title={st("pair-device-dialog.this-offer-has-expired")}>
+          {st("pair-device-dialog.open-a-new-one-to-pair-a")}
         </Notice>
       ) : (
-        <Notice tone="error" title="This computer's host did not answer">
+        <Notice tone="error" title={st("pair-device-dialog.this-computer-s-host-did-not-answer")}>
           {view.reason}
         </Notice>
       )}
@@ -169,14 +175,16 @@ function actionsFor(
 ) {
   const done = (
     <Button variant="primary" onClick={onClose}>
-      Done
+      {settingsExtraT("pair-device-dialog.done")}
     </Button>
   );
   if (kind === "offer" || kind === "paired") {
     return (
       <>
         <Button variant="secondary" loading={busy} onClick={again}>
-          {kind === "paired" ? "Pair another device" : "New code"}
+          {kind === "paired"
+            ? settingsExtraT("pair-device-dialog.pair-another-device")
+            : settingsExtraT("pair-device-dialog.new-code")}
         </Button>
         {done}
       </>
@@ -186,10 +194,10 @@ function actionsFor(
     return (
       <>
         <Button variant="ghost" onClick={onClose}>
-          Done
+          {settingsExtraT("pair-device-dialog.done")}
         </Button>
         <Button variant="primary" loading={busy} onClick={again}>
-          Try again
+          {settingsExtraT("pair-device-dialog.try-again")}
         </Button>
       </>
     );
