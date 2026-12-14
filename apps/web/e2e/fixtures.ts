@@ -25,8 +25,11 @@ export const test = base.extend<
     // oxlint-disable-next-line no-empty-pattern -- Playwright reads a fixture's dependencies from this pattern; it has none
     async ({}, use) => {
       const stop = await startWorkerHost();
-      await use(undefined);
-      await stop();
+      try {
+        await use(undefined);
+      } finally {
+        await stop();
+      }
     },
     { scope: "worker", auto: true, timeout: 180_000 },
   ],

@@ -23,6 +23,17 @@ import { writeSavedEnv } from "./saved-env.ts";
 import { seed } from "./seed.ts";
 import { createShortWinHostStateDir, hcSocketForSession, shellEnv, withGitToolPath } from "./shell-env.ts";
 
+const windowsOwner = process.platform === "win32" ? await import("./windows-fixture-job.ts") : undefined;
+windowsOwner?.ownWindowsFixtureTree();
+const parent = windowsOwner?.windowsParentWatch(process.ppid);
+if (parent !== undefined && !parent.alive()) process.exit(1);
+if (parent !== undefined) {
+  setInterval(() => {
+    if (!parent.alive()) process.exit(1);
+  }, 250).unref();
+  process.once("exit", parent.close);
+}
+
 const layout = process.argv[2] === "layout";
 const port = layout ? E2E_LAYOUT_PORT : E2E_HOST_PORT;
 
@@ -157,7 +168,7 @@ if (process.platform === "win32") {
 // A killed run sends this host nothing: Playwright SIGKILLs what it started, so the core and the ports it holds would
 // outlive the run and block the next one (#693). Watching the parent's identity, rather than waiting for a signal,
 // lets it stop itself. Not ppid === 1: under a subreaper or a container init the host reparents to something else.
-watchParentDeath(() => void shutdown());
+if (parent === undefined) watchParentDeath(() => void shutdown());
 try {
   if (layout) {
     const seeds = LAYOUT_TERMINALS.map((terminal) => terminal.seed);

@@ -19,6 +19,13 @@ export interface HcPipeOptions {
  */
 export const DRAIN_GRACE_MS = 2_000;
 
+// An explicit CLI exit does not wait for every Link's asynchronous drain. Stop only direct transports, never
+// the core or terminal trees: that core can belong to a running user's session and outlives this host.
+const transports = new Set<Subprocess>();
+process.on("exit", () => {
+  for (const proc of transports) proc.kill();
+});
+
 /** One `hc connect` child as a Link: stdin and stdout carry the core's bytes, stderr goes to the log. */
 export class HcPipe implements Link {
   readonly exited: Promise<number>;
@@ -41,6 +48,8 @@ export class HcPipe implements Link {
       env: options.env ?? process.env,
     });
     this.exited = this.#proc.exited;
+    transports.add(this.#proc);
+    void this.exited.then(() => transports.delete(this.#proc));
     this.#pumpLog().catch((error: unknown) => this.#log(`hc connect[${this.pid}] stderr: ${String(error)}`));
   }
 

@@ -57,7 +57,7 @@ export const DEMO_MACHINE: MachineSpec = {
 export function viaCommand(own: Readonly<Record<string, string>>, spec: MachineSpec): string {
   const bunBin = process.env["BUN_BIN"] ?? (typeof Bun !== "undefined" ? process.execPath : "bun");
   const socketPath = own["HC_SOCKET"] ?? "";
-  return `"${bunBin}" "${MACHINE_VIA}" "${spec.dir}" "${spec.name}" "${socketPath}" "${MACHINE_LINE_PID}"`;
+  return `"${bunBin}" "${MACHINE_VIA}" "${spec.dir}" "${spec.name}" "${socketPath}" "${join(spec.dir, "line.pid")}"`;
 }
 
 /** Starts each seed with `hc run --bg` in `cwd`. */
@@ -144,6 +144,10 @@ export function replyPid(output: string, id: number): number | undefined {
  */
 async function exitOf(pid: number, withinMs: number): Promise<void> {
   if (await gone(pid, withinMs)) return;
+  if (process.platform === "win32") {
+    // This PID came from a reply, not an owned process handle. The fixture job contains its core even when stuck.
+    throw new Error(`the machine's core (pid ${pid}) did not exit within ${withinMs} ms`);
+  }
   // Killed before the throw, so a teardown that stops at the error leaves no core behind it (#2527 review). A core
   // that exited between the last look and the kill needs none; any other refusal is named with the timeout.
   try {

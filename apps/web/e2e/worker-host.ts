@@ -119,10 +119,36 @@ export async function startWorkerHost(): Promise<() => Promise<void>> {
   const child = spawn("bun", [HOST_SCRIPT], { env, stdio: ["ignore", "inherit", "pipe"] });
   const stderr = tailOf(child);
   const exited = exitOf(child);
-  await healthy(url, hostEnvOf(port), child, exited, stderr);
-  const dir = dirname(readSavedEnv(hostEnvOf(port)).env["XDG_STATE_HOME"] ?? "");
-  // Before any hook runs: the first file's beforeAll terminals are then told apart from what the host started with.
-  beginWorker();
+  const stopChild = async (): Promise<void> => {
+    if (process.platform !== "win32") {
+      child.kill("SIGTERM");
+      await exited;
+      return;
+    }
+    if (child.exitCode !== null || child.signalCode !== null) return;
+    try {
+      writeFileSync(`${hostEnvOf(port)}.stop`, "");
+    } catch {
+      // host.ts owns a kill-on-close job; terminating this exact child also stops its isolated descendants.
+      child.kill("SIGKILL");
+    }
+    const timer = setTimeout(() => child.kill("SIGKILL"), 15_000);
+    try {
+      await exited;
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+  let dir: string;
+  try {
+    await healthy(url, hostEnvOf(port), child, exited, stderr);
+    dir = dirname(readSavedEnv(hostEnvOf(port)).env["XDG_STATE_HOME"] ?? "");
+    // Before any hook runs: the first file's beforeAll terminals are then told apart from what the host started with.
+    beginWorker();
+  } catch (error) {
+    await stopChild();
+    throw error;
+  }
   return async () => {
     // The worker's last terminal check reads this host's core, so it runs first; a leak it finds fails once the host
     // has stopped. Then no hc process the host started may still run (#226).
@@ -132,19 +158,7 @@ export async function startWorkerHost(): Promise<() => Promise<void>> {
     } catch (error) {
       failures.push(error instanceof Error ? error.message : String(error));
     }
-    if (process.platform === "win32") {
-      try {
-        writeFileSync(`${hostEnvOf(port)}.stop`, "");
-      } catch {
-        child.kill("SIGTERM");
-      }
-      const timer = setTimeout(() => child.kill("SIGTERM"), 15_000);
-      await exited;
-      clearTimeout(timer);
-    } else {
-      child.kill("SIGTERM");
-      await exited;
-    }
+    await stopChild();
     const left = await coresLeftUnder(dir);
     record({ kind: "cores", where: WHERE, left });
     if (left.length > 0) failures.push(`hc processes left by the e2e host (${WHERE}):\n  ${left.join("\n  ")}`);

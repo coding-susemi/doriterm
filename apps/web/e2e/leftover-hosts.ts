@@ -10,7 +10,7 @@ import { sweepRunDir } from "@doriface/host/testing/run-dir";
 import type { FullConfig } from "@playwright/test";
 import { E2E_LAYOUT_ENV, E2E_LAYOUT_LEFT, E2E_LAYOUT_STOPPED, E2E_RUN_ID, hostEnvOf, hostPortOf } from "./config.ts";
 import { ownerFor, releaseClaims } from "./port-claims.ts";
-import { readSavedEnv, readSavedEnvIfWhole } from "./saved-env.ts";
+import { readSavedEnvIfWhole, type SavedEnv } from "./saved-env.ts";
 
 const STOP_WITHIN_MS = 30_000;
 
@@ -23,25 +23,23 @@ function alive(pid: number): boolean {
   }
 }
 
-async function stopHost(file: string): Promise<string> {
-  const { hc, env, pid } = readSavedEnv(file);
+async function stopHost(file: string, { hc, env, pid }: SavedEnv): Promise<string> {
   const session = env["HC_SESSION"] ?? "?";
   if (pid !== undefined && alive(pid)) {
     if (process.platform === "win32") {
-      try {
-        writeFileSync(`${file}.stop`, "");
-      } catch {
-        process.kill(pid, "SIGTERM");
-      }
+      writeFileSync(`${file}.stop`, "");
     } else {
       process.kill(pid, "SIGTERM");
     }
     const deadline = Date.now() + STOP_WITHIN_MS;
     // oxlint-disable-next-line no-await-in-loop -- waits for the host's own shutdown, which stops its cores
     while (alive(pid) && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 200));
-    if (alive(pid)) process.kill(pid, "SIGTERM");
+    if (alive(pid)) {
+      if (process.platform === "win32") throw new Error(`fixture host ${session} did not acknowledge its stop file`);
+      process.kill(pid, "SIGTERM");
+    }
   }
-  if (existsSync(file)) {
+  if (existsSync(file) && process.platform !== "win32") {
     // The host is gone without its shutdown: stop its core directly, as host.ts would have.
     execFileSync(hc, ["connect", "--session", session], {
       env: { ...process.env, ...env },
@@ -149,11 +147,7 @@ export async function stopLayoutHost(
   const pid = host.pid;
   if (pid !== undefined && alive(pid)) {
     if (process.platform === "win32") {
-      try {
-        writeFileSync(`${envFile}.stop`, "");
-      } catch {
-        process.kill(pid, "SIGTERM");
-      }
+      writeFileSync(`${envFile}.stop`, "");
     } else {
       process.kill(pid, "SIGTERM");
     }
@@ -200,8 +194,9 @@ async function stopLeftovers(config: FullConfig, options: LayoutStopOptions): Pr
   const left: string[] = [];
   for (let slot = 0; slot < config.workers; slot++) {
     const file = hostEnvOf(hostPortOf(slot));
+    const host = readSavedEnvIfWhole(file);
     // oxlint-disable-next-line no-await-in-loop -- one host at a time, each fully stopped before the next
-    if (existsSync(file)) left.push(`slot ${slot}: ${await stopHost(file)}`);
+    if (host?.run === E2E_RUN_ID) left.push(`slot ${slot}: ${await stopHost(file, host)}`);
   }
   const layout = await stopLayoutHost(E2E_LAYOUT_ENV, E2E_LAYOUT_LEFT, options);
   // Last, once every host has stopped: any hc process still holding a file under the run's dir (a spec's own scratch

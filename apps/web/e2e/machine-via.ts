@@ -16,6 +16,8 @@ const checkStop = (): void => {
 };
 
 checkStop();
+// Watch from the start of the dial, not only after a simulated slow dial has finished sleeping.
+setInterval(checkStop, 500).unref();
 
 let mode = "";
 try {
@@ -40,14 +42,6 @@ if (mode === "slow") {
 
 mkdirSync(dirname(linePid), { recursive: true });
 appendFileSync(linePid, `${process.pid}\n`);
-
-const timer = setInterval(() => {
-  if (!existsSync(dir)) {
-    socket.destroy();
-    process.exit(0);
-  }
-}, 500);
-timer.unref();
 
 const socket = createConnection(socketPath);
 socket.on("error", (error) => {
