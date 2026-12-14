@@ -503,4 +503,78 @@ describe("Todo 10 local Noise dashboard bootstrap and stream client", () => {
     expect(cachedEntries.size).toBe(0);
     expect(trackedTelemetry).toHaveLength(0);
   });
+
+  test("reconnecting detaches and closes previous link so late frames or close on old link cannot corrupt new link or block gap resync", () => {
+    const dataHandlers = new Set<(bytes: Uint8Array) => void>();
+    const closeHandlers = new Set<(error?: Error) => void>();
+    let link1Closed = false;
+    let link1UnsubCount = 0;
+    const link1: DashboardTransportLink = {
+      send: () => {},
+      onData: (handler) => {
+        dataHandlers.add(handler);
+        return () => {
+          link1UnsubCount += 1;
+        };
+      },
+      onClose: (handler) => {
+        closeHandlers.add(handler);
+        return () => {
+          link1UnsubCount += 1;
+        };
+      },
+      close: () => {
+        link1Closed = true;
+        for (const handler of closeHandlers) handler(undefined);
+      },
+    };
+
+    const link2 = createFakeTransportLink();
+    const client = new DashboardStreamClient();
+    const target: DashboardSubscribeTarget = {
+      sourceId: "omo-1",
+      sessionRelPath: "sessions/main.jsonl",
+      selectedLeafId: "leaf-a",
+    };
+
+    client.attach(link1, "noise-loopback");
+    client.subscribe(target);
+    for (const handler of dataHandlers) {
+      handler(
+        encoder.encode(
+          `${JSON.stringify({ t: "snapshot", epoch: 1, seq: 1, snapshot: makeSnapshot(1, "link1-snap") })}\n`,
+        ),
+      );
+    }
+    expect(client.state.snapshot?.todo.target?.content).toBe("link1-snap");
+
+    client.attach(link2.link, "noise-loopback");
+    client.subscribe(target);
+    expect(link1Closed).toBe(true);
+    expect(link1UnsubCount).toBe(2);
+    expect(client.state.phase).toBe("open");
+
+    link2.pushHostLine({ t: "snapshot", epoch: 2, seq: 1, snapshot: makeSnapshot(2, "link2-snap") });
+    expect(client.state.epoch).toBe(2);
+    expect(client.state.snapshot?.todo.target?.content).toBe("link2-snap");
+
+    for (const handler of dataHandlers) {
+      handler(
+        encoder.encode(
+          `${JSON.stringify({ t: "snapshot", epoch: 99, seq: 1, snapshot: makeSnapshot(99, "stale-link1-poison") })}\n`,
+        ),
+      );
+    }
+    for (const handler of closeHandlers) {
+      handler(new Error("late old link close"));
+    }
+    expect(client.state.phase).toBe("open");
+    expect(client.state.epoch).toBe(2);
+    expect(client.state.snapshot?.todo.target?.content).toBe("link2-snap");
+
+    link2.pushHostLine({ t: "update", epoch: 2, baseSeq: 5, seq: 6, snapshot: makeSnapshot(3, "gapped-on-link2") });
+    expect(client.state.phase).toBe("resyncing");
+    expect(link2.sentLines).toHaveLength(2);
+    expect(JSON.parse(link2.sentLines[1] ?? "")).toMatchObject({ t: "subscribe", sourceId: "omo-1" });
+  });
 });

@@ -72,6 +72,8 @@ export class DashboardStreamClient {
   readonly #queue: DataFrame[] = [];
   readonly #maxQueue: number;
   #link: DashboardTransportLink | null = null;
+  #unsubData: (() => void) | null = null;
+  #unsubClose: (() => void) | null = null;
   #buffer = "";
   #target: DashboardSubscribeTarget | null = null;
   #awaitingSnapshot = false;
@@ -119,8 +121,16 @@ export class DashboardStreamClient {
       queueLength: 0,
       lastError: null,
     });
-    link.onData((bytes) => this.#onData(bytes));
-    link.onClose((error) => {
+    this.#unsubData = link.onData((bytes) => {
+      if (this.#link !== link) return;
+      this.#onData(bytes);
+    });
+    this.#unsubClose = link.onClose((error) => {
+      if (this.#link !== link) return;
+      this.#unsubData?.();
+      this.#unsubClose?.();
+      this.#unsubData = null;
+      this.#unsubClose = null;
       this.#link = null;
       this.#awaitingSnapshot = false;
       this.#updateState({
@@ -179,17 +189,23 @@ export class DashboardStreamClient {
   }
 
   close(): void {
-    const link = this.#link;
     this.#detach();
-    link?.close();
     this.#updateState({ phase: "closed", queueLength: 0 });
   }
 
   #detach(): void {
+    const prev = this.#link;
+    const unsubData = this.#unsubData;
+    const unsubClose = this.#unsubClose;
     this.#link = null;
+    this.#unsubData = null;
+    this.#unsubClose = null;
     this.#buffer = "";
     this.#queue.length = 0;
     this.#awaitingSnapshot = false;
+    unsubData?.();
+    unsubClose?.();
+    prev?.close();
   }
 
   #send(text: string): void {
