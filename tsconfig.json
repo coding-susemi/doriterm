@@ -2,6 +2,7 @@
   "files": [],
   "references": [
     { "path": "packages/protocol" },
+    { "path": "packages/i18n" },
     { "path": "packages/crypto" },
     { "path": "packages/mesh" },
     { "path": "packages/policy" },
