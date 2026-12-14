@@ -1,7 +1,7 @@
 import type { Terminal } from "@doriface/protocol";
 import type { DashboardStateV1 } from "@doriface/protocol/panels";
 import { cn, Notice } from "@doriface/ui";
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { DashboardSnapshot } from "../connection/dashboard-types.ts";
 import type {
   DashboardStreamClient,
@@ -41,6 +41,20 @@ export interface DashboardPaneProps {
 
 const nothing = (): (() => void) => () => undefined;
 
+function containsNode(container: EventTarget, target: EventTarget | null): boolean {
+  if (target === null) return false;
+  if (target === container) return true;
+  if ("contains" in container && typeof container.contains === "function") {
+    return Boolean(container.contains(target as Node));
+  }
+  let current: { readonly parentNode?: unknown } | null = target as { readonly parentNode?: unknown };
+  while (current !== null && current !== undefined) {
+    if (current === container) return true;
+    current = (current.parentNode as { readonly parentNode?: unknown } | null | undefined) ?? null;
+  }
+  return false;
+}
+
 export function DashboardPane({
   binding,
   snapshot: snapshotProp,
@@ -64,9 +78,12 @@ export function DashboardPane({
   const streamPhase: DashboardStreamPhase = activeStream?.phase ?? (snapshot !== null ? "open" : "idle");
 
   const [prefs, setPrefs] = useState<DashboardDevicePrefs>(() => loadDashboardDevicePrefs(binding, storage));
+  const [follow, setFollow] = useState(true);
+  const focusedInsideRef = useRef(false);
 
   useEffect(() => {
     setPrefs(loadDashboardDevicePrefs(binding, storage));
+    setFollow(true);
   }, [binding.sourceCoreId, binding.sourceId, binding.sessionId, binding.on, storage]);
 
   const updatePrefs = useCallback(
@@ -80,13 +97,9 @@ export function DashboardPane({
     [binding, storage],
   );
 
-  const handleToggleFollow = () => {
-    updatePrefs((prev) => ({ ...prev, follow: !prev.follow }));
-  };
-
   const handlePauseFollow = useCallback(() => {
-    updatePrefs((prev) => (prev.follow ? { ...prev, follow: false } : prev));
-  }, [updatePrefs]);
+    setFollow(false);
+  }, []);
 
   const handleRoleSelect = (role: DashboardRole) => {
     updatePrefs((prev) => ({ ...prev, activeRole: role }));
@@ -108,7 +121,7 @@ export function DashboardPane({
           <TodoView
             todo={snapshot?.todo ?? null}
             filter=""
-            follow={prefs.follow}
+            follow={follow}
             completedExpanded={prefs.completedExpanded}
             onToggleCompleted={() => updatePrefs((prev) => ({ ...prev, completedExpanded: !prev.completedExpanded }))}
             scrollAnchor={prefs.scrollAnchors.todo}
@@ -121,7 +134,7 @@ export function DashboardPane({
           <CollabView
             collab={snapshot?.collab ?? null}
             filter=""
-            follow={prefs.follow}
+            follow={follow}
             scrollAnchor={prefs.scrollAnchors.collab}
             onScrollAnchor={(top) => handleScrollAnchor("collab", top)}
             onPauseFollow={handlePauseFollow}
@@ -132,7 +145,7 @@ export function DashboardPane({
           <WorkersView
             workers={snapshot?.workers ?? null}
             filter=""
-            follow={prefs.follow}
+            follow={follow}
             scrollAnchor={prefs.scrollAnchors.workers}
             onScrollAnchor={(top) => handleScrollAnchor("workers", top)}
             onPauseFollow={handlePauseFollow}
@@ -143,7 +156,7 @@ export function DashboardPane({
           <DagView
             dag={snapshot?.dag ?? null}
             filter=""
-            follow={prefs.follow}
+            follow={follow}
             scrollAnchor={prefs.scrollAnchors.dag}
             onScrollAnchor={(top) => handleScrollAnchor("dag", top)}
             onPauseFollow={handlePauseFollow}
@@ -158,15 +171,31 @@ export function DashboardPane({
       data-dashboard-pane=""
       data-layout={isCompact ? "phone-tabs" : "desktop-4pane"}
       data-ratios={isCompact ? undefined : "28:28:30"}
-      data-follow={prefs.follow ? "on" : "off"}
+      data-follow={follow ? "on" : "off"}
+      onWheelCapture={(event) => {
+        if (event.deltaY !== 0) handlePauseFollow();
+      }}
+      onPointerDownCapture={handlePauseFollow}
+      onFocusCapture={() => {
+        focusedInsideRef.current = true;
+        handlePauseFollow();
+      }}
+      onBlurCapture={(event) => {
+        if (event.relatedTarget === null || !containsNode(event.currentTarget, event.relatedTarget)) {
+          focusedInsideRef.current = false;
+          setFollow(true);
+        }
+      }}
+      onPointerLeave={(event) => {
+        const activeEl = typeof document !== "undefined" ? document.activeElement : null;
+        const stillFocused =
+          focusedInsideRef.current ||
+          (activeEl !== null && activeEl !== event.currentTarget && containsNode(event.currentTarget, activeEl));
+        if (!stillFocused) setFollow(true);
+      }}
       className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-hidden bg-background p-2.5"
     >
-      <DashboardToolbar
-        heading={heading}
-        streamPhase={streamPhase}
-        follow={prefs.follow}
-        onToggleFollow={handleToggleFollow}
-      />
+      <DashboardToolbar heading={heading} streamPhase={streamPhase} />
 
       {snapshot?.bindingError !== undefined ? (
         <Notice tone="warning" title={t("error.binding", { detail: snapshot.bindingError })} />

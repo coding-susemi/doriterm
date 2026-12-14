@@ -140,6 +140,15 @@ class MiniNode {
     this.dispatchEvent({ type: "click", bubbles: true });
   }
 
+  contains(other: MiniNode | null): boolean {
+    let current: MiniNode | null = other;
+    while (current !== null) {
+      if (current === this) return true;
+      current = current.parentNode;
+    }
+    return false;
+  }
+
   findAll(predicate: (node: MiniNode) => boolean, out: MiniNode[] = []): MiniNode[] {
     if (predicate(this)) out.push(this);
     for (const child of this.childNodes) child.findAll(predicate, out);
@@ -376,6 +385,12 @@ describe("Todo 11 DashboardPane responsive UI, Follow persistence, focus safety,
     expect(desktopHtml).toContain("[ulwbrain] 검증 질의");
     expect(desktopHtml).toContain("[ulwbrain] 작업자");
 
+    const idleSplitHtml = renderToStaticMarkup(
+      <DashboardPane binding={BINDING} snapshot={null} viewportWidth={1440} storage={storage} heading={false} />,
+    );
+    expect(idleSplitHtml).not.toContain("data-dashboard-toolbar");
+    expect(idleSplitHtml).not.toContain("data-dashboard-status");
+
     const phoneHtml = renderToStaticMarkup(
       <DashboardPane binding={BINDING} snapshot={snap} viewportWidth={390} storage={storage} />,
     );
@@ -387,7 +402,7 @@ describe("Todo 11 DashboardPane responsive UI, Follow persistence, focus safety,
     expect(phoneHtml).toContain('data-role-tab="dag"');
   });
 
-  test("Follow ON reveals updates without stealing focus; Follow OFF persists across stream reconnect and ko<->en switch; Focus/Open validate ownership", async () => {
+  test("Auto-follow is 100% automatic without a Follow button, hides toolbar when open without heading, pauses on interaction, and resumes when focus/pointer leaves", async () => {
     setWebLocalePreference("ko");
     const storage = memoryStorage();
     const stream = new DashboardStreamClient();
@@ -417,6 +432,7 @@ describe("Todo 11 DashboardPane responsive UI, Follow persistence, focus safety,
           liveTerminals={[LIVE_TERMINAL]}
           viewportWidth={1440}
           storage={storage}
+          heading={false}
         />,
       );
     });
@@ -431,16 +447,36 @@ describe("Todo 11 DashboardPane responsive UI, Follow persistence, focus safety,
     expect(doc.activeElement).toBe(terminalSentinel);
     expect(container.findAll((n) => n.focusCalls > 0)).toHaveLength(0);
 
+    // No red-box toolbar header or Follow button when stream is open and heading=false.
+    expect(container.findAll((n) => n.hasAttribute("data-dashboard-toolbar"))).toHaveLength(0);
+    expect(container.findAll((n) => n.hasAttribute("data-dashboard-status"))).toHaveLength(0);
     expect(container.textContent).not.toContain("세션:");
     expect(container.textContent).not.toContain("sess-ui");
+    expect(container.textContent).not.toContain("실시간");
     expect(container.findAll((n) => n.tagName === "INPUT")).toHaveLength(0);
 
     const buttons = container.findAll((n) => n.tagName === "BUTTON");
     expect(buttons.find((b) => b.textContent.includes("터미널 포커스"))).toBeUndefined();
     expect(buttons.find((b) => b.textContent.includes("터미널 열기"))).toBeUndefined();
-    const followBtn = buttons.find((b) => b.textContent.includes("따라가기 켜짐"));
-    expect(followBtn).toBeDefined();
+    expect(buttons.find((b) => b.textContent.includes("따라가기"))).toBeUndefined();
 
+    // Compact status badge shows only for connecting/resyncing/error/closed.
+    const linkErr = makeFakeLink();
+    await act(async () => {
+      stream.attach(linkErr.link, "noise-loopback");
+      stream.close();
+    });
+    expect(container.findAll((n) => n.hasAttribute("data-dashboard-status"))).toHaveLength(1);
+    expect(container.textContent).toContain("연결 종료");
+
+    const linkReopen = makeFakeLink();
+    await act(async () => {
+      stream.attach(linkReopen.link, "noise-loopback");
+      linkReopen.pushFrame({ t: "snapshot", epoch: 2, seq: 1, snapshot: makeSnapshot(3, "재연결 후 작업") });
+    });
+    expect(container.findAll((n) => n.hasAttribute("data-dashboard-status"))).toHaveLength(0);
+
+    // Wheel pauses follow; pointer leaving resumes follow automatically when not focused inside.
     const todoScroller = container.findAll((n) => n.getAttribute("data-scroll-role") === "todo")[0];
     expect(todoScroller).toBeDefined();
     await act(async () => {
@@ -448,31 +484,35 @@ describe("Todo 11 DashboardPane responsive UI, Follow persistence, focus safety,
     });
     expect(container.findAll((n) => n.getAttribute("data-follow") === "off")).toHaveLength(1);
 
-    const resumeBtn = container
-      .findAll((n) => n.tagName === "BUTTON")
-      .find((b) => b.textContent.includes("따라가기 꺼짐"));
-    expect(resumeBtn).toBeDefined();
+    const paneEl = container.findAll((n) => n.hasAttribute("data-dashboard-pane"))[0];
+    expect(paneEl).toBeDefined();
     await act(async () => {
-      resumeBtn?.click();
+      paneEl?.dispatchEvent({ type: "pointerout", relatedTarget: terminalSentinel, bubbles: true });
+      paneEl?.dispatchEvent({ type: "mouseout", relatedTarget: terminalSentinel, bubbles: true });
     });
     expect(container.findAll((n) => n.getAttribute("data-follow") === "on")).toHaveLength(1);
 
-    const followOnBtn = container
-      .findAll((n) => n.tagName === "BUTTON")
-      .find((b) => b.textContent.includes("따라가기 켜짐"));
+    // Focus inside pauses follow; pointerleave alone keeps paused while focused; blur leaving resumes follow.
+    const roleSection = container.findAll((n) => n.getAttribute("data-dashboard-role") === "todo")[0];
+    expect(roleSection).toBeDefined();
     await act(async () => {
-      followOnBtn?.click();
+      roleSection?.dispatchEvent({ type: "focusin", target: roleSection, bubbles: true });
     });
     expect(container.findAll((n) => n.getAttribute("data-follow") === "off")).toHaveLength(1);
 
-    const link2 = makeFakeLink();
     await act(async () => {
-      stream.attach(link2.link, "noise-loopback");
-      link2.pushFrame({ t: "snapshot", epoch: 2, seq: 1, snapshot: makeSnapshot(3, "재연결 후 작업") });
-      setWebLocalePreference("en");
+      paneEl?.dispatchEvent({ type: "pointerout", relatedTarget: terminalSentinel, bubbles: true });
+      paneEl?.dispatchEvent({ type: "mouseout", relatedTarget: terminalSentinel, bubbles: true });
     });
+    expect(container.findAll((n) => n.getAttribute("data-follow") === "off")).toHaveLength(1);
 
     await act(async () => {
+      roleSection?.dispatchEvent({ type: "focusout", target: roleSection, relatedTarget: terminalSentinel, bubbles: true });
+    });
+    expect(container.findAll((n) => n.getAttribute("data-follow") === "on")).toHaveLength(1);
+
+    await act(async () => {
+      setWebLocalePreference("en");
       root.render(
         <DashboardPane
           binding={BINDING}
@@ -488,10 +528,10 @@ describe("Todo 11 DashboardPane responsive UI, Follow persistence, focus safety,
       );
     });
 
-    const paneEl = container.findAll((n) => n.hasAttribute("data-dashboard-pane"))[0];
-    expect(paneEl?.getAttribute("data-follow")).toBe("off");
-    expect(paneEl?.getAttribute("data-layout")).toBe("phone-tabs");
-    expect(container.textContent).toContain("Follow OFF");
+    const phonePaneEl = container.findAll((n) => n.hasAttribute("data-dashboard-pane"))[0];
+    expect(phonePaneEl?.getAttribute("data-follow")).toBe("on");
+    expect(phonePaneEl?.getAttribute("data-layout")).toBe("phone-tabs");
+    expect(container.textContent).not.toContain("Follow");
     expect(container.textContent).not.toContain("Focus terminal");
     expect(container.textContent).not.toContain("Open terminal");
   });

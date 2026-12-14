@@ -37,7 +37,7 @@ test.afterEach(() => {
 
 const dashboard = (page: Page) => page.locator("[data-dashboard-pane]");
 
-test("dual-locale en/ko DashboardPane: 28:28:30 at 1440, four role tabs at 390, Follow OFF, NFC filtering and Korean settings search", async ({
+test("dual-locale en/ko DashboardPane: 28:28:30 at 1440, four role tabs at 390, auto-follow pause/resume, and Korean settings search", async ({
   page,
 }) => {
   const verifyClean = await setupCleanPage(page);
@@ -61,15 +61,11 @@ test("dual-locale en/ko DashboardPane: 28:28:30 at 1440, four role tabs at 390, 
   expect(columns.dag).toBeCloseTo(30 / 86, 2);
 
   await expect(dash).toHaveAttribute("data-follow", "on");
-  await dash.getByRole("button", { name: "Auto-follow active item" }).click();
-  await expect(dash).toHaveAttribute("data-follow", "off");
-  await expect(dash.getByRole("button", { name: "Auto-follow active item" })).toHaveAttribute("aria-pressed", "false");
-  await expect(dash).toContainText("Follow OFF");
+  await expect(dash.getByRole("button", { name: /Auto-follow|따라가기/ })).toHaveCount(0);
   await expect(dash.getByRole("searchbox")).toHaveCount(0);
 
   await switchLocaleInSettings(page, "ko");
-  await expect(dash).toHaveAttribute("data-follow", "off");
-  await expect(dash).toContainText("따라가기 꺼짐");
+  await expect(dash).toHaveAttribute("data-follow", "on");
 
   await page.getByRole("link", { name: /^설정/ }).first().click();
   const settings = page.locator("[data-settings-dialog]");
@@ -90,7 +86,7 @@ test("dual-locale en/ko DashboardPane: 28:28:30 at 1440, four role tabs at 390, 
 
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("lang", "ko");
-  await expect(dash).toHaveAttribute("data-follow", "off");
+  await expect(dash).toHaveAttribute("data-follow", "on");
 
   await page.setViewportSize(PHONE.viewport);
   await expect(page.getByRole("navigation", { name: "섹션" })).toBeVisible({ timeout: 15_000 });
@@ -111,7 +107,7 @@ test("dual-locale en/ko DashboardPane: 28:28:30 at 1440, four role tabs at 390, 
 
   await switchLocaleInSettings(page, "en");
   await expect(dash).toHaveAttribute("data-layout", "phone-tabs", { timeout: 15_000 });
-  await expect(dash).toHaveAttribute("data-follow", "off");
+  await expect(dash).toHaveAttribute("data-follow", "on");
   const enTabs = dash.getByRole("tablist", { name: "Dashboard" });
   await Promise.all(
     ["Todo", "Collab", "Workers", "DAG"].map((label) => expect(enTabs.getByRole("tab", { name: label })).toBeVisible()),
@@ -371,6 +367,6 @@ test("fault: a DashboardPane whose Korean catalog lacks a key renders the Englis
   await expect(dash).toBeVisible({ timeout: 20_000 });
   // A half-translated catalog must still name the pane and its field in Korean, never blank or hang the render.
   await expect(dash.getByRole("heading", { name: "대시보드" })).toBeVisible();
-  await expect(dash.getByRole("button", { name: "활성 항목 자동 따라가기" })).toBeVisible();
+  await expect(dash.getByRole("region", { name: "할 일" })).toBeVisible();
   verifyClean();
 });
