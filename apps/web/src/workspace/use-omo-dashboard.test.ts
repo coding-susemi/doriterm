@@ -6,6 +6,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { buildTabs } from "./layout-model.ts";
 import { terminal } from "./shell-actions.fixture.ts";
+import { tabEntry } from "./tab-entry.ts";
 import type { MachineLayout } from "./use-layout-docs.ts";
 import { isOmoTerminal, resolveOmoDashboardBinding, useOmoDashboard } from "./use-omo-dashboard.ts";
 import { usePanels, type PanelDeps } from "./use-panels.ts";
@@ -160,6 +161,7 @@ test("isOmoTerminal & resolveOmoDashboardBinding identify OmO/senpi sessions and
   } as unknown as Parameters<typeof resolveOmoDashboardBinding>[1];
 
   expect(resolveOmoDashboardBinding(plainShell, fakeLayout)).toBeNull();
+  expect(resolveOmoDashboardBinding(oscSenpi, fakeLayout)).toBeNull();
   expect(resolveOmoDashboardBinding(senpiTerm, fakeLayout)).toEqual({
     v: 1,
     sourceCoreId: "core-1",
@@ -184,11 +186,21 @@ test("syncDashboardBeside auto-opens once beside OmO terminal without stealing f
   await h.doc.refresh();
 
   const first = await h.renderFor("p-term-1", "tab-1");
-  expect(await first.actions.syncDashboardBeside?.(makeBinding("ses-1"))).toBe(true);
+  expect(
+    await Promise.all([
+      first.actions.syncDashboardBeside?.(makeBinding("ses-1")),
+      first.actions.syncDashboardBeside?.(makeBinding("ses-1")),
+    ]),
+  ).toEqual([true, false]);
+  expect(h.doc.state).toMatchObject({ phase: "ready", version: 2 });
   expect(h.focus).toEqual([]);
   await h.doc.refresh();
   expect(h.panes().filter((p) => p.mod === dashboard)).toHaveLength(1);
   expect(h.panes().find((p) => p.mod === dashboard)?.props).toEqual(makeBinding("ses-1"));
+
+  const { active } = await h.renderFor("p-term-1", "tab-1");
+  const renamed = { ...terminal("t1"), labels: { "herdr.name": "my lane" } };
+  expect(tabEntry({ ...active, name: "old layout name" }, 0, new Map([["t1", renamed]])).title).toBe("my lane");
 
   const second = await h.renderFor("p-term-2", "tab-2");
   expect(await second.actions.syncDashboardBeside?.(makeBinding("ses-2"))).toBe(true);
@@ -240,7 +252,12 @@ test("explicit closePanel suppresses re-auto-open for that session only, and man
 
   expect(await p3.actions.syncDashboardBeside?.(makeBinding("ses-B"))).toBe(true);
   await h.doc.refresh();
-  expect(h.panes().filter((p) => p.mod === dashboard).map((p) => p.props)).toEqual([makeBinding("ses-B")]);
+  expect(
+    h
+      .panes()
+      .filter((p) => p.mod === dashboard)
+      .map((p) => p.props),
+  ).toEqual([makeBinding("ses-B")]);
 
   const p4 = await h.renderFor("p-term-1", "tab-1");
   const dashB = h.panes().find((p) => p.mod === dashboard);
@@ -252,7 +269,12 @@ test("explicit closePanel suppresses re-auto-open for that session only, and man
   const p5 = await h.renderFor("p-term-1", "tab-1");
   expect(await p5.actions.openPanel(dashboard, "Dashboard", makeBinding("ses-A"), { beside: true })).toBe(true);
   await h.doc.refresh();
-  expect(h.panes().filter((p) => p.mod === dashboard).map((p) => p.props)).toEqual([makeBinding("ses-A")]);
+  expect(
+    h
+      .panes()
+      .filter((p) => p.mod === dashboard)
+      .map((p) => p.props),
+  ).toEqual([makeBinding("ses-A")]);
 });
 
 function OmoHookProbe({
@@ -285,6 +307,7 @@ test("useOmoDashboard triggers syncDashboardBeside only when a live OmO terminal
       },
     }) as unknown as Parameters<typeof useOmoDashboard>[0];
 
+  const starting = { ...terminal("t2"), status: { app: "senpi", state: "working" } };
   const terms = [
     terminal("t1"),
     { ...terminal("t2"), labels: { agent: "senpi", omo_session: "ses-hook-1" } },
@@ -313,6 +336,17 @@ test("useOmoDashboard triggers syncDashboardBeside only when a live OmO terminal
   });
   expect(synced).toEqual([]);
 
+  // OSC status precedes the stable session label; never persist a placeholder binding.
+  await act(async () => {
+    root.render(
+      createElement(OmoHookProbe, {
+        layout: makeLayout({ restored: true, mod: null, address: "t2", paneId: "p2" }),
+        terminals: [starting],
+      }),
+    );
+  });
+  expect(synced).toEqual([]);
+
   // OmO terminal t2 focused -> opens/syncs ses-hook-1.
   await act(async () => {
     root.render(
@@ -322,9 +356,7 @@ test("useOmoDashboard triggers syncDashboardBeside only when a live OmO terminal
       }),
     );
   });
-  expect(synced).toEqual([
-    { v: 1, sourceCoreId: "core-1", sourceId: "omo", sessionId: "ses-hook-1" },
-  ]);
+  expect(synced).toEqual([{ v: 1, sourceCoreId: "core-1", sourceId: "omo", sessionId: "ses-hook-1" }]);
 
   // Dashboard pane itself focused -> no extra sync.
   await act(async () => {

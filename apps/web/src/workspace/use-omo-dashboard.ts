@@ -19,7 +19,9 @@ export function omoSessionIdOf(terminal: Session): string | null {
 
 export function resolveOmoDashboardBinding(terminal: Session, layout: Layout): DashboardStateV1 | null {
   if (!isOmoTerminal(terminal)) return null;
-  const sessionId = omoSessionIdOf(terminal) ?? "default";
+  // OSC status can arrive before the extension labels the terminal. There is no session "default" to auto-bind.
+  const sessionId = omoSessionIdOf(terminal);
+  if (sessionId === null) return null;
   const machine = layout.active?.machine ?? null;
   const sourceCoreId = layout.layoutOf(machine)?.coreId ?? layout.layoutOf(null)?.coreId ?? "local";
   return machine === null

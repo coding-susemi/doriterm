@@ -309,6 +309,19 @@ describe("terminalTitle", () => {
     expect(terminalTitle(terminal({ name: "deploy", title: "~", status: omo }))).toBe("deploy");
   });
 
+  test("shared OmO role and activity titles do not hide the distinct lane names in tabs and agent rows", () => {
+    const role = { ...omo, title: "PiOMO · Sisyphus" };
+    const docs = terminal({ address: "t2", name: "docs", status: role, title: "Running eval" });
+    const review = terminal({ address: "t3", name: "review", status: role });
+    expect(tabTitle("", 0, docs)).toBe("docs");
+    expect(tabTitle("", 1, review)).toBe("review");
+    expect(toAgent(docs, 0).name).toBe("docs");
+    expect(toAgent(review, 0).name).toBe("review");
+    expect(terminalTitle({ ...docs, name: "restored-t2" })).toBe("t2 · omo · doriface");
+    expect(terminalTitle({ ...docs, title: "PiOMO - Review changes - user" })).toBe("Review changes");
+    expect(terminalTitle({ ...docs, labels: { "herdr.name": "my label" } })).toBe("my label");
+  });
+
   test("internal handles never show: the program and folder stand in", () => {
     for (const name of ["opened-a1b2c3d4e5f6", "restored-t12", "mv-x", "moved-y", "t42"])
       expect(terminalTitle(terminal({ name, argv: ["zsh"], title: "lo@box: ~/w" }))).toBe("zsh · doriface");

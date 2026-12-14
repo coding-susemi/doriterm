@@ -241,8 +241,9 @@ function ConnectedDashboardPane(props: {
   readonly tab: string;
   readonly pane: string;
   readonly heading: boolean;
+  readonly shown: boolean;
 }) {
-  const stream = useDashboardStream(props.binding);
+  const stream = useDashboardStream(props.binding, { enabled: props.shown });
   return (
     <DashboardPane
       binding={props.binding}
@@ -275,7 +276,14 @@ const dashboard: PaneKind = {
             on: machineOn,
           };
     return (
-      <ConnectedDashboardPane binding={binding} actions={ctx.actions} tab={ctx.tab} pane={ctx.pane} heading={!ctx.titled} />
+      <ConnectedDashboardPane
+        binding={binding}
+        actions={ctx.actions}
+        tab={ctx.tab}
+        pane={ctx.pane}
+        heading={!ctx.titled}
+        shown={ctx.shown}
+      />
     );
   },
 };

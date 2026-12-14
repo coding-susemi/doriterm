@@ -1,5 +1,6 @@
 import type { DashboardStateV1 } from "@doriface/protocol/panels";
-import { use, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { use, useEffect, useEffectEvent, useMemo, useRef, useSyncExternalStore } from "react";
+import { maintainDashboardStream } from "../connection/dashboard-lifecycle.ts";
 import { loopbackDashboardSourcesUrl } from "../connection/dashboard-noise.ts";
 import { DashboardStreamClient } from "../connection/dashboard-stream.ts";
 import { isConfigured, type ConnectionSettings } from "../connection/settings.ts";
@@ -7,9 +8,18 @@ import { connectionStore } from "../connection/store.ts";
 import { NO_TERMINALS } from "../roster/terminals-state.ts";
 import { LiveTerminalsContext } from "../workspace/use-shown.ts";
 
-const RECONNECT_MS = 2_000;
-const TRANSIENT_SUBSCRIBE_RETRY_MS = 750;
 const nothing = (): (() => void) => () => undefined;
+
+function readDialKey(): string | null {
+  const { phase } = connectionStore.state;
+  const s = connectionStore.settings;
+  if (phase === "unconfigured" || phase === "host-failed" || !isConfigured(s)) return null;
+  return JSON.stringify(
+    s.mode === "loopback"
+      ? [s.mode, s.loopbackUrl, s.token, s.keySlot]
+      : [s.mode, s.relayUrl, s.directUrl, s.hostId, s.hostKey, s.keySlot],
+  );
+}
 
 function decodeBase64UrlUtf8(encoded: string): string | null {
   if (encoded === "") return null;
@@ -42,9 +52,9 @@ async function ensureLoopbackSourceRegistered(
     },
     body: JSON.stringify({ id: preferredId, rootDir, label: "OmO" }),
     cache: "no-store",
-    signal,
+    signal: AbortSignal.any([signal, AbortSignal.timeout(5_000)]),
   });
-  if (!response.ok) return preferredId;
+  if (!response.ok) throw new Error(`dashboard source registration failed (${response.status})`);
   const payload: unknown = await response.json().catch(() => null);
   if (typeof payload !== "object" || payload === null) return preferredId;
   const source = Reflect.get(payload, "source");
@@ -58,114 +68,61 @@ export function useDashboardStream(
   options: { readonly enabled?: boolean | undefined } = {},
 ): DashboardStreamClient | undefined {
   const enabled = options.enabled ?? true;
-  const connState = useSyncExternalStore(connectionStore.subscribe, () => connectionStore.state, () => connectionStore.state);
-  const settings = connectionStore.settings;
+  const readDialSettings = useEffectEvent(() => connectionStore.settings);
+  const dialKey = useSyncExternalStore(connectionStore.subscribe, readDialKey, () => null);
+  const { sourceId, sessionId, on } = binding;
+  const local = connectionStore.settings.mode === "loopback" && on === undefined;
   const live = use(LiveTerminalsContext);
-  const terminals = useSyncExternalStore(
-    live?.subscribe ?? nothing,
-    () => (live?.state ?? NO_TERMINALS).terminals,
-    () => (live?.state ?? NO_TERMINALS).terminals,
+  const readRootHints = (): string => {
+    const terminal = (live?.state ?? NO_TERMINALS).terminals.find(
+      (term) =>
+        term.state === "live" && !term.address.includes("/") && term.labels["omo_session"]?.trim() === sessionId,
+    );
+    return `${terminal?.labels["omo_root_b64"] ?? ""}.${terminal?.labels["omo_task_root_b64"] ?? ""}`;
+  };
+  const rootHints = useSyncExternalStore(
+    enabled && local ? (live?.subscribe ?? nothing) : nothing,
+    enabled && local ? readRootHints : () => ".",
+    () => ".",
   );
 
-  const rootHint = useMemo(() => {
-    const matched = terminals.find(
-      (term) => term.state === "live" && term.labels["omo_session"] === binding.sessionId,
-    );
-    const b64 = matched?.labels["omo_root_b64"];
-    return typeof b64 === "string" ? decodeBase64UrlUtf8(b64) : null;
-  }, [terminals, binding.sessionId]);
-
-  const [client] = useState(() => new DashboardStreamClient());
-  const registeredKeyRef = useRef<string | null>(null);
-  const resolvedSourceIdRef = useRef<string>(binding.sourceId);
-  const dialKeyRef = useRef<string>("");
-  const [reconnectTick, setReconnectTick] = useState(0);
-
-  const settingsKey = `${settings.mode}\0${settings.loopbackUrl}\0${settings.hostId}\0${settings.hostKey}\0${settings.token}`;
-  const canDial =
-    enabled &&
-    typeof window !== "undefined" &&
-    isConfigured(settings) &&
-    binding.sourceId.trim() !== "" &&
-    binding.sessionId.trim() !== "" &&
-    connState.phase !== "unconfigured" &&
-    connState.phase !== "host-failed";
+  const client = useMemo(() => new DashboardStreamClient(), [dialKey, sourceId, sessionId, on]);
+  const mainRegistration = useRef<{ readonly key: string; readonly id: string } | null>(null);
+  const taskRegistration = useRef<string | null>(null);
+  const canDial = enabled && dialKey !== null && sourceId.trim() !== "" && sessionId.trim() !== "";
 
   useEffect(() => {
     if (!canDial) return undefined;
-    let cancelled = false;
-    const abort = new AbortController();
-    let retryTimer: ReturnType<typeof setTimeout> | undefined;
-
-    const scheduleRetry = (delayMs = RECONNECT_MS): void => {
-      if (cancelled || retryTimer !== undefined) return;
-      retryTimer = setTimeout(() => {
-        retryTimer = undefined;
-        if (!cancelled) setReconnectTick((tick) => tick + 1);
-      }, delayMs);
-    };
-
-    const run = async (): Promise<void> => {
-      let sourceId = binding.sourceId;
-      if (rootHint !== null && settings.mode === "loopback") {
-        const regKey = `${settingsKey}\0${binding.sourceId}\0${rootHint}`;
-        if (registeredKeyRef.current !== regKey) {
-          try {
-            sourceId = await ensureLoopbackSourceRegistered(settings, binding.sourceId, rootHint, abort.signal);
-            registeredKeyRef.current = regKey;
-            resolvedSourceIdRef.current = sourceId;
-          } catch {
-            // Best-effort: fallback to binding.sourceId on stream connect.
-          }
-        } else {
-          sourceId = resolvedSourceIdRef.current;
-        }
+    const settings = readDialSettings();
+    const [root = "", taskRoot = ""] = rootHints.split(".");
+    const rootHint = decodeBase64UrlUtf8(root);
+    const taskRootHint = decodeBase64UrlUtf8(taskRoot);
+    const mainKey = JSON.stringify([dialKey, sourceId, rootHint]);
+    const taskKey = JSON.stringify([dialKey, sourceId, taskRootHint]);
+    return maintainDashboardStream(client, async (signal) => {
+      if (
+        rootHint !== null &&
+        (mainRegistration.current?.key !== mainKey || client.state.lastError?.startsWith("UNREGISTERED:") === true)
+      ) {
+        const id = await ensureLoopbackSourceRegistered(settings, sourceId, rootHint, signal).catch(() => undefined);
+        if (id !== undefined && !signal.aborted) mainRegistration.current = { key: mainKey, id };
       }
-      if (cancelled) return;
-
-      const target = {
-        sourceId,
-        sessionId: binding.sessionId,
-        selectedLeafId: "latest",
-      };
-      const phase = client.state.phase;
-      if (phase === "open" && dialKeyRef.current === settingsKey) {
+      if (taskRootHint !== null && taskRegistration.current !== taskKey && !signal.aborted) {
+        const id = await ensureLoopbackSourceRegistered(settings, `${sourceId}-task`, taskRootHint, signal).catch(
+          () => undefined,
+        );
+        if (id !== undefined && !signal.aborted) taskRegistration.current = taskKey;
+      }
+      if (signal.aborted) return;
+      const resolved = mainRegistration.current?.key === mainKey ? mainRegistration.current.id : sourceId;
+      const target = { sourceId: resolved, sessionId, selectedLeafId: "latest" };
+      if (client.state.phase === "open" || client.state.phase === "resyncing") {
         client.subscribe(target);
-        return;
-      }
-      dialKeyRef.current = settingsKey;
-      try {
-        await client.connect(settings, target, { signal: abort.signal });
-      } catch {
-        if (!cancelled) scheduleRetry();
-      }
-    };
-
-    void run();
-
-    const unsub = client.subscribeListener(() => {
-      if (cancelled) return;
-      const next = client.state;
-      if (next.phase === "closed" || next.phase === "error") {
-        scheduleRetry(RECONNECT_MS);
-        return;
-      }
-      if (next.lastError !== null && next.snapshot === null) {
-        const isStartupRace =
-          next.lastError.startsWith("ENOENT:") || next.lastError.startsWith("UNREGISTERED:");
-        scheduleRetry(isStartupRace ? TRANSIENT_SUBSCRIBE_RETRY_MS : RECONNECT_MS);
+      } else {
+        await client.connect(settings, target, { signal });
       }
     });
-
-    return () => {
-      cancelled = true;
-      abort.abort();
-      unsub();
-      if (retryTimer !== undefined) clearTimeout(retryTimer);
-    };
-  }, [canDial, client, binding.sourceId, binding.sessionId, rootHint, settings, settingsKey, reconnectTick]);
-
-  useEffect(() => () => client.close(), [client]);
+  }, [canDial, client, dialKey, sourceId, sessionId, on, rootHints]);
 
   return canDial ? client : undefined;
 }

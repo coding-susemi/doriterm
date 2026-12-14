@@ -1,4 +1,5 @@
 import { STATUS_ORDER, type WorkspaceTab } from "@doriface/ui";
+import { PANEL_MODS } from "@doriface/protocol/panels";
 import { agentStatus } from "./attention.ts";
 import type { LayoutTab } from "./layout-model.ts";
 import { programKind, type Session, tabName, tabTitle } from "./model.ts";
@@ -24,6 +25,8 @@ export function tabEntry(
   });
   const agent = shown.find((terminal) => programKind(terminal) === "agent");
   const first = shown[0];
+  // An attached dashboard does not turn a terminal's tab into a separately named group.
+  const sole = tab.panes.filter((pane) => pane.mod !== PANEL_MODS.dashboard).length === 1 ? first : undefined;
   const lead = agent ?? first;
   const icon = lead === undefined ? panelIcon(tab.panes[0]?.mod ?? null) : frontIcon(lead);
   const statuses = new Set(shown.map(agentStatus));
@@ -32,7 +35,7 @@ export function tabEntry(
   return {
     id: tab.key,
     arrivalKey: tab.mount ?? tab.key,
-    title: tabTitle(tabName(tab.name, tab.panes.length === 1 ? first : undefined), position, agent, first),
+    title: tabTitle(tabName(tab.name, sole), position, agent, first),
     controls: panelId(tab.key),
     pinned: tab.pinned,
     ...(icon === undefined ? {} : { icon }),

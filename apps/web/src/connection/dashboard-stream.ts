@@ -145,9 +145,19 @@ export class DashboardStreamClient {
     target: DashboardSubscribeTarget,
     options: DashboardDialOptions = {},
   ): Promise<void> {
-    this.#target = target;
-    this.#updateState({ phase: "connecting", lastError: null });
+    const previous = this.#target;
+    this.#updateState({
+      phase: "connecting",
+      lastError: null,
+      ...(previous !== null && (previous.sourceId !== target.sourceId || previous.sessionId !== target.sessionId)
+        ? { snapshot: null }
+        : {}),
+    });
     const { link, transport } = await connectDashboardNoise(settings, options);
+    if (options.signal?.aborted === true) {
+      link.close();
+      return;
+    }
     this.attach(link, transport);
     this.subscribe(target);
   }
@@ -267,15 +277,12 @@ export class DashboardStreamClient {
       this.#queue.length >= this.#maxQueue && frame.t === "update"
         ? coalesceInboundFrame(this.#queue, frame)
         : this.#enqueueFrame(frame);
-    if (dropped > 0) {
-      this.#updateState({
-        droppedFrames: this.#state.droppedFrames + dropped,
-        queueLength: this.#queue.length,
-      });
+    if (this.#paused) {
+      this.#updateState({ queueLength: this.#queue.length, droppedFrames: this.#state.droppedFrames + dropped });
     } else {
-      this.#updateState({ queueLength: this.#queue.length });
+      // The normal path drains synchronously; publishing its transient queue depth renders subscribers twice.
+      this.flush();
     }
-    if (!this.#paused) this.flush();
   }
 
   #enqueueFrame(frame: DataFrame): number {

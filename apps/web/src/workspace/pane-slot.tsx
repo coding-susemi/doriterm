@@ -2,7 +2,7 @@ import type { HcConnection } from "@doriface/client";
 import type { Axis } from "@doriface/protocol/layout";
 import type { PaneGrant } from "../browser/use-agent-grant.ts";
 import type { JsonObject } from "@doriface/protocol";
-import { memo, useCallback, useRef, type ReactNode } from "react";
+import { memo, useCallback, useMemo, useRef, type ReactNode } from "react";
 import { useWorkspaceT } from "../i18n/catalogs/workspace.ts";
 import type { TerminalEnd } from "../terminal/terminal-end.ts";
 import type { Session } from "./model.ts";
@@ -11,6 +11,7 @@ import { PaneFrame } from "./pane-frame.tsx";
 import { paneKindOf, type PanelActions } from "./pane-kinds.tsx";
 import type { PaneSends } from "./pane-sends.ts";
 import { usePaneMotion } from "./pane-motion.ts";
+import type { PaneDrag } from "./use-pane-drag.ts";
 import type { Bump } from "./use-pane-moves.ts";
 
 /** What a pane asks of its tab beyond what its kind's body asks: its frame's verbs and its terminal's ends. */
@@ -44,7 +45,7 @@ export interface PaneSlotProps {
   readonly actions: PaneActions;
   readonly sends: PaneSends;
   readonly dock: ReactNode;
-  readonly onGrab: Parameters<typeof Pane>[0]["onGrab"];
+  readonly grab: PaneDrag["grab"] | undefined;
   /** An agent's request to drive this browser pane, from the machine's `doriterm.ui` (#3207). */
   readonly grant?: PaneGrant | null;
   /** The agent driving this pane, by the name its hold gives, whatever the pane shows; null when the person drives it. */
@@ -69,7 +70,7 @@ function PaneSlot(props: PaneSlotProps) {
     actions,
     sends,
     dock,
-    onGrab,
+    grab,
     grant = null,
     driver: driverName = null,
   } = props;
@@ -78,6 +79,7 @@ function PaneSlot(props: PaneSlotProps) {
   const onFocus = useCallback(() => actions.focus(tab, pane), [actions, tab, pane]);
   const onSplit = useCallback((axis: Axis) => actions.split(axis, tab, pane), [actions, tab, pane]);
   const onZoom = useCallback(() => actions.zoom(tab, pane), [actions, tab, pane]);
+  const onGrab = useMemo(() => grab?.(tab, pane), [grab, tab, pane]);
   const address = terminal?.address;
   const onClose = useCallback(() => (address === undefined ? undefined : actions.close(address)), [actions, address]);
   if (terminal !== undefined) {

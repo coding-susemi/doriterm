@@ -7,6 +7,7 @@ const HANDLE = /^(?:opened|restored|moved|mv)-|^t\d+$|^[0-9a-f]{8,}$/i;
 
 /** Whether a name is an internal handle (`opened-…`, `restored-…`, `mv-…`, `moved-…`, a raw address or id). */
 const PROMPT = /^[\w.-]+@[\w.-]+[: ]/;
+const GENERIC_OMO_TITLE = /^(?:(?:piomo|omo)\s*·\s*sisyphus(?:\s*·.*)?|running eval)$/iu;
 
 export const isHandle = (name: string): boolean => isOpeningName(name) || HANDLE.test(name.split("/").at(-1) ?? name);
 
@@ -17,7 +18,7 @@ export const isHandle = (name: string): boolean => isOpeningName(name) || HANDLE
 export function conversationTitle(title: string | undefined, program: string, cwd: string): string | undefined {
   if (title === undefined) return undefined;
   const parts = title.split(" - ").map((part) => part.trim());
-  const names = new Set([program.toLowerCase(), "omo", "dori"]);
+  const names = new Set([program.toLowerCase(), "omo", "piomo", "dori"]);
   if (parts.length > 1 && names.has((parts[0] ?? "").toLowerCase())) parts.shift();
   if (parts.length > 1 && names.has((parts.at(-1) ?? "").toLowerCase())) parts.pop();
   // OmO's last part is the user it runs as: a single word after the task.
@@ -52,10 +53,17 @@ export function terminalTitle(terminal: Terminal): string {
   const cwd = terminal.foreground?.cwd ?? terminal.cwd;
   // A shell's prompt title (`user@host: ~/dir`) flaps with every command and names only the place: no name.
   const window = terminal.title !== undefined && PROMPT.test(terminal.title) ? undefined : terminal.title;
-  const said = conversationTitle(terminal.status?.title, program, cwd) ?? conversationTitle(window, program, cwd);
+  const omo =
+    terminal.labels["agent"] === "senpi" ||
+    Boolean(terminal.labels["omo_session"]) ||
+    /^(?:senpi|piomo|omo)$/iu.test(program);
+  const names = [conversationTitle(terminal.status?.title, program, cwd), conversationTitle(window, program, cwd)];
+  const said = names.find((name) => name !== undefined && (!omo || !GENERIC_OMO_TITLE.test(name)));
   if (said !== undefined) return said;
-  const given = terminal.name ?? "";
-  if (given !== "" && !isHandle(given)) return given;
+  const given = terminal.name?.trim() ?? "";
+  if (given !== "" && !isHandle(given) && (!omo || !GENERIC_OMO_TITLE.test(given))) return given;
   const folder = pathParts(cwd).at(-1) ?? cwd;
-  return program === "" ? folder : `${program} · ${folder}`;
+  const fallback = program === "" ? folder : `${program} · ${folder}`;
+  // Put the short terminal address first, so it remains visible when a narrow tab clips the name.
+  return omo ? `${terminal.address} · ${fallback}` : fallback;
 }

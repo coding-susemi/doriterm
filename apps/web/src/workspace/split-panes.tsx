@@ -216,7 +216,7 @@ export function SplitPanes(props: SplitPanesProps) {
                     actions={actions}
                     sends={sends}
                     dock={selected && layout.focused?.id === pane.id ? dock : null}
-                    onGrab={movable ? grab(tab.key, pane.id) : undefined}
+                    grab={movable ? grab : undefined}
                     grant={grantIn(layout, tab, pane)}
                     driver={driverIn(layout, tab, pane)}
                   />
