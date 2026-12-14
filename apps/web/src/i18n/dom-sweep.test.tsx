@@ -1,4 +1,6 @@
+import type { HcConnection } from "@doriface/client";
 import { assertCatalogParity, CORE_CATALOG, getLocale, resetLocaleStore } from "@doriface/i18n";
+import { PANEL_MODS } from "@doriface/protocol/panels";
 import {
   AgentCard,
   AgentFold,
@@ -29,6 +31,9 @@ import { BrowserBar } from "../browser/browser-bar.tsx";
 import { CrashScreen } from "../crash/crash-screen.tsx";
 import { RegionCrash } from "../crash/region-crash.tsx";
 import { DashboardPane } from "../dashboard/dashboard-pane.tsx";
+import type { PanelActions } from "../workspace/pane-kinds.tsx";
+import { phoneSectionView } from "../workspace/phone-pane-screen.tsx";
+import { layout as baseLayout, tab as baseTab } from "../workspace/shell-actions.fixture.ts";
 import { DASHBOARD_EN, DASHBOARD_KO } from "./catalogs/dashboard.ts";
 import { DEVICES_KEYS_EN, DEVICES_KEYS_KO } from "./catalogs/devices-keys.ts";
 import { FLOWS_EN, FLOWS_KO } from "./catalogs/flows.ts";
@@ -436,6 +441,55 @@ describe("Todo 15 catalog parity, HTML/PWA metadata, and rendered-DOM Korean swe
       />,
     );
     assertNoEnglishDomLeaks("DashboardPane-phone(ko)", dashboardPhoneKo);
+
+    const stubConn = {
+      call: () => Promise.resolve({ templates: [] }),
+      hello: { core: { id: "c1", name: "스튜디오" } },
+    } as unknown as HcConnection;
+    const noopPanelActions: PanelActions = {
+      closePanel: noop,
+      setPanelProps: noop,
+      show: noop,
+      showBeside: noop,
+      spaceOf: () => undefined,
+      placeOf: () => undefined,
+      editLayout: () => Promise.resolve(false),
+      openPanel: () => Promise.resolve(false),
+      answerGrant: noop,
+      takeBack: noop,
+    };
+    const newTabMenuKo = renderToStaticMarkup(<span>{WORKSPACE_KO["newTabMenu.dashboardTab"]}</span>);
+    assertNoEnglishDomLeaks("NewTabMenu-dashboard(ko)", newTabMenuKo);
+
+    const dashBindingA = { v: 1, sourceCoreId: "c1", sourceId: "소스-1", sessionId: "세션-1" } as const;
+    const dashBindingB = { v: 1, sourceCoreId: "c1", sourceId: "소스-2", sessionId: "세션-2" } as const;
+    const phoneDashLiveKo = renderToStaticMarkup(
+      phoneSectionView({
+        layout: {
+          ...baseLayout,
+          tabs: [
+            { ...baseTab, panes: [{ id: "p-dash", address: null, mod: PANEL_MODS.dashboard, props: dashBindingA }] },
+          ],
+        },
+        section: "dashboard",
+        connection: stubConn,
+        actions: noopPanelActions,
+        onBack: noop,
+        dashboardSources: [{ binding: dashBindingA }, { binding: dashBindingB }],
+      }),
+    );
+    assertNoEnglishDomLeaks("PhoneDashboardSection-live(ko)", phoneDashLiveKo);
+
+    const phoneDashEmptyKo = renderToStaticMarkup(
+      phoneSectionView({
+        layout: baseLayout,
+        section: "dashboard",
+        connection: stubConn,
+        actions: noopPanelActions,
+        onBack: noop,
+      }),
+    );
+    assertNoEnglishDomLeaks("PhoneDashboardSection-empty(ko)", phoneDashEmptyKo);
 
     for (const section of SECTIONS) {
       assertNoEnglishDomLeaks("sectionLabel", `<span>${sectionLabel(section.id, "ko")}</span>`);

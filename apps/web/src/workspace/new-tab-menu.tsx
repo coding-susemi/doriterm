@@ -1,7 +1,17 @@
 import type { HcConnection } from "@doriface/client";
 import type { TemplateInfo } from "@doriface/protocol";
 import { MenuCaption, MenuItem, MenuSubmenu } from "@doriface/ui";
-import { Bot, FileText, FolderOpen, GitBranch, Globe, History, MonitorSmartphone, SquareTerminal } from "lucide-react";
+import {
+  Bot,
+  FileText,
+  FolderOpen,
+  GitBranch,
+  Globe,
+  History,
+  LayoutDashboard,
+  MonitorSmartphone,
+  SquareTerminal,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { useWorkspaceT } from "../i18n/catalogs/workspace.ts";
 import { useActionKeys } from "../keys/use-action-keys.ts";
@@ -30,6 +40,7 @@ export function NewTabMenu(props: {
   readonly onDiff: () => void;
   readonly onDevices: () => void;
   readonly onSessions: () => void;
+  readonly onDashboard: () => void;
   /** A browser pane; given only where panes exist (the desktop app). */
   readonly onBrowser?: () => void;
   readonly openBrowserKeys?: readonly string[] | undefined;
@@ -39,6 +50,7 @@ export function NewTabMenu(props: {
     props;
   const devicesKeys = useActionKeys("app.devices");
   const sessionsKeys = useActionKeys("app.sessions");
+  const dashboardKeys = useActionKeys("app.dashboard");
   const [agents, setAgents] = useState<readonly TemplateInfo[] | "failed" | null>(null);
   useEffect(() => {
     let live = true;
@@ -111,6 +123,13 @@ export function NewTabMenu(props: {
         onClick={after(props.onSessions)}
       >
         {tWorkspace("newTabMenu.sessionsTab")}
+      </MenuItem>
+      <MenuItem
+        icon={<LayoutDashboard />}
+        {...(dashboardKeys === undefined ? {} : { keys: dashboardKeys })}
+        onClick={after(props.onDashboard)}
+      >
+        {tWorkspace("newTabMenu.dashboardTab")}
       </MenuItem>
     </>
   );

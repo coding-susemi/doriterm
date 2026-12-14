@@ -9,7 +9,7 @@ import { fileName } from "../viewer/viewer-kind.ts";
 import type { PanelActions } from "./pane-kinds.tsx";
 import { TabPanel } from "./phone-bottom-bar.tsx";
 import { PhoneListScreen } from "./phone-list-screen.tsx";
-import { usePhonePaneViews } from "./phone-pane-screen.tsx";
+import { type DashboardSourceOption, usePhonePaneViews } from "./phone-pane-screen.tsx";
 import { needsYouCount, PhoneTabBar } from "./phone-tab-bar.tsx";
 import { PushedScreen } from "./pushed-screen.tsx";
 import { type SpaceTab, SpaceTabBar } from "./space-tab-bar.tsx";
@@ -89,6 +89,8 @@ export interface PhoneShellProps {
   readonly onOpenPanel: (tab: string, pane: string) => void;
   /** The file last opened in the space's Files on any device; null when none is recorded. */
   readonly recent: string | null;
+  /** Optional OmO dashboard sources offered by the phone dashboard picker. */
+  readonly dashboardSources?: readonly DashboardSourceOption[];
 }
 
 /**
@@ -125,7 +127,7 @@ export function PhoneShell(props: PhoneShellProps) {
     back: null,
     node: (
       <div className={`flex h-dvh min-h-0 min-w-0 flex-col ${listBg} pr-(--safe-right) pl-(--safe-left)`}>
-        <TabPanel activeKey={section} keep={section !== "sessions"}>
+        <TabPanel activeKey={section} keep={section !== "sessions" && section !== "dashboard"}>
           {sectionView ?? (
             <PhoneListScreen
               embedded

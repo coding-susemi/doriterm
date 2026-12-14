@@ -1,6 +1,6 @@
 import type { HcConnection } from "@doriface/client";
 import { Button, IconButton, ScrollArea, StatusBar, StatusBarItem } from "@doriface/ui";
-import { History, Monitor, Plus } from "lucide-react";
+import { History, LayoutDashboard, Monitor, Plus } from "lucide-react";
 import { useWorkspaceT } from "../i18n/catalogs/workspace.ts";
 import { connectionStore } from "../connection/store.ts";
 import { NEW_TAB } from "../keys/actions.ts";
@@ -88,6 +88,12 @@ export function PhoneListScreen(props: PhoneListScreenProps) {
             {tWorkspace("phoneListScreen.restorableCount", { restorableCount })}
           </Button>
         ) : null}
+        <IconButton
+          label={tWorkspace("newTabMenu.dashboardTab")}
+          icon={<LayoutDashboard />}
+          size="md"
+          onClick={() => onSection("dashboard")}
+        />
         <IconButton
           label={NEW_TAB.label}
           icon={<Plus />}

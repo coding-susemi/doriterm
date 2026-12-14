@@ -4,7 +4,8 @@ import { actionChosen, useActionHandler, type ActionHandler } from "../keys/disp
 import { toggleShortcuts } from "../keys/shortcuts-store.ts";
 import type { Direction } from "../layout/neighbor.ts";
 import { DEVICES_MOD, type Axis } from "@doriface/protocol/layout";
-import { PANEL_MODS } from "@doriface/protocol/panels";
+import { PANEL_MODS, readDashboardState, type DashboardStateV1 } from "@doriface/protocol/panels";
+import { workspaceT } from "../i18n/catalogs/workspace.ts";
 import type { Layout, PaneTarget } from "./use-layout.ts";
 import { steppedAgents } from "./agent-order.ts";
 import { closeFocused, closeTabKey } from "./close-keys.ts";
@@ -40,6 +41,8 @@ export interface AppActionTargets {
   readonly onOpenFiles: () => boolean;
   /** Opens a browser pane with no address yet, its address field focused (#3201); false where panes do not exist. */
   readonly onOpenBrowser: () => boolean;
+  /** Opens or focuses the OmO dashboard pane. */
+  readonly onOpenDashboard?: () => boolean;
   /** The tab that has keyboard focus, which a key moves instead of the active one; none when focus is elsewhere. */
   readonly focusedTab?: () => string | null;
   /** Every space in the order the sidebar lists them (`spaceKey`s): what the space keys select and cycle through. */
@@ -83,12 +86,14 @@ export function phoneActions(
   onSession: SessionVerb,
   onDictate: () => boolean,
   openDevices: () => void = () => {},
+  openDashboard: () => void = () => {},
 ): ActionHandler {
   return (action) => {
     if (action === "tab.new") return (onNew(), true);
     if (action === "voice.dictate") return onDictate();
     if (action === "app.settings") return (openSettings(), true);
     if (action === "app.devices") return (openDevices(), true);
+    if (action === "app.dashboard") return (openDashboard(), true);
     // The size it steps is on this screen (#1162).
     if (FONT_DELTA[action] !== undefined) return stepTerminalFont(action);
     return sessionAction(action, onSession);
@@ -105,6 +110,7 @@ export function usePhoneActions(onNew: () => void, onSession: SessionVerb, onDic
       onSession,
       onDictate,
       () => void navigate({ to: "/", search: { v: "devices" } }),
+      () => void navigate({ to: "/", search: { v: "dashboard" } }),
     ),
   );
 }
@@ -152,6 +158,28 @@ function steppedSpace(spaceKeys: readonly string[], active: string | null, step:
   return key === active ? null : key;
 }
 
+function openDefaultDashboard(layout: Layout, terminals: readonly Terminal[]): boolean {
+  for (const tab of layout.tabs) {
+    for (const pane of tab.panes) {
+      if (pane.mod !== PANEL_MODS.dashboard) continue;
+      const existing = readDashboardState(pane.props);
+      if (existing !== null) {
+        void layout.openPanel(PANEL_MODS.dashboard, workspaceT("newTabMenu.dashboardTab"), existing);
+        return true;
+      }
+    }
+  }
+  const machine = layout.active?.machine ?? null;
+  const sourceCoreId = layout.layoutOf(machine)?.coreId ?? layout.layoutOf(null)?.coreId ?? "local";
+  const focusedAddr = layout.focused?.address ?? terminals.find((entry) => entry.state === "live")?.address ?? null;
+  const binding: DashboardStateV1 =
+    machine === null
+      ? { v: 1, sourceCoreId, sourceId: "omo", sessionId: focusedAddr ?? "default" }
+      : { v: 1, sourceCoreId, sourceId: "omo", sessionId: focusedAddr ?? "default", on: machine };
+  void layout.openPanel(PANEL_MODS.dashboard, workspaceT("newTabMenu.dashboardTab"), binding);
+  return true;
+}
+
 export function desktopActions(
   {
     terminals,
@@ -170,6 +198,7 @@ export function desktopActions(
     onOpenFile,
     onOpenFiles,
     onOpenBrowser,
+    onOpenDashboard,
     focusedTab,
     spaceKeys,
     onSelectSpace,
@@ -269,6 +298,8 @@ export function desktopActions(
       case "app.sessions":
         void layout.openPanel(PANEL_MODS.sessions, "Sessions");
         return true;
+      case "app.dashboard":
+        return onOpenDashboard === undefined ? openDefaultDashboard(layout, terminals) : onOpenDashboard();
       case "app.open_file":
         return onOpenFile();
       case "app.open_browser":

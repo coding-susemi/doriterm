@@ -1,7 +1,13 @@
 import type { HcConnection } from "@doriface/client";
 import type { JsonObject } from "@doriface/protocol";
 import { DEVICES_MOD, REMOTE_TERMINAL_MOD } from "@doriface/protocol/layout";
-import { PANEL_MODS, readBrowserZoom, readFilesState, readViewerState } from "@doriface/protocol/panels";
+import {
+  PANEL_MODS,
+  readBrowserZoom,
+  readDashboardState,
+  readFilesState,
+  readViewerState,
+} from "@doriface/protocol/panels";
 import { Button } from "@doriface/ui";
 import {
   FileImage,
@@ -10,6 +16,7 @@ import {
   GitBranch,
   Globe,
   History,
+  LayoutDashboard,
   MonitorSmartphone,
   Puzzle,
   SquareTerminal,
@@ -20,7 +27,8 @@ import { BROWSER_MOD } from "../browser/browser-kind.ts";
 import { BrowserPane } from "../browser/browser-pane.tsx";
 import { shownAddress } from "../browser/browser-bridge.ts";
 import type { PaneGrant } from "../browser/use-agent-grant.ts";
-import type { BrowserEndpoint } from "@doriface/protocol/panels";
+import type { BrowserEndpoint, DashboardStateV1 } from "@doriface/protocol/panels";
+import { DashboardPane } from "../dashboard/dashboard-pane.tsx";
 import { workspaceT } from "../i18n/catalogs/workspace.ts";
 import { CHANGES_MOD } from "../changes/changes-kind.ts";
 import { DiffPane } from "../changes/diff-pane.tsx";
@@ -226,6 +234,31 @@ const sessions: PaneKind = {
   ),
 };
 
+const dashboard: PaneKind = {
+  id: "dashboard",
+  icon: LayoutDashboard,
+  draws: (mod, props) => mod === PANEL_MODS.dashboard && readDashboardState(props) !== null,
+  title: () => workspaceT("newTabMenu.dashboardTab"),
+  body: (ctx) => {
+    const state = readDashboardState(ctx.props);
+    if (state === null) return unknown.body(ctx);
+    const machineOn = panelOn(ctx.props, ctx.machine);
+    const binding: DashboardStateV1 =
+      machineOn === null
+        ? { v: state.v, sourceCoreId: state.sourceCoreId, sourceId: state.sourceId, sessionId: state.sessionId }
+        : {
+            v: state.v,
+            sourceCoreId: state.sourceCoreId,
+            sourceId: state.sourceId,
+            sessionId: state.sessionId,
+            on: machineOn,
+          };
+    return (
+      <DashboardPane binding={binding} actions={ctx.actions} tab={ctx.tab} pane={ctx.pane} heading={!ctx.titled} />
+    );
+  },
+};
+
 /**
  * A borrowed pane whose machine this core has not added (layout-model.ts resolves every other one to a terminal): its
  * block stays in the document, since the devices that reach that machine show its terminal there.
@@ -280,6 +313,7 @@ export const PANE_KINDS: readonly PaneKind[] = [
   browser,
   devices,
   sessions,
+  dashboard,
   awayTerminal,
   unknown,
 ];

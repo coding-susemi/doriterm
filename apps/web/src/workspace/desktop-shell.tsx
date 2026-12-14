@@ -519,6 +519,7 @@ export function DesktopShell(props: DesktopShellProps) {
                   onDiff={() => props.onQuickOpen("changes")}
                   onDevices={() => void runAction("app.devices")}
                   onSessions={() => void runAction("app.sessions")}
+                  onDashboard={() => void runAction("app.dashboard")}
                   {...(desktopBrowser() === null
                     ? {}
                     : { onBrowser: () => void runAction("app.open_browser"), openBrowserKeys })}

@@ -413,3 +413,26 @@ test("openPanel and setPanelProps reject malformed DashboardStateV1 and never hi
   expect(dashboards).toHaveLength(2);
   expect(dashboards.map((pane) => pane.props)).toEqual([binding("A"), binding("B")]);
 });
+
+test("manual closePanel removes dashboard while keeping unknown blocks untouched, and pre-close openPanel cannot resurrect on reconnect", async () => {
+  const unknownSibling = modBlock("unknown-1", "vendor.unknown", { custom: "keep-me", nested: [1, 2] });
+  const ui = harness(docWith(unknownSibling, dashboardA));
+  await ui.doc.refresh();
+  const panel = ui.panel();
+  expect(await panel.actions.closePanel(panel.key, "dashboard-a")).toBe(true);
+  await ui.doc.refresh();
+  expect(ui.panes()).toEqual([
+    { id: "unknown-1", mod: "vendor.unknown", props: { custom: "keep-me", nested: [1, 2] }, terminal: null },
+  ]);
+
+  const uiReconnect = harness(docWith(unknownSibling, modBlock("dash-b", dashboard, binding("B"))));
+  await uiReconnect.doc.refresh();
+  const shared = uiReconnect.panel();
+  const preCloseOpen = shared.actions.openPanel(dashboard, "B", binding("B"), { beside: true });
+  expect(await shared.actions.closePanel(shared.key, "dash-b")).toBe(true);
+  expect(await preCloseOpen).toBe(false);
+  await uiReconnect.doc.refresh();
+  expect(uiReconnect.panes()).toEqual([
+    { id: "unknown-1", mod: "vendor.unknown", props: { custom: "keep-me", nested: [1, 2] }, terminal: null },
+  ]);
+});

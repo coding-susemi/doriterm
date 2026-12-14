@@ -24,7 +24,7 @@ import {
   type BrowserEndpoint,
   type UiDoc,
 } from "@doriface/protocol/panels";
-import { useCallback } from "react";
+import { useCallback, useRef } from "react";
 import { BROWSER_MOD } from "../browser/browser-kind.ts";
 import { tabKey } from "../layout/view.ts";
 import { type TelemetryFeature, trackFeatureUsed } from "../telemetry/track.ts";
@@ -92,13 +92,22 @@ function onlyPane(root: Node): boolean {
   return child !== undefined && onlyPane(child);
 }
 
+function dashboardBindingKey(props: JsonObject | undefined): string | null {
+  const state = readDashboardState(props);
+  if (state === null) return null;
+  return `${state.sourceCoreId}\0${state.sourceId}\0${state.sessionId}\0${state.on ?? ""}`;
+}
+
 export function usePanels({ active, tabs, layoutOf, show, focused }: PanelDeps): Panels {
+  const dashboardCloseEpochs = useRef(new Map<string, number>());
   const openBeside = useCallback(
     (mod: string, props: JsonObject | undefined): Promise<unknown> | null => {
       if (active === null || focused === null) return null;
       const layout = layoutOf(active.machine);
       if (layout === undefined || layout.readOnly !== null) return null;
       const dashboard = mod === PANEL_MODS.dashboard;
+      const bindingKey = dashboard ? dashboardBindingKey(props) : null;
+      const openEpoch = bindingKey === null ? 0 : (dashboardCloseEpochs.current.get(bindingKey) ?? 0);
       const expectedTab = dashboard
         ? tabs.find((tab) => tab.machine === active.machine && tab.panes.some((pane) => sameTarget(mod, props, pane)))
         : active;
@@ -113,6 +122,9 @@ export function usePanels({ active, tabs, layoutOf, show, focused }: PanelDeps):
       return layout
         .edit((doc) => {
           selection.at = null;
+          if (bindingKey !== null && (dashboardCloseEpochs.current.get(bindingKey) ?? 0) !== openEpoch) {
+            return null;
+          }
           const matches = targetMatches(doc, mod, props);
           if (dashboard && (matches.length > 0 || expected !== undefined)) {
             selection.at = dashboardSelection(matches, expectedTab, expected);
@@ -169,6 +181,8 @@ export function usePanels({ active, tabs, layoutOf, show, focused }: PanelDeps):
       }
       const id = freshId("tb");
       const paneId = freshId("p");
+      const bindingKey = mod === PANEL_MODS.dashboard ? dashboardBindingKey(props) : null;
+      const openEpoch = bindingKey === null ? 0 : (dashboardCloseEpochs.current.get(bindingKey) ?? 0);
       const tab: JsonObject = {
         id,
         name,
@@ -180,6 +194,9 @@ export function usePanels({ active, tabs, layoutOf, show, focused }: PanelDeps):
       return layout
         .edit((doc) => {
           selection.at = null;
+          if (bindingKey !== null && (dashboardCloseEpochs.current.get(bindingKey) ?? 0) !== openEpoch) {
+            return null;
+          }
           const live = doc === null ? [] : tabsOf(doc);
           const matches = targetMatches(doc, mod, props);
           if (matches.length !== 0) {
@@ -232,11 +249,19 @@ export function usePanels({ active, tabs, layoutOf, show, focused }: PanelDeps):
   );
 
   const closePanel = useCallback(
-    (key: string, pane: string): Promise<unknown> =>
-      editPanelTab(key, pane, (doc, tab, root) =>
+    (key: string, pane: string): Promise<unknown> => {
+      const targetTab = tabs.find((each) => each.key === key);
+      const targetPane = targetTab?.panes.find((each) => each.id === pane);
+      const bindingKey =
+        targetPane?.mod === PANEL_MODS.dashboard ? dashboardBindingKey(targetPane.props ?? undefined) : null;
+      if (bindingKey !== null) {
+        dashboardCloseEpochs.current.set(bindingKey, (dashboardCloseEpochs.current.get(bindingKey) ?? 0) + 1);
+      }
+      return editPanelTab(key, pane, (doc, tab, root) =>
         onlyPane(root) ? removeTab(doc, tab) : editTab(doc, tab, (live) => removePane(live, pane)),
-      ),
-    [editPanelTab],
+      );
+    },
+    [editPanelTab, tabs],
   );
 
   const setPanelProps = useCallback(

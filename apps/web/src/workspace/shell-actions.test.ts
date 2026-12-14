@@ -66,6 +66,15 @@ test("the desktop palette leads with what the tab strip's + opens, in its order:
   expect(handlers.desktop("app.open_browser")).toBe(true);
 });
 
+test("app.dashboard is never gated on browser or terminal in view, and runs on both desktop and phone shells", () => {
+  for (const shell of ["desktop", "phone"] as const) {
+    const row = availableActions(shell, false, null, undefined, false, false).find(({ id }) => id === "app.dashboard");
+    expect(row).toEqual({ id: "app.dashboard" });
+  }
+  expect(handlers.desktop("app.dashboard")).toBe(true);
+  expect(handlers.phone("app.dashboard")).toBe(true);
+});
+
 const sessionRows = (shell: Shell, inView: boolean) =>
   availableActions(shell, inView).filter(({ id }) => id.startsWith("session."));
 

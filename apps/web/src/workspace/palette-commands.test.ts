@@ -1,9 +1,15 @@
+import { resetLocaleStore } from "@doriface/i18n";
 import type { Terminal } from "@doriface/protocol";
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
+import { setWebLocalePreference } from "../i18n/index.ts";
 import { resolveKeymap } from "../keys/keymap.ts";
 import type { ListedSpace } from "./model.ts";
 import { choiceOf, paletteCommands, spaceNameOf } from "./palette-commands.ts";
 import { availableActions, type Shell } from "./shell-actions.ts";
+
+afterEach(() => {
+  resetLocaleStore();
+});
 
 const terminal = (fields: Partial<Terminal>): Terminal => ({
   address: "t1",
@@ -98,11 +104,28 @@ describe("paletteCommands", () => {
       "New tab",
       "Larger terminal text",
       "Smaller terminal text",
+      "Open Dashboard",
       "studio",
       "Keyboard shortcuts",
       "Open Devices",
       "Open settings",
     ]);
+  });
+
+  test("app.dashboard stays available without browser gating and follows locale switches", () => {
+    setWebLocalePreference("en");
+    const enRow = paletteCommands({
+      ...source([]),
+      actions: availableActions("desktop", false, null, undefined, false, false),
+    }).find((command) => command.id === "app.dashboard");
+    expect(enRow).toMatchObject({ id: "app.dashboard", label: "Open Dashboard", group: "Actions" });
+
+    setWebLocalePreference("ko");
+    const koRow = paletteCommands({
+      ...source([]),
+      actions: availableActions("desktop", false, null, undefined, false, false),
+    }).find((command) => command.id === "app.dashboard");
+    expect(koRow).toMatchObject({ id: "app.dashboard", label: "대시보드 열기", group: "동작" });
   });
 
   test("split is listed as unavailable, with the reason, until a terminal whose layout takes edits is in view", () => {

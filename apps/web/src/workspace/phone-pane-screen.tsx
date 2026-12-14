@@ -1,10 +1,10 @@
 import type { HcConnection } from "@doriface/client";
 import type { JsonObject } from "@doriface/protocol";
 import { DEVICES_MOD } from "@doriface/protocol/layout";
-import { PANEL_MODS } from "@doriface/protocol/panels";
-import { Button, IconButton } from "@doriface/ui";
-import { ChevronLeft, X } from "lucide-react";
-import { type ReactNode, useMemo, useRef } from "react";
+import { type DashboardStateV1, PANEL_MODS, readDashboardState } from "@doriface/protocol/panels";
+import { Button, EmptyState, IconButton } from "@doriface/ui";
+import { ChevronLeft, LayoutDashboard, X } from "lucide-react";
+import { type ReactNode, useMemo, useRef, useState } from "react";
 import { useWorkspaceT } from "../i18n/catalogs/workspace.ts";
 import { type PanelActions, paneKindOf } from "./pane-kinds.tsx";
 import type { PaneSends } from "./pane-sends.ts";
@@ -173,10 +173,199 @@ export function phonePanelView(view: {
 
 const SECTION_MODS: Partial<Record<PhoneSection, string>> = { devices: DEVICES_MOD, sessions: PANEL_MODS.sessions };
 
+export interface DashboardSourceOption {
+  readonly label?: string;
+  readonly binding: DashboardStateV1;
+}
+
+const dashboardKey = (binding: DashboardStateV1): string =>
+  `${binding.sourceCoreId}\0${binding.sourceId}\0${binding.sessionId}\0${binding.on ?? ""}`;
+
+function PhoneDashboardSection(props: {
+  readonly layout: Layout;
+  readonly connection: HcConnection;
+  readonly actions: PanelActions;
+  readonly onBack: () => void;
+  readonly footer?: ReactNode;
+  readonly embedded?: boolean;
+  readonly dashboardSources?: readonly DashboardSourceOption[];
+}) {
+  const tWorkspace = useWorkspaceT();
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const livePanes = props.layout.tabs.flatMap((tab) =>
+    tab.panes.flatMap((pane) => {
+      if (pane.mod !== PANEL_MODS.dashboard) return [];
+      const binding = readDashboardState(pane.props);
+      return binding === null ? [] : [{ key: dashboardKey(binding), tab, pane, binding }];
+    }),
+  );
+  const options: {
+    readonly key: string;
+    readonly label: string;
+    readonly binding: DashboardStateV1;
+    readonly pane?: (typeof livePanes)[number];
+  }[] = [];
+  const seen = new Set<string>();
+  for (const entry of livePanes) {
+    if (seen.has(entry.key)) continue;
+    seen.add(entry.key);
+    options.push({
+      key: entry.key,
+      label: tWorkspace("phoneDashboard.sourceEntry", {
+        sourceId: entry.binding.sourceId,
+        sessionId: entry.binding.sessionId,
+      }),
+      binding: entry.binding,
+      pane: entry,
+    });
+  }
+  for (const source of props.dashboardSources ?? []) {
+    const key = dashboardKey(source.binding);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    options.push({
+      key,
+      label:
+        source.label ??
+        tWorkspace("phoneDashboard.sourceEntry", {
+          sourceId: source.binding.sourceId,
+          sessionId: source.binding.sessionId,
+        }),
+      binding: source.binding,
+    });
+  }
+  const activeOption =
+    (selectedKey === null ? undefined : options.find((entry) => entry.key === selectedKey)) ??
+    (livePanes[0] === undefined ? undefined : options.find((entry) => entry.key === livePanes[0]?.key));
+  const activePane = activeOption?.pane;
+  const kind = paneKindOf(PANEL_MODS.dashboard, activePane?.pane.props ?? activeOption?.binding ?? null);
+  const picker =
+    options.length > 1 || (activePane === undefined && options.length > 0) ? (
+      <div
+        role="region"
+        aria-label={tWorkspace("phoneDashboard.pickerLabel")}
+        className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-border px-3 py-2"
+      >
+        <span className="text-xs font-medium text-muted-foreground">{tWorkspace("phoneDashboard.selectSource")}</span>
+        {options.map((entry) => {
+          const selected = activeOption?.key === entry.key;
+          return (
+            <Button
+              key={entry.key}
+              size="sm"
+              variant={selected ? "primary" : "secondary"}
+              aria-pressed={selected}
+              onClick={() => {
+                setSelectedKey(entry.key);
+                if (entry.pane === undefined) {
+                  void props.actions.openPanel(
+                    PANEL_MODS.dashboard,
+                    tWorkspace("newTabMenu.dashboardTab"),
+                    entry.binding,
+                  );
+                }
+              }}
+            >
+              {entry.label}
+            </Button>
+          );
+        })}
+      </div>
+    ) : null;
+  if (activePane !== undefined) {
+    const bodyProps = activePane.pane.props;
+    return (
+      <PhonePaneFrame
+        kind={kind.id}
+        title={tWorkspace("newTabMenu.dashboardTab")}
+        icon={<LayoutDashboard aria-hidden className="size-4 shrink-0 text-muted-foreground" />}
+        backTo={tWorkspace("phoneHeader.agents")}
+        arrive={false}
+        onBack={props.onBack}
+        onClose={() => {
+          setSelectedKey(null);
+          props.actions.closePanel(activePane.tab.key, activePane.pane.id);
+          props.onBack();
+        }}
+        footer={props.footer}
+        {...(props.embedded === undefined ? {} : { embedded: props.embedded })}
+      >
+        {picker}
+        {kind.body({
+          connection: props.connection,
+          machine: activePane.tab.machine,
+          tab: activePane.tab.key,
+          pane: activePane.pane.id,
+          mod: PANEL_MODS.dashboard,
+          props: bodyProps,
+          shown: true,
+          titled: true,
+          actions: props.actions,
+          sends: { typeWhenShown: holdTyping },
+          grant: null,
+        })}
+      </PhonePaneFrame>
+    );
+  }
+  if (activeOption !== undefined) {
+    return (
+      <PhonePaneFrame
+        kind={kind.id}
+        title={tWorkspace("newTabMenu.dashboardTab")}
+        icon={<LayoutDashboard aria-hidden className="size-4 shrink-0 text-muted-foreground" />}
+        backTo={tWorkspace("phoneHeader.agents")}
+        arrive={false}
+        onBack={props.onBack}
+        footer={props.footer}
+        {...(props.embedded === undefined ? {} : { embedded: props.embedded })}
+      >
+        {picker}
+        {kind.body({
+          connection: props.connection,
+          machine: activeOption.binding.on ?? null,
+          tab: "",
+          pane: "",
+          mod: PANEL_MODS.dashboard,
+          props: activeOption.binding,
+          shown: true,
+          titled: true,
+          actions: props.actions,
+          sends: { typeWhenShown: holdTyping },
+          grant: null,
+        })}
+      </PhonePaneFrame>
+    );
+  }
+  return (
+    <PhonePaneFrame
+      kind="dashboard"
+      title={tWorkspace("newTabMenu.dashboardTab")}
+      icon={<LayoutDashboard aria-hidden className="size-4 shrink-0 text-muted-foreground" />}
+      backTo={tWorkspace("phoneHeader.agents")}
+      arrive={false}
+      onBack={props.onBack}
+      footer={props.footer}
+      {...(props.embedded === undefined ? {} : { embedded: props.embedded })}
+    >
+      {picker}
+      <EmptyState
+        icon={<LayoutDashboard aria-hidden />}
+        title={tWorkspace("phoneDashboard.emptyTitle")}
+        description={tWorkspace("phoneDashboard.emptyDescription")}
+        actions={
+          <Button variant="secondary" onClick={props.onBack}>
+            {tWorkspace("phoneHeader.back")}
+          </Button>
+        }
+      />
+    </PhonePaneFrame>
+  );
+}
+
 /**
- * The lists' Devices or Sessions as the pane it is: the layout's pane of that kind when a tab has one (its Close takes it
- * out), else the kind drawn with no pane behind it. Null for the lists that are not a pane (Agents, Spaces). Devices is a
- * tab of the lists' bar, a root with no Back or Close; Sessions is reached from elsewhere and goes Back to Agents.
+ * The lists' Devices, Sessions, or Dashboard as the pane it is: the layout's pane of that kind when a tab has one (its Close takes it
+ * out), else the kind drawn with no pane behind it (or the dashboard source picker/fallback). Null for the lists that are not a pane (Agents, Spaces). Devices is a
+ * tab of the lists' bar, a root with no Back or Close; Sessions and Dashboard are reached from elsewhere and go Back to Agents.
  */
 export function phoneSectionView(view: {
   readonly layout: Layout;
@@ -186,7 +375,21 @@ export function phoneSectionView(view: {
   readonly onBack: () => void;
   readonly footer?: ReactNode;
   readonly embedded?: boolean;
+  readonly dashboardSources?: readonly DashboardSourceOption[];
 }): ReactNode | null {
+  if (view.section === "dashboard") {
+    return (
+      <PhoneDashboardSection
+        layout={view.layout}
+        connection={view.connection}
+        actions={view.actions}
+        onBack={view.onBack}
+        footer={view.footer}
+        {...(view.embedded === undefined ? {} : { embedded: view.embedded })}
+        {...(view.dashboardSources === undefined ? {} : { dashboardSources: view.dashboardSources })}
+      />
+    );
+  }
   const mod = SECTION_MODS[view.section];
   if (mod === undefined) return null;
   const tab = view.layout.tabs.find((each) => each.panes.some((pane) => pane.mod === mod));
@@ -225,6 +428,7 @@ export function usePhonePaneViews(shell: {
   readonly space: ListedSpace | "loading" | null;
   readonly pushed: boolean;
   readonly onBack: () => void;
+  readonly dashboardSources?: readonly DashboardSourceOption[];
 }): { readonly sectionView: ReactNode | null; readonly panelView: ReactNode | null } {
   const { connection, layout, section, onSection, space } = shell;
   const actions = usePhonePanelActions(shell.panelActions, shell.onOpen);
@@ -235,6 +439,7 @@ export function usePhonePaneViews(shell: {
     actions,
     onBack: () => onSection("agents"),
     embedded: true,
+    ...(shell.dashboardSources === undefined ? {} : { dashboardSources: shell.dashboardSources }),
   });
   const panelView = phonePanelView({
     layout,

@@ -103,6 +103,8 @@ export const ACTIONS: readonly ActionDef[] = [
   app("app.devices", "keys.action.app.devices"),
   // No default chord, as Devices: terminals a machine restart stopped, restored from one list (design screen 7).
   app("app.sessions", "keys.action.app.sessions"),
+  // No default chord: native OmO dashboard pane (K-1).
+  app("app.dashboard", "keys.action.app.dashboard"),
   // The tab strip's + File (#3201). No default chord: herdr-app has none, and every free chord is a program's.
   app("app.open_file", "keys.action.app.open_file"),
   // The tab strip's + Files (#3394): the focused terminal's folder as a pane of its own. No default chord, as Open file.

@@ -1,7 +1,8 @@
+import { PANEL_MODS } from "@doriface/protocol/panels";
 import { describe, expect, test } from "bun:test";
 import type { LayoutPane } from "./layout-model.ts";
 import { layout, noop, pane, spaces, tab } from "./shell-actions.fixture.ts";
-import { desktopActions, neighbour, shouldSelect, takesTextSizeKey } from "./use-app-actions.ts";
+import { desktopActions, neighbour, phoneActions, shouldSelect, takesTextSizeKey } from "./use-app-actions.ts";
 
 /** What the tab.close key closed with `focused` focused in a tab of `panes`: the tab, a terminal's pane, or a panel. */
 function closedBy(focused: LayoutPane, panes: readonly LayoutPane[]): string[] {
@@ -89,5 +90,59 @@ describe("shouldSelect", () => {
   test("a false answer does not claim the address is null", () => {
     const address: string | null = ["t1"][0] ?? null;
     if (!shouldSelect(address, "t1")) expect(address?.length).toBe(2);
+  });
+});
+
+describe("app.dashboard action wiring", () => {
+  test("opens a valid doriterm.dashboard panel or reuses an existing dashboard binding, and triggers phone navigation", () => {
+    const opened: { readonly mod: string; readonly props: unknown }[] = [];
+    const existingBinding = { v: 1, sourceCoreId: "core-a", sourceId: "omo", sessionId: "ses-existing" };
+    const desktopHandler = desktopActions(
+      {
+        terminals: [],
+        layout: {
+          ...layout,
+          tabs: [
+            { ...tab, panes: [{ id: "p-dash", address: null, mod: PANEL_MODS.dashboard, props: existingBinding }] },
+          ],
+          openPanel: (mod, _name, props) => {
+            opened.push({ mod, props });
+            return Promise.resolve(true);
+          },
+        },
+        ...spaces(),
+        onNew: noop,
+        onNewSpace: noop,
+        onSplit: noop,
+        onCloseTab: noop,
+        onClosePane: noop,
+        onRenameTab: noop,
+        onToggleSidebar: noop,
+        onFocusSidebar: noop,
+        onFilterSidebar: noop,
+        onSession: () => true,
+        onDictate: () => true,
+        onOpenFile: () => true,
+        onOpenFiles: () => true,
+        onOpenBrowser: () => true,
+      },
+      noop,
+    );
+    expect(desktopHandler("app.dashboard")).toBe(true);
+    expect(opened).toEqual([{ mod: PANEL_MODS.dashboard, props: existingBinding }]);
+
+    let phoneNavigated = 0;
+    const phoneHandler = phoneActions(
+      noop,
+      noop,
+      () => true,
+      () => true,
+      noop,
+      () => {
+        phoneNavigated += 1;
+      },
+    );
+    expect(phoneHandler("app.dashboard")).toBe(true);
+    expect(phoneNavigated).toBe(1);
   });
 });

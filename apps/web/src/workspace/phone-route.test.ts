@@ -138,3 +138,10 @@ test("spaceBackDepth counts how many parent steps leave a space for its section 
   expect(spaceBackDepth({ ...inSpace, folder: "/src" })).toBe(2);
   expect(spaceBackDepth({ ...inSpace, folder: "/src", file: "src/a.ts" })).toBe(3);
 });
+
+test("the dashboard section round-trips through the phone route address", () => {
+  const dashboard = phoneRoute({ v: "dashboard" });
+  expect(dashboard).toEqual({ section: "dashboard", space: null, terminal: null, sheet: false });
+  expect(phoneHref(dashboard)).toBe("/?v=dashboard");
+  expect(phoneParent(dashboard)).toEqual(PHONE_LIST);
+});
