@@ -8,7 +8,7 @@ import type {
   DashboardStreamPhase,
   DashboardStreamState,
 } from "../connection/dashboard-stream.ts";
-import { useDashboardT } from "../i18n/catalogs/dashboard.ts";
+import { type DashboardKey, useDashboardT } from "../i18n/catalogs/dashboard.ts";
 import { NO_TERMINALS } from "../roster/terminals-state.ts";
 import type { StorageLike } from "../storage/guarded.ts";
 import type { PanelActions } from "../workspace/pane-kinds.tsx";
@@ -80,7 +80,7 @@ export function DashboardPane({
   const streamPhase: DashboardStreamPhase = activeStream?.phase ?? (snapshot !== null ? "open" : "idle");
 
   const [prefs, setPrefs] = useState<DashboardDevicePrefs>(() => loadDashboardDevicePrefs(binding, storage));
-  const [actionError, setActionError] = useState<string | null>(null);
+  const [actionErrorKey, setActionErrorKey] = useState<DashboardKey | null>(null);
 
   useEffect(() => {
     setPrefs(loadDashboardDevicePrefs(binding, storage));
@@ -120,9 +120,9 @@ export function DashboardPane({
   );
 
   const handleTerminalAction = (mode: "focus" | "open") => {
-    setActionError(null);
+    setActionErrorKey(null);
     if (actions === undefined) {
-      setActionError(t("error.actionsUnavailable"));
+      setActionErrorKey("error.actionsUnavailable");
       return;
     }
     const validation = validateOwnedTerminal(terminalAddress, {
@@ -130,7 +130,7 @@ export function DashboardPane({
       expectedMachine: binding.on,
     });
     if (!validation.ok) {
-      setActionError(t(validation.reasonKey));
+      setActionErrorKey(validation.reasonKey);
       return;
     }
     if (mode === "focus" || tab === undefined || pane === undefined) {
@@ -212,7 +212,7 @@ export function DashboardPane({
         <Notice tone="warning" title={t("error.binding", { detail: snapshot.bindingError })} />
       ) : null}
 
-      {actionError !== null ? <Notice tone="error" title={actionError} /> : null}
+      {actionErrorKey !== null ? <Notice tone="error" title={t(actionErrorKey)} /> : null}
 
       {isCompact ? (
         <div className="flex min-h-0 flex-1 flex-col gap-2">

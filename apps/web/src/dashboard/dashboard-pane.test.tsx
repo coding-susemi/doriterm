@@ -489,5 +489,12 @@ describe("Todo 11 DashboardPane responsive UI, Follow persistence, focus safety,
     expect(shownBeside).toHaveLength(1);
     const alerts = container.findAll((n) => n.getAttribute("role") === "alert");
     expect(alerts.some((a) => a.textContent.includes("Cannot focus terminal"))).toBe(true);
+
+    await act(async () => {
+      setWebLocalePreference("ko");
+    });
+    const koAlerts = container.findAll((n) => n.getAttribute("role") === "alert");
+    expect(koAlerts.some((a) => a.textContent.includes("터미널을 포커스할 수 없습니다"))).toBe(true);
+    expect(koAlerts.some((a) => a.textContent.includes("Cannot focus terminal"))).toBe(false);
   });
 });
