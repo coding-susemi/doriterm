@@ -17,5 +17,6 @@ test-results/
 !.env.qa
 .DS_Store
 .omo/
+.qa/dist-desktop/
 bench-out/
 evidence-out/

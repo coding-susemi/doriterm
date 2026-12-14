@@ -12,7 +12,9 @@
     "hc-baseline.test.ts",
     "i18n-inventory.ts",
     "i18n-inventory.test.ts",
-    "i18n-surface-items.ts"
+    "i18n-surface-items.ts",
+    "desktop-audit.ts",
+    "desktop-audit.test.ts"
   ],
   "exclude": ["types"],
   "references": [
