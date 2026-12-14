@@ -497,7 +497,17 @@ export function extractServiceWorkerItems(root: string): {
       if (title !== undefined)
         notificationCopy.push({ id: "sw:fallback-title", producer: "showNotification.title", text: title });
       const opts = isNode(node["arguments"][1]) ? node["arguments"][1] : undefined;
-      const body = opts?.type === "ObjectExpression" ? literalText(objProp(opts, "body")) : undefined;
+      const bodyNode = opts?.type === "ObjectExpression" ? objProp(opts, "body") : undefined;
+      let body = literalText(bodyNode);
+      if (
+        body === undefined &&
+        bodyNode?.type === "CallExpression" &&
+        isNode(bodyNode["callee"]) &&
+        bodyNode["callee"]["name"] === "noticeT" &&
+        Array.isArray(bodyNode["arguments"])
+      ) {
+        body = literalText(isNode(bodyNode["arguments"][0]) ? bodyNode["arguments"][0] : undefined);
+      }
       if (body !== undefined)
         notificationCopy.push({ id: "sw:fallback-body", producer: "showNotification.body", text: body });
     }

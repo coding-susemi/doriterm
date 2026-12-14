@@ -1,3 +1,4 @@
+import { desktopMenuT, resolveDesktopLocale, type DesktopMenuKey, type Locale } from "@doriface/i18n";
 import type { BaseWindow, BrowserWindow, MenuItemConstructorOptions } from "electron";
 import type { DesktopPlatform } from "../shared/bridge.ts";
 import { actionItem, SHELL_MENU_ACTIONS, shellMenu } from "./shell-menu.ts";
@@ -18,6 +19,34 @@ export interface MenuOptions {
   readonly runAction: (action: string) => void;
   /** Check for Updates; absent where there is no updater (a checkout or an unpackaged build). */
   readonly checkForUpdates?: (() => void) | undefined;
+  readonly locale?: Locale | string | undefined;
+}
+
+const MENU_LABEL_KEYS: Readonly<Record<string, DesktopMenuKey>> = {
+  "Check for Updates…": "menu.app.checkForUpdates",
+  "Settings…": "menu.app.settings",
+  File: "menu.file",
+  "Close Window": "menu.file.closeWindow",
+  View: "menu.view",
+  "Command Palette…": "menu.view.commandPalette",
+  "Force Reload": "menu.view.forceReload",
+  "Default Text Size": "menu.view.defaultTextSize",
+  "Bigger Text": "menu.view.biggerText",
+  "Smaller Text": "menu.view.smallerText",
+  "Doriterm on GitHub": "menu.help.github",
+};
+
+function localizeTemplate(items: readonly MenuItemConstructorOptions[], locale: Locale): MenuItemConstructorOptions[] {
+  return items.map((entry) => {
+    const labelKey = typeof entry.label === "string" ? MENU_LABEL_KEYS[entry.label] : undefined;
+    const nextLabel = labelKey === undefined ? entry.label : desktopMenuT(labelKey, locale);
+    const nextSubmenu = Array.isArray(entry.submenu) ? localizeTemplate(entry.submenu, locale) : entry.submenu;
+    return {
+      ...entry,
+      ...(nextLabel === undefined ? {} : { label: nextLabel }),
+      ...(nextSubmenu === undefined ? {} : { submenu: nextSubmenu }),
+    };
+  });
 }
 
 const updateItem = (check: (() => void) | undefined): MenuItemConstructorOptions[] =>
@@ -99,11 +128,12 @@ function viewMenu({ platform, keys, runAction }: MenuOptions): MenuItemConstruct
 
 /** Standard roles carry the platform's own labels and keyboard shortcuts. */
 export function menuTemplate(options: MenuOptions): MenuItemConstructorOptions[] {
+  const locale = resolveDesktopLocale(options.locale);
   const mac = options.platform === "darwin";
   const common: MenuItemConstructorOptions[] = [
     mac ? MAC_FILE_MENU : { role: "fileMenu" },
     { role: "editMenu" },
-    shellMenu(options.platform, options.keys, options.runAction),
+    shellMenu(options.platform, options.keys, options.runAction, locale),
     viewMenu(options),
     { role: "windowMenu" },
     {
@@ -114,5 +144,6 @@ export function menuTemplate(options: MenuOptions): MenuItemConstructorOptions[]
       ],
     },
   ];
-  return mac ? [appMenu(options.openSettings, options.checkForUpdates), ...common] : common;
+  const raw = mac ? [appMenu(options.openSettings, options.checkForUpdates), ...common] : common;
+  return localizeTemplate(raw, locale);
 }

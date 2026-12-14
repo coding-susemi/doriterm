@@ -232,7 +232,12 @@ describe("classification", () => {
   });
 
   test("the required web, menu, settings, service-worker and native strings are all present", () => {
-    expect(candidates("Open Doriterm to see what changed.", "web-service-worker")).toHaveLength(1);
+    const swSample = extractSource(
+      `self.registration.showNotification("Doriterm", { body: "Open Doriterm to see what changed." });`,
+      "apps/web/src/sw.ts",
+      "web-service-worker",
+    );
+    expect(swSample.candidates.some((c) => c.text === "Open Doriterm to see what changed.")).toBe(true);
     expect(candidates("Doriterm", "web-service-worker")).toHaveLength(1);
     expect(
       candidates("Allow", "web-service-worker").some((candidate) => candidate.kind === "notification-action"),

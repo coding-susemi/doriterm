@@ -1,3 +1,4 @@
+import type { Locale } from "@doriface/i18n";
 import type { UpdateChannel, UpdateStatus } from "./update.ts";
 import type { BrowserBridge } from "./browser.ts";
 import type { NoticeContext } from "@doriface/protocol";
@@ -32,6 +33,7 @@ export const Channel = {
   runAction: "doriface:run-action",
   /** Renderer to main: the page's current trigger for each Shell menu action, so the menu shows the live shortcuts. */
   setMenuKeys: "doriface:set-menu-keys",
+  setLocale: "doriface:set-locale",
   /** Renderer to main: pick herdr-core's hc in a file dialog and keep it for every later start. */
   chooseHc: "doriface:choose-hc",
   /** Main to renderer: an update is downloaded and staged; it carries no data. */
@@ -479,6 +481,7 @@ export interface DorifaceBridge
   onRunAction(listener: (action: string) => void): void;
   /** Tells the menu the page's trigger (Ghostty syntax) for each of its actions. */
   setMenuKeys(keys: Readonly<Record<string, string>>): Promise<boolean>;
+  setLocale(locale: string): Promise<Locale>;
   /** Asks for herdr-core's hc in a file dialog and keeps it; resolves with its path, or null when cancelled. */
   chooseHc(): Promise<string | null>;
   /** Downloads, verifies and installs herdr-core for this user, calling `onPhase` as it goes; later starts use it. */

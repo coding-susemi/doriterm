@@ -215,6 +215,11 @@ export function setDesktopMenuKeys(keys: Readonly<Record<string, string>>, scope
   if (shown instanceof Promise) shown.catch((error: unknown) => console.error(`menu shortcuts: ${String(error)}`));
 }
 
+export function setDesktopLocale(locale: string, scope: object = globalThis): void {
+  const synced = bridgeMethod("setLocale", scope)?.(locale);
+  if (synced instanceof Promise) synced.catch((error: unknown) => console.error(`desktop locale: ${String(error)}`));
+}
+
 /** Runs `ready` with the version of each release the desktop app staged; does nothing outside the desktop app. */
 export function onDesktopUpdateReady(ready: (version: string) => void, scope: object = globalThis): void {
   bridgeMethod(

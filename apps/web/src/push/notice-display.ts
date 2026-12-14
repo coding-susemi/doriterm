@@ -1,3 +1,4 @@
+import { getLocale, noticeT, type Locale } from "@doriface/i18n";
 import { type NoticeContext, type NoticePrompt, noticeText, type PushNotice } from "@doriface/protocol";
 
 /** The two answers a permission notice offers where the platform shows notification actions and the host names no rows. */
@@ -5,6 +6,15 @@ export const ANSWER_ACTIONS = [
   { action: "allow", title: "Allow" },
   { action: "deny", title: "Deny" },
 ] as const;
+
+export function answerActions(
+  locale: Locale = getLocale(),
+): readonly { readonly action: "allow" | "deny"; readonly title: string }[] {
+  return [
+    { action: "allow", title: noticeT("notice.action.allow", undefined, locale) },
+    { action: "deny", title: noticeT("notice.action.deny", undefined, locale) },
+  ];
+}
 
 /** How many actions a notification shows when the platform does not say: Chromium's own limit. */
 export const DEFAULT_MAX_ACTIONS = 2;
@@ -55,12 +65,13 @@ export function noticeDisplay(
   prompt?: NoticePrompt,
   max: number = DEFAULT_MAX_ACTIONS,
   context?: NoticeContext,
+  locale: Locale = getLocale(),
 ): NoticeDisplay {
   const asks = notice.k === "permission" || notice.k === "input";
   const actions =
-    asks && prompt !== undefined ? rowActions(prompt, max) : notice.k === "permission" ? ANSWER_ACTIONS : [];
+    asks && prompt !== undefined ? rowActions(prompt, max) : notice.k === "permission" ? answerActions(locale) : [];
   return {
-    ...noticeText(notice.k, context),
+    ...noticeText(notice.k, context, locale),
     tag: notice.n,
     data: notice,
     actions,

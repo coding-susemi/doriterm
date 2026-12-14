@@ -1,6 +1,7 @@
 // First, so the launch trace (off unless DORITERM_LAUNCH_TRACE is set) starts before any other module runs.
 // oxlint-disable-next-line import/no-unassigned-import -- the module's top level is the point: it must run first
 import "./launch-trace.ts";
+import { desktopMenuT, resolveDesktopLocale, type Locale } from "@doriface/i18n";
 import {
   app,
   BrowserWindow,
@@ -175,10 +176,24 @@ function runAction(action: string): void {
 
 /** Check for Updates in the app menu: set once a packaged app has an updater, and it opens Settings to show the answer. */
 let checkForUpdates: (() => void) | undefined;
+let currentKeys: ReadonlyMap<string, string> = new Map();
+let currentLocale: Locale = "en";
 
-function showMenu(keys: ReadonlyMap<string, string>): void {
+function showMenu(keys: ReadonlyMap<string, string> = currentKeys, locale: Locale = currentLocale): void {
+  currentKeys = keys;
+  currentLocale = locale;
   Menu.setApplicationMenu(
-    Menu.buildFromTemplate(menuTemplate({ platform, openExternal, openSettings, keys, runAction, checkForUpdates })),
+    Menu.buildFromTemplate(
+      menuTemplate({
+        platform,
+        locale: currentLocale,
+        openExternal,
+        openSettings,
+        keys: currentKeys,
+        runAction,
+        checkForUpdates,
+      }),
+    ),
   );
 }
 
@@ -249,6 +264,11 @@ function setWindowBackground(color: string): void {
 const revealWindow = () => (app.isReady() ? showWindow().webContents : undefined);
 
 const TELEMETRY_FLUSH_DELAY_MS = 2_000;
+
+function systemLanguages(): readonly string[] {
+  const preferred = typeof app.getPreferredSystemLanguages === "function" ? app.getPreferredSystemLanguages() : [];
+  return preferred.length > 0 ? preferred : [app.getLocale()];
+}
 
 function ready(): void {
   const context = hostContext();
@@ -343,7 +363,8 @@ function ready(): void {
   lockPermissions(session.defaultSession, origin);
   if (devUrl === undefined) serveApp(webRoot(), csp);
   else applyDevCsp(session.defaultSession, origin, csp);
-  showMenu(new Map());
+  currentLocale = resolveDesktopLocale("system", systemLanguages());
+  showMenu(new Map(), currentLocale);
   let vaultServe: Promise<(request: unknown) => Promise<unknown>> | undefined;
   registerVaultIpc({
     origin,
@@ -411,10 +432,12 @@ function ready(): void {
     runInBackground: () => savedRunInBackground(backgroundFile()),
     setRunInBackground: (enabled) => saveRunInBackground(backgroundFile(), enabled),
     takePairingLink,
-    setMenuKeys: showMenu,
+    setMenuKeys: (keys) => showMenu(keys, currentLocale),
+    setLocale: (locale) => showMenu(currentKeys, locale),
+    systemLanguages,
     chooseHc: async () => {
       const window = liveWindow();
-      const options = { title: "Choose herdr-core's hc", properties: ["openFile" as const] };
+      const options = { title: desktopMenuT("menu.dialog.chooseHc", currentLocale), properties: ["openFile" as const] };
       const answer =
         window === undefined ? await dialog.showOpenDialog(options) : await dialog.showOpenDialog(window, options);
       const chosen = answer.canceled ? undefined : answer.filePaths[0];
@@ -437,7 +460,7 @@ function ready(): void {
     // unanswered (#1958). The notice does not wait for that answer.
     showNotice: (notice) => {
       void noticeRequest.ask();
-      return showNotice(notice, (terminal) => sendToPage(Channel.noticeClicked, terminal));
+      return showNotice(notice, (terminal) => sendToPage(Channel.noticeClicked, terminal), undefined, currentLocale);
     },
     setDirectTarget: (directUrl) => forwarder?.setTarget(directUrl) ?? false,
     forwardDirect: async (windowId) => (await forwarder?.issue(windowId)) ?? { refused: "no forwarder" },

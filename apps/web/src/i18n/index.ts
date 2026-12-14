@@ -15,6 +15,7 @@ import {
 } from "@doriface/i18n";
 import { useLocale } from "@doriface/ui";
 import { useSyncExternalStore } from "react";
+import { setDesktopLocale } from "../desktop/bridge.ts";
 import { guardedLocalStorage } from "../storage/guarded.ts";
 import { SETTINGS_EN, SETTINGS_KO } from "./catalogs/settings.ts";
 
@@ -40,6 +41,10 @@ export const WEB_CATALOG: LocaleCatalogBundle<WebKey> = {
 export function syncDocumentLocale(locale: Locale = getLocale()): void {
   if (typeof document !== "undefined") {
     document.documentElement.lang = locale;
+  }
+  setDesktopLocale(locale);
+  if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
+    navigator.serviceWorker?.controller?.postMessage({ type: "SET_LOCALE", locale });
   }
 }
 

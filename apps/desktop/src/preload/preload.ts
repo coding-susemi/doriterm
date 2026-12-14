@@ -1,3 +1,4 @@
+import { resolveDesktopLocale } from "@doriface/i18n";
 import { contextBridge, ipcRenderer } from "electron";
 import {
   Channel,
@@ -150,6 +151,10 @@ const bridge: DorifaceBridge = {
   async setMenuKeys(keys) {
     const shown: unknown = await ipcRenderer.invoke(Channel.setMenuKeys, keys);
     return shown === true;
+  },
+  async setLocale(locale) {
+    const resolved: unknown = await ipcRenderer.invoke(Channel.setLocale, locale);
+    return resolveDesktopLocale(typeof resolved === "string" ? resolved : undefined);
   },
   async chooseHc() {
     const chosen: unknown = await ipcRenderer.invoke(Channel.chooseHc);

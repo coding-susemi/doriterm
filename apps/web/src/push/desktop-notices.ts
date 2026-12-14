@@ -1,4 +1,5 @@
 import type { EventFeed, HcConnection } from "@doriface/client";
+import { getLocale, noticeT, type NoticeKey } from "@doriface/i18n";
 import {
   DEFAULT_PUSH_PREFS,
   type HcEvent,
@@ -140,7 +141,7 @@ export class DesktopNotices {
 
   /** Reads what this system can show and whether it allows this app to; never asks, the OS does at the first notice. */
   async load(): Promise<void> {
-    await this.#run("check-again", "read the notification settings", async () => {
+    await this.#run("check-again", "notice.desktop.stepCheck", async () => {
       const [supported, authorization] = await Promise.all([
         this.#options.bridge.supported(),
         this.#options.bridge.permission(),
@@ -164,7 +165,7 @@ export class DesktopNotices {
 
   /** Shows a test notice only past the gates an agent's notice passes, so a pass means one would show. */
   async test(): Promise<void> {
-    await this.#run("test", "send a test notification", async () => {
+    await this.#run("test", "notice.desktop.stepTest", async () => {
       await this.#opening;
       const refusal = this.#testRefusal();
       if (refusal !== undefined) throw new Error(refusal);
@@ -175,29 +176,32 @@ export class DesktopNotices {
   }
 
   #testRefusal(): string | undefined {
+    const locale = getLocale();
     const { on, prefs, retry } = this.#view;
-    if (!on) return "Notifications are off.";
+    if (!on) return noticeT("notice.desktop.testOff", undefined, locale);
     if (this.#feed === undefined) {
       return retry === null
-        ? "Doriterm is not following the agents yet: it is not connected to the host."
-        : `Doriterm is not following the agents: ${retry.reason}.`;
+        ? noticeT("notice.desktop.testNotConnected", undefined, locale)
+        : noticeT("notice.desktop.testRetry", { reason: retry.reason }, locale);
     }
     if (!NOTICE_EVENTS.some((kind) => prefs.events[kind]))
-      return "Every event is turned off, so no agent would notify.";
+      return noticeT("notice.desktop.testAllOff", undefined, locale);
     // `local` is the connected host's core, not the computer this app runs on (#1121): it is heard beside every added
     // machine the feed reports, and only every one of them muted leaves no agent notice that would show (#1120).
     const machines = new Set<string | undefined>([undefined, ...this.#trigger.machines()]);
     if (![...machines].every((machine) => prefs.muted.includes(noticeMachineId(machine)))) return undefined;
     // Only machines running a terminal right now are counted, so the refusal says so: one added later still notifies (#1893).
     return machines.size === 1
-      ? `Notifications from ${this.#hostName()} are turned off, and no other machine is running a terminal right now.`
-      : "Notifications from every machine running a terminal right now are turned off.";
+      ? noticeT("notice.desktop.testHostMuted", { host: this.#hostName() }, locale)
+      : noticeT("notice.desktop.testAllMuted", undefined, locale);
   }
 
   /** The connected host's core as its hello names it: the machine `local` stands for. */
   #hostName(): string {
     const state = this.#options.connection.state;
-    return state.phase === "open" ? state.connection.hello.core.name : "the host";
+    return state.phase === "open"
+      ? state.connection.hello.core.name
+      : noticeT("notice.desktop.theHost", undefined, getLocale());
   }
 
   /** The pane this window shows focused and visible, or null: no notification comes about it. */
@@ -239,7 +243,7 @@ export class DesktopNotices {
     const now = this.#now();
     if (this.#refusalReportedAt !== null && now - this.#refusalReportedAt < REFUSAL_REPORT_MS) return;
     this.#refusalReportedAt = now;
-    this.#set({ error: `Could not show a notification. ${reason}` });
+    this.#set({ error: noticeT("notice.desktop.showFailed", { reason }, getLocale()) });
   }
 
   /** How many agents the feed last reported in a state this device asked to hear about; null without a feed. */
@@ -317,13 +321,21 @@ export class DesktopNotices {
     this.#follow();
   }
 
-  async #run(busy: NoticeStep, what: string, step: () => Promise<void>): Promise<void> {
+  async #run(busy: NoticeStep, whatKey: NoticeKey, step: () => Promise<void>): Promise<void> {
     this.#set({ busy, error: null });
     try {
       await step();
       this.#set({ busy: null });
     } catch (error) {
-      this.#set({ busy: null, error: `Could not ${what}. ${message(error)}` });
+      const locale = getLocale();
+      this.#set({
+        busy: null,
+        error: noticeT(
+          "notice.desktop.runFailed",
+          { what: noticeT(whatKey, undefined, locale), reason: message(error) },
+          locale,
+        ),
+      });
     }
   }
 

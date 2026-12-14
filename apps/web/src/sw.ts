@@ -1,5 +1,6 @@
 /// <reference lib="webworker" />
 import { base64urlDecode } from "@doriface/crypto";
+import { normalizeLocaleTag, noticeT, resolveLocale, type Locale } from "@doriface/i18n";
 import {
   DEFAULT_PUSH_PREFS,
   parsePushNotice,
@@ -72,10 +73,17 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+let swLocale: Locale = resolveLocale("system");
+
 self.addEventListener("message", (event) => {
   const data: unknown = event.data;
-  if (typeof data === "object" && data !== null && Reflect.get(data, "type") === "SKIP_WAITING")
-    void self.skipWaiting();
+  if (typeof data !== "object" || data === null) return;
+  const msgType = Reflect.get(data, "type");
+  if (msgType === "SKIP_WAITING") void self.skipWaiting();
+  else if (msgType === "SET_LOCALE") {
+    const candidate = Reflect.get(data, "locale");
+    if (typeof candidate === "string") swLocale = normalizeLocaleTag(candidate) ?? resolveLocale("system");
+  }
 });
 
 /** How long an Allow or Deny waits for the host before it opens the pane instead. */
@@ -95,7 +103,9 @@ self.addEventListener("push", (event) => {
   const notice = parsePushNotice(readPayload(event));
   // Every push shows a notification: a browser that sees pushes without one revokes or replaces the subscription.
   if (notice === undefined) {
-    event.waitUntil(self.registration.showNotification("Doriterm", { body: "Open Doriterm to see what changed." }));
+    event.waitUntil(
+      self.registration.showNotification("Doriterm", { body: noticeT("notice.sw.fallbackBody", undefined, swLocale) }),
+    );
     return;
   }
   event.waitUntil(showNotice(notice));
@@ -116,6 +126,7 @@ async function showNotice(notice: PushNotice): Promise<void> {
     asks ? reply?.prompt : undefined,
     typeof max === "number" && max > 0 ? max : DEFAULT_MAX_ACTIONS,
     reply?.context,
+    swLocale,
   );
   // TypeScript's NotificationOptions lacks `actions`, which Chromium and Firefox show.
   const options: NotificationOptions & Pick<typeof shown, "actions"> = { ...shown, icon: "/icon-192.png" };

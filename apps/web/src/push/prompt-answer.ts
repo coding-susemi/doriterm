@@ -31,6 +31,7 @@ export const usePromptAnswer = (): PromptAnswerState | null =>
       return () => listeners.delete(listener);
     },
     () => state,
+    () => state,
   );
 
 /** The part of `document` that says whether the page is on screen. */
