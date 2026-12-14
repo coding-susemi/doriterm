@@ -2,6 +2,7 @@ import { DEFAULT_RELAY_URL } from "@doriface/crypto";
 import type { MeshStatus } from "@doriface/protocol";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
+import { createLocalDashboardBootstrap } from "./dashboard/local-client.ts";
 import { OmOSourceRegistry } from "./dashboard/sources.ts";
 import { type DashboardLink, serveDashboardStream } from "./dashboard/stream.ts";
 import { DeviceSurface } from "./device-surface.ts";
@@ -158,6 +159,14 @@ export function ownerSurfaces({
             events: e2ee.events,
           }),
     telemetrySurface: telemetry,
+    dashboardBootstrap:
+      e2ee === undefined
+        ? undefined
+        : createLocalDashboardBootstrap({
+            identity: e2ee.identity,
+            clients: e2ee.localDashboard,
+            suiteRecord: () => e2ee.suite.hostSuite()?.record,
+          }),
     dashboard:
       options.dashboardRegistry !== undefined
         ? (link: DashboardLink) => {

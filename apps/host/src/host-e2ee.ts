@@ -1,6 +1,7 @@
 import { base64urlEncode, type HostIdentity, type SecureLink } from "@doriface/crypto";
 import type { RelayProofs } from "@doriface/relay-client";
 import { policyFromEnv } from "@doriface/policy";
+import { LocalDashboardClients } from "./dashboard/local-client.ts";
 import { classOfSession } from "./e2ee/session-class.ts";
 import { LiveSessions } from "./e2ee/sessions.ts";
 import type { HostOptions } from "./host-types.ts";
@@ -39,7 +40,12 @@ export function e2eeDeps(
   const connected = (session: SecureLink): void => {
     if (classOfSession(session) === "device") events?.usage.deviceConnected(base64urlEncode(session.remoteStatic));
   };
-  const sessions = new LiveSessions(devices, options.log, mesh, mcp, connected);
+  const localDashboard = new LocalDashboardClients({
+    onRevoked: () => {
+      sessions.closeRevoked();
+    },
+  });
+  const sessions = new LiveSessions(devices, options.log, mesh, mcp, connected, localDashboard);
   const meshParts = meshDeps({
     stateDir,
     identity,
@@ -75,6 +81,7 @@ export function e2eeDeps(
     mesh,
     slots,
     sessions,
+    localDashboard,
     policy,
     live: { count: (replacing?: string) => sessions.count(replacing) },
     /** A state file changed on disk, whoever wrote it: revoked sessions close, and a mesh.json repaired by hand syncs. */

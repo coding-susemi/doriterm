@@ -1,4 +1,4 @@
-import { base64urlEncode, CloseCode, type SecureLink, SessionKind } from "@doriface/crypto";
+import { base64urlEncode, CloseCode, type SecureLink, SessionKind, type Stream } from "@doriface/crypto";
 import { type PlanPolicy, requireWithin } from "@doriface/policy";
 import type { Link } from "../link.ts";
 import type { DashboardLink } from "../dashboard/stream-codec.ts";
@@ -17,6 +17,7 @@ export class LiveSessions {
   readonly #byKey = new Map<string, Set<SecureLink>>();
   readonly #log: (line: string) => void;
   readonly #connected: ((session: SecureLink) => void) | undefined;
+  readonly #localDashboard: { readonly has: (key: string) => boolean } | undefined;
   #mcpFailure: string | undefined;
 
   /** `connected` hears each session once it is registered and not revoked. */
@@ -26,12 +27,14 @@ export class LiveSessions {
     mesh?: MeshStore,
     mcp?: McpSwitch,
     connected?: (session: SecureLink) => void,
+    localDashboard?: { readonly has: (key: string) => boolean },
   ) {
     this.#devices = devices;
     this.#mesh = mesh;
     this.#log = log;
     this.#mcp = mcp;
     this.#connected = connected;
+    this.#localDashboard = localDashboard;
   }
 
   /** Whether an authenticated session from the remote static key `key` (base64url) is open now. */
@@ -204,7 +207,13 @@ export class LiveSessions {
     if (this.#byKey.get(key)?.has(session) !== true) return false;
     try {
       return (
-        authorizes(key, this.#devices.pairedKeys(), this.#mesh?.authorizeIndex()) &&
+        authorizes(
+          key,
+          this.#devices.pairedKeys(),
+          this.#mesh?.authorizeIndex(),
+          session.stream,
+          this.#localDashboard,
+        ) &&
         (session.stream !== "mcp" || this.#mcpEnabled())
       );
     } catch {
@@ -241,8 +250,9 @@ export class LiveSessions {
     }
     let mcpEnabled: boolean | undefined;
     for (const [key, sessions] of this.#byKey) {
-      const authorized = authorizes(key, paired, index);
+      const baseAuthorized = authorizes(key, paired, index);
       for (const session of sessions) {
+        const authorized = baseAuthorized || authorizes(key, paired, index, session.stream, this.#localDashboard);
         if (authorized && (session.stream !== "mcp" || (mcpEnabled ??= this.#mcpEnabled()))) continue;
         closed.add(session);
         const reason = unreadable
@@ -266,7 +276,15 @@ const isWaiting = (session: SecureLink): boolean => "detached" in session && ses
  * roster without a machine line, so it is kept by its own lookup: `member()` answers for a key that dials, and a revoked
  * client is in neither (design of #942).
  */
-function authorizes(key: string, paired: ReadonlySet<string>, index: AuthorizeIndex | undefined): boolean {
+function authorizes(
+  key: string,
+  paired: ReadonlySet<string>,
+  index: AuthorizeIndex | undefined,
+  stream?: Stream,
+  localDashboard?: { readonly has: (key: string) => boolean },
+): boolean {
   const member = index?.member(key) !== undefined || index?.client(key) !== undefined;
-  return member || (paired.has(key) && index?.deviceRefusal(key) === undefined);
+  const refused = index?.deviceRefusal(key);
+  if (stream === "dashboard" && refused === undefined && localDashboard?.has(key) === true) return true;
+  return member || (paired.has(key) && refused === undefined);
 }

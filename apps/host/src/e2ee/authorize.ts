@@ -41,6 +41,7 @@ export function sessionPeer(
   index: AuthorizeIndex | undefined,
   devices: DeviceStore,
   mcp?: { readonly enabled: () => boolean; readonly log?: (line: string) => void },
+  localDashboard?: { readonly has: (key: string) => boolean },
 ): Peer {
   if (stream === "mcp") {
     if (mcp === undefined) return { kind: "refused", reason: "this host serves no mcp stream" };
@@ -70,6 +71,7 @@ export function sessionPeer(
     if (mesh?.kind === "member") return { kind: "refused", reason: `a mesh member has no ${stream} stream` };
     if (mesh?.kind === "refused") return mesh;
     if (mesh?.kind === "client") return mesh;
+    if (stream === "dashboard" && localDashboard?.has(base64urlEncode(key)) === true) return { kind: "device" };
     return devicePeer(devices, key);
   }
   if (mesh !== undefined) return mesh;

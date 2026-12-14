@@ -71,6 +71,8 @@ export interface E2eeDeps {
   readonly suite?: (SuitePolicy & { readonly hostSuite: () => HostSuite | undefined }) | undefined;
   /** Records how each device pairing ended. */
   readonly events?: Pick<HostEvents, "pairingAttempted"> | undefined;
+  /** Ephemeral local-loopback client keys authorized only for `stream: "dashboard"`. */
+  readonly localDashboard?: { readonly has: (key: string) => boolean } | undefined;
 }
 
 /** Settles when the session closes, whoever closes it. */
@@ -185,6 +187,7 @@ export async function acceptE2ee(
         index.index,
         deps.devices,
         mcp === undefined ? undefined : { enabled: () => mcp.enabled(), log: deps.log },
+        deps.localDashboard,
       );
       classified(sessionClassOf(peer));
       if (

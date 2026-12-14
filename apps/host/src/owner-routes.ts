@@ -2,6 +2,7 @@ import { parsePairingLink } from "@doriface/crypto";
 import { JoinRefused } from "@doriface/mesh/join";
 import { type Context, type Hono, type Next } from "hono";
 import { checkBearer } from "./auth.ts";
+import type { DashboardBootstrapRoute } from "./dashboard/local-client.ts";
 import { AmbiguousDeviceError, type DeviceSurface, UnknownDeviceError } from "./device-surface.ts";
 import type { McpSurface } from "./mcp-surface.ts";
 import type { RevokeReply } from "./mesh/command-replies.ts";
@@ -82,6 +83,7 @@ export interface OwnerRoutes {
   readonly devices?: DeviceSurface | undefined;
   readonly mcpSurface?: McpSurface | undefined;
   readonly telemetrySurface?: HostTelemetrySurface | undefined;
+  readonly dashboardBootstrap?: DashboardBootstrapRoute | undefined;
 }
 
 const isConsentValue = (value: unknown): value is "unset" | "accepted" | "declined" =>
@@ -116,9 +118,15 @@ function parseTelemetryUpdate(body: unknown): HostTelemetryUpdate | { readonly e
  */
 export function mountOwnerRoutes(
   app: Hono,
-  { token, pair, meshJoin, meshRevoke, devices, mcpSurface, telemetrySurface }: OwnerRoutes,
+  { token, pair, meshJoin, meshRevoke, devices, mcpSurface, telemetrySurface, dashboardBootstrap }: OwnerRoutes,
 ): void {
-  if ([pair, meshJoin, meshRevoke, devices, mcpSurface, telemetrySurface].every((route) => route === undefined)) return;
+  if (
+    [pair, meshJoin, meshRevoke, devices, mcpSurface, telemetrySurface, dashboardBootstrap].every(
+      (route) => route === undefined,
+    )
+  ) {
+    return;
+  }
   const pairGate = async (c: Context, next: Next) => {
     if (!checkBearer(c.req.header("authorization"), token)) return c.text("missing or wrong doriface token", 401);
     await next();
@@ -208,6 +216,12 @@ export function mountOwnerRoutes(
         ...(endpointRaw === undefined ? {} : { endpoint: endpointRaw }),
       });
       return c.json(result, result.kind === "forgotten" ? 200 : 503);
+    });
+  }
+  if (dashboardBootstrap !== undefined) {
+    app.post("/v1/dashboard/bootstrap", pairGate, async (c) => {
+      const reply = dashboardBootstrap.bootstrap(await c.req.json().catch(() => undefined));
+      return "error" in reply ? c.json({ error: reply.error }, 400) : c.json(reply);
     });
   }
 }
