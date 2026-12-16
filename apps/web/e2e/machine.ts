@@ -1,9 +1,10 @@
 // A second hc core added to the e2e core with `hc machine add --via`. Its dial reads a switch file, so a spec can turn
 // the machine off (the dial fails) or make it ask for a login (the dial prints ssh's refusal) with the page open.
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { E2E_MACHINE_DIR } from "./config.ts";
+import { bindFixtureRoot, fixtureExit } from "./fixture-root.ts";
 import { startMachineHost } from "./machine-host.ts";
 import { ENV_BIN, hcSocketForSession, SH_BIN } from "./shell-env.ts";
 
@@ -57,7 +58,7 @@ export const DEMO_MACHINE: MachineSpec = {
 export function viaCommand(own: Readonly<Record<string, string>>, spec: MachineSpec): string {
   const bunBin = process.env["BUN_BIN"] ?? (typeof Bun !== "undefined" ? process.execPath : "bun");
   const socketPath = own["HC_SOCKET"] ?? "";
-  return `"${bunBin}" "${MACHINE_VIA}" "${spec.dir}" "${spec.name}" "${socketPath}" "${join(spec.dir, "line.pid")}"`;
+  return `"${bunBin}" "${MACHINE_VIA}" "${spec.dir}" "${spec.name}" "${socketPath}" "${join(spec.dir, "line.pid")}" --runner-pid ${process.pid}`;
 }
 
 /** Starts each seed with `hc run --bg` in `cwd`. */
@@ -67,11 +68,12 @@ export async function runSeeds(
   cwd: string,
   seeds: readonly Seed[],
 ): Promise<void> {
+  await bindFixtureRoot();
   mkdirSync(cwd, { recursive: true });
   for (const { args, argv } of seeds) {
     const run = Bun.spawn([hc, "run", "--bg", ...args, "--", ...argv], { env, cwd, stdout: "ignore" });
     // oxlint-disable-next-line no-await-in-loop -- sequential on purpose: the start order is the terminal order
-    if ((await run.exited) !== 0) throw new Error(`hc run ${args.join(" ")} failed`);
+    if ((await fixtureExit(run)) !== 0) throw new Error(`hc run ${args.join(" ")} failed`);
   }
 }
 
@@ -80,7 +82,7 @@ const SEEDS_LISTED_WITHIN_MS = 60_000;
 /** How many live terminals the core in `env` lists on the machine named `name`. */
 async function listedOn(hc: string, env: Record<string, string | undefined>, name: string): Promise<number> {
   const ls = Bun.spawn([hc, "ls", "--json"], { env, stdout: "pipe", stderr: "pipe" });
-  const [out, code] = [await new Response(ls.stdout).text(), await ls.exited];
+  const [code, out] = await Promise.all([fixtureExit(ls), new Response(ls.stdout).text()]);
   if (code !== 0) throw new Error(`hc ls failed: ${await new Response(ls.stderr).text()}`);
   const terminals: unknown = Reflect.get(JSON.parse(out), "terminals");
   if (!Array.isArray(terminals)) throw new Error("hc ls printed no terminal list");
@@ -105,15 +107,13 @@ async function seedsListed(hc: string, env: Record<string, string | undefined>, 
 /** How long a core told to stop may take to exit; past it the stop throws, naming the process. */
 export const CORE_EXIT_BOUND_MS = 20_000;
 
-/** How long a core sent SIGKILL may take to leave the process table. */
-const KILLED_EXIT_BOUND_MS = 2_000;
-
 /** Whether a process with that pid is running (one owned by another user counts: it is there). */
 export function running(pid: number): boolean {
   try {
     process.kill(pid, 0);
     return true;
   } catch (error) {
+    if (!(error instanceof Error)) throw error;
     return Reflect.get(Object(error), "code") === "EPERM";
   }
 }
@@ -133,7 +133,7 @@ export function replyPid(output: string, id: number): number | undefined {
     }
     if (Reflect.get(Object(reply), "id") !== id) continue;
     const pid: unknown = Reflect.get(Object(Reflect.get(Object(reply), "result")), "pid");
-    return typeof pid === "number" ? pid : undefined;
+    return typeof pid === "number" && Number.isSafeInteger(pid) && pid > 1 && pid <= 0xffff_ffff ? pid : undefined;
   }
   return undefined;
 }
@@ -143,40 +143,24 @@ export function replyPid(output: string, id: number): number | undefined {
  * process's child gives no exit event, so the process table is asked until it is gone or the bound runs out (#2525).
  */
 async function exitOf(pid: number, withinMs: number): Promise<void> {
-  if (await gone(pid, withinMs)) return;
   if (process.platform === "win32") {
-    // This PID came from a reply, not an owned process handle. The fixture job contains its core even when stuck.
-    throw new Error(`the machine's core (pid ${pid}) did not exit within ${withinMs} ms`);
-  }
-  // Killed before the throw, so a teardown that stops at the error leaves no core behind it (#2527 review). A core
-  // that exited between the last look and the kill needs none; any other refusal is named with the timeout.
-  try {
-    process.kill(pid, "SIGKILL");
-  } catch (error) {
-    if (Reflect.get(Object(error), "code") !== "ESRCH") {
-      throw new Error(`the machine's core (pid ${pid}) did not exit within ${withinMs} ms and could not be killed`, {
-        cause: error,
-      });
+    // A reply grants observation only. Never signal a PID supplied by the server.
+    const { windowsProcessWatch } = await import("./windows-fixture-job.ts");
+    const watch = windowsProcessWatch(pid);
+    try {
+      if (!watch.exitedWithin(3000)) throw new Error(`core ${pid}@${watch.createdAt} did not exit within 3000 ms`);
+    } finally {
+      watch.close();
     }
+    return;
   }
-  // The stop settles only once the core is gone, on this path too (#2525): the kill is waited out, briefly.
-  if (!(await gone(pid, KILLED_EXIT_BOUND_MS))) {
-    throw new Error(
-      `the machine's core (pid ${pid}) did not exit within ${withinMs} ms, nor ${KILLED_EXIT_BOUND_MS} ms after SIGKILL`,
-    );
-  }
-  throw new Error(`the machine's core (pid ${pid}) did not exit within ${withinMs} ms, so it was killed`);
-}
-
-/** Whether `pid` leaves the process table within `withinMs`, asking it once per round. */
-async function gone(pid: number, withinMs: number): Promise<boolean> {
+  // On Unix the run's leftover scanner can establish ownership. A status reply alone cannot.
   const deadline = Date.now() + withinMs;
   while (running(pid)) {
-    if (Date.now() > deadline) return false;
+    if (Date.now() > deadline) throw new Error(`the machine's core (pid ${pid}) did not exit within ${withinMs} ms`);
     // oxlint-disable-next-line no-await-in-loop -- one look at the process table per round, until the core is gone
     await Bun.sleep(25);
   }
-  return true;
 }
 
 /**
@@ -191,8 +175,10 @@ export async function addMachine(
   spec: MachineSpec = DEMO_MACHINE,
   withHost = false,
 ): Promise<() => Promise<void>> {
+  await bindFixtureRoot();
   const session = `web-e2e-b-${crypto.randomUUID().slice(0, 8)}`;
   const own = {
+    E2E_RUNNER_PID: String(process.pid),
     HC_SESSION: session,
     XDG_STATE_HOME: join(root, "state"),
     XDG_RUNTIME_DIR: join(root, "run"),
@@ -209,10 +195,14 @@ export async function addMachine(
   mkdirSync(spec.dir, { recursive: true });
   const there = { ...env, ...own };
   let stopHost: (() => Promise<void>) | undefined;
-  const stop = async (): Promise<void> => {
-    await stopHost?.();
-    rmSync(spec.dir, { recursive: true, force: true });
-    const control = Bun.spawn([hc, "connect", "--session", session], { env: there, stdin: "pipe", stdout: "pipe" });
+  const stopCore = async (): Promise<void> => {
+    const control = Bun.spawn([hc, "connect", "--session", session], {
+      env: there,
+      stdin: "pipe",
+      stdout: "pipe",
+      timeout: CORE_EXIT_BOUND_MS,
+    });
+    const exited = fixtureExit(control);
     // Read while it runs, so a stopping core can never wait on a full pipe; the status reply names the core's pid.
     const replies = new Response(control.stdout).text();
     control.stdin.write(
@@ -220,7 +210,7 @@ export async function addMachine(
     );
     await control.stdin.flush();
     void control.stdin.end();
-    await control.exited;
+    await exited;
     // The stop resolves once the core has exited, not once it has answered: a check right after it, or a dial that
     // follows, then never meets a core still on its way out (#2525).
     const output = await replies;
@@ -230,13 +220,32 @@ export async function addMachine(
       throw new Error(`the machine's core did not name its pid, so its exit cannot be awaited: ${output}`);
     await exitOf(pid, CORE_EXIT_BOUND_MS);
   };
+  const stop = async (): Promise<void> => {
+    const failures: unknown[] = [];
+    for (const step of [
+      () => stopHost?.(),
+      () => {
+        if (existsSync(spec.dir)) writeFileSync(join(spec.dir, "stop"), "");
+      },
+      () => rmSync(spec.dir, { recursive: true, force: true }),
+      stopCore,
+    ]) {
+      try {
+        // oxlint-disable-next-line no-await-in-loop -- close transports before stopping the core, even on failure
+        await step();
+      } catch (error) {
+        failures.push(error instanceof Error ? error : new Error(String(error), { cause: error }));
+      }
+    }
+    if (failures.length) throw new AggregateError(failures, `failed to stop ${spec.name}: ${failures.join("; ")}`);
+  };
   try {
     writeFileSync(join(spec.dir, "env.json"), JSON.stringify({ hc, env: own }));
     if (withSeeds && spec.seeds.length > 0) {
       await runSeeds(hc, there, join(root, "infra"), spec.seeds);
     } else {
       const start = Bun.spawn([hc, "server", "start"], { env: there, stdout: "ignore", stderr: "inherit" });
-      if ((await start.exited) !== 0) throw new Error(`hc server start for ${spec.name} failed`);
+      if ((await fixtureExit(start)) !== 0) throw new Error(`hc server start for ${spec.name} failed`);
     }
     const add = Bun.spawn([hc, "machine", "add", "--via", viaCommand(own, spec), "--name", spec.name], {
       env,
@@ -245,9 +254,7 @@ export async function addMachine(
     });
     // Read while it runs: hc can write more to stderr than a pipe holds on a slow dial, and a full pipe would block the
     // add for good, with nothing on stdout to say where it stopped (#502).
-    const said = new Response(add.stderr).text();
-    const code = await add.exited;
-    const why = await said;
+    const [code, why] = await Promise.all([fixtureExit(add), new Response(add.stderr).text()]);
     if (code !== 0) throw new Error(`hc machine add for the second core failed (exit ${code}): ${why}`);
     if (withSeeds) await seedsListed(hc, env, spec);
     if (withHost) stopHost = await startMachineHost(hc, there, session, root);

@@ -4,6 +4,7 @@
 import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { E2E_TOKEN } from "./config.ts";
+import { bindFixtureRoot, fixtureExit } from "./fixture-root.ts";
 import { createShortWinHostStateDir } from "./shell-env.ts";
 
 const LISTENING_WITHIN_MS = 30_000;
@@ -51,6 +52,7 @@ export async function startMachineHost(
   session: string,
   root: string,
 ): Promise<() => Promise<void>> {
+  await bindFixtureRoot();
   const home = join(root, "home");
   mkdirSync(home, { recursive: true });
   const hostStateDir = createShortWinHostStateDir(`m-${session.slice(-6)}`);
@@ -67,9 +69,10 @@ export async function startMachineHost(
       stderr: "pipe",
     },
   );
+  const exited = fixtureExit(host);
   const stop = async (): Promise<void> => {
     host.kill("SIGTERM");
-    await host.exited;
+    await exited;
     if (hostStateDir !== undefined) rmSync(hostStateDir, { recursive: true, force: true });
   };
   try {

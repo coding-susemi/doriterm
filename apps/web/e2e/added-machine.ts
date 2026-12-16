@@ -2,7 +2,9 @@
 // names, prints READY, and stops it all on SIGTERM. The desktop specs run under Node, so they start this rather than
 // the Bun-only helper itself.
 import { addMachine } from "./machine.ts";
+import { bindFixtureRoot } from "./fixture-root.ts";
 
+await bindFixtureRoot();
 const [root] = Bun.argv.slice(2);
 if (root === undefined) throw new Error("usage: bun apps/web/e2e/added-machine.ts <scratch dir>");
 const hc = process.env["HC_BIN"] || "hc";

@@ -17,22 +17,14 @@ import {
 } from "./config.ts";
 import { LAYOUT_CORE, LAYOUT_DIR, LAYOUT_MACHINE_SPEC, LAYOUT_TERMINALS } from "./layout-seed.ts";
 import { addMachine, runSeeds } from "./machine.ts";
+import { bindFixtureRoot } from "./fixture-root.ts";
 import { watchParentDeath } from "./parent-death.ts";
 import { seedMeshDoc } from "./mesh-doc.ts";
 import { writeSavedEnv } from "./saved-env.ts";
 import { seed } from "./seed.ts";
 import { createShortWinHostStateDir, hcSocketForSession, shellEnv, withGitToolPath } from "./shell-env.ts";
 
-const windowsOwner = process.platform === "win32" ? await import("./windows-fixture-job.ts") : undefined;
-windowsOwner?.ownWindowsFixtureTree();
-const parent = windowsOwner?.windowsParentWatch(process.ppid);
-if (parent !== undefined && !parent.alive()) process.exit(1);
-if (parent !== undefined) {
-  setInterval(() => {
-    if (!parent.alive()) process.exit(1);
-  }, 250).unref();
-  process.once("exit", parent.close);
-}
+await bindFixtureRoot();
 
 const layout = process.argv[2] === "layout";
 const port = layout ? E2E_LAYOUT_PORT : E2E_HOST_PORT;
@@ -138,7 +130,7 @@ async function shutdown(code = 0): Promise<void> {
     await stopMachine?.();
   } catch (error) {
     // The rest of the teardown still runs: the leftovers check, the stopped word and the run dir's removal (#2527 review).
-    console.error(error);
+    console.error(error instanceof Error ? error : String(error));
   }
   if (layout) {
     await stopLeftovers();
@@ -160,15 +152,16 @@ if (process.platform === "win32") {
   };
   try {
     watch(dirname(stopFile), stopOnFile).unref();
-  } catch {
-    // Fallback timer below still observes the stop file.
+  } catch (error) {
+    if (!(error instanceof Error)) throw error;
+    console.error(`Watching ${stopFile} failed; polling instead: ${error.message}`);
   }
   setInterval(stopOnFile, 100).unref();
 }
 // A killed run sends this host nothing: Playwright SIGKILLs what it started, so the core and the ports it holds would
 // outlive the run and block the next one (#693). Watching the parent's identity, rather than waiting for a signal,
 // lets it stop itself. Not ppid === 1: under a subreaper or a container init the host reparents to something else.
-if (parent === undefined) watchParentDeath(() => void shutdown());
+if (process.platform !== "win32") watchParentDeath(() => void shutdown());
 try {
   if (layout) {
     const seeds = LAYOUT_TERMINALS.map((terminal) => terminal.seed);
@@ -188,7 +181,7 @@ try {
     writeSavedEnv(E2E_HOST_ENV, { ...saved, ready: true });
   }
 } catch (error) {
-  console.error(`e2e host setup failed: ${String(error)}`);
+  console.error("e2e host setup failed:", error instanceof Error ? error : String(error));
   await shutdown(1);
 }
 const exitCode = await host.exited;

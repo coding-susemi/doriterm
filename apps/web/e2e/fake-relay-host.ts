@@ -16,6 +16,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { IDLE_SHELL } from "./agents.ts";
+import { bindFixtureRoot } from "./fixture-root.ts";
 import { addMachine, DEMO_MACHINE } from "./machine.ts";
 import { shellEnv } from "./shell-env.ts";
 import { requestControl } from "../../host/src/control.ts";
@@ -25,6 +26,7 @@ import { loadHostIdentity } from "../../host/src/state/host-keys.ts";
 import { pairingArtifact } from "../../host/src/pair-link.ts";
 import { isJsonObject } from "@doriface/protocol";
 
+await bindFixtureRoot();
 const started = Date.now();
 const say = (line: Readonly<Record<string, unknown>>): void => {
   console.log(JSON.stringify(line));
@@ -112,7 +114,7 @@ async function stopAll(): Promise<void> {
     try {
       await stop();
     } catch (error) {
-      failures.push(`${name}: ${String(error)}`);
+      failures.push(`${name}: ${error instanceof Error ? error.message : String(error)}`);
     }
   };
   await step("joiner host", () => joiner?.host.stop());
@@ -245,7 +247,7 @@ try {
 } catch (error) {
   // A start that fails, or a pairing that does, stops what it started, so no core outlives it, and exits with the
   // reason on stderr (#502, #503).
-  console.error(error);
+  console.error(error instanceof Error ? error : String(error));
   await shutdown(1);
 }
 await shutdown(0);

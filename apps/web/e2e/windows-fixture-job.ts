@@ -1,6 +1,7 @@
 import { dlopen, ptr } from "bun:ffi";
 
 const SYNCHRONIZE = 0x0010_0000;
+const QUERY_LIMITED_INFORMATION = 0x1000;
 const WAIT_TIMEOUT = 258;
 const EXTENDED_LIMIT_INFORMATION = 9;
 const KILL_ON_JOB_CLOSE = 0x2000;
@@ -36,19 +37,42 @@ export function ownWindowsFixtureTree(): void {
 }
 
 /** Open a process once so later waits observe its identity rather than asking about a reusable PID. */
-export function windowsProcessWatch(pid: number): { exitedWithin: (ms: number) => boolean; close: () => void } {
+export function windowsProcessWatch(pid: number) {
   const { symbols: win, close } = dlopen("kernel32.dll", {
     OpenProcess: { args: ["u32", "i32", "u32"], returns: "u64" },
+    GetProcessTimes: { args: ["u64", "ptr", "ptr", "ptr", "ptr"], returns: "i32" },
+    GetLastError: { args: [], returns: "u32" },
     WaitForSingleObject: { args: ["u64", "u32"], returns: "u32" },
     CloseHandle: { args: ["u64"], returns: "i32" },
   });
-  const handle = win.OpenProcess(SYNCHRONIZE, 0, pid);
+  const times = Buffer.alloc(32);
+  const handle = win.OpenProcess(SYNCHRONIZE | QUERY_LIMITED_INFORMATION, 0, pid);
+  const openError = handle === 0n ? win.GetLastError() : 0;
+  const release = (): void => {
+    if (handle !== 0n) win.CloseHandle(handle);
+    close();
+  };
+  const opened = handle !== 0n;
+  // ERROR_INVALID_PARAMETER is expected for a child already gone. Access denied isn't an exit.
+  if (
+    (!opened && openError !== 87) ||
+    (opened && !win.GetProcessTimes(handle, ptr(times), ptr(times, 8), ptr(times, 16), ptr(times, 24)))
+  ) {
+    const error = opened ? win.GetLastError() : openError;
+    release();
+    throw new Error(`cannot watch pid ${pid} (Win32 ${error})`);
+  }
   return {
-    exitedWithin: (ms) => handle === 0n || win.WaitForSingleObject(handle, ms) !== WAIT_TIMEOUT,
-    close: () => {
-      if (handle !== 0n) win.CloseHandle(handle);
-      close();
+    pid,
+    createdAt: opened ? times.readBigUInt64LE() : undefined,
+    exitedWithin: (ms: number): boolean => {
+      if (!opened) return true;
+      const result = win.WaitForSingleObject(handle, ms);
+      if (result === WAIT_TIMEOUT) return false;
+      if (result !== 0) throw new Error(`wait failed for pid ${pid} (Win32 ${win.GetLastError()})`);
+      return true;
     },
+    close: release,
   };
 }
 
