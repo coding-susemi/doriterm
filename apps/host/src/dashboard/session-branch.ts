@@ -48,7 +48,13 @@ export function parseJsonlSessionEntries(bytes: Uint8Array): {
 }
 
 export function readSessionBranch(bytes: Uint8Array, selectedLeafId: string): SessionBranchRead {
-  const { entries, skippedMalformedLines } = parseJsonlSessionEntries(bytes);
+  return selectBranch(parseJsonlSessionEntries(bytes), selectedLeafId);
+}
+
+export function selectBranch(
+  { entries, skippedMalformedLines }: ReturnType<typeof parseJsonlSessionEntries>,
+  selectedLeafId: string,
+): SessionBranchRead {
   const header = entries[0];
   if (header === undefined || header.type !== "session") {
     return {

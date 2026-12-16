@@ -69,6 +69,14 @@ test("a spinner whose animation CSS recreates is put back in step", async ({ pag
     await page.waitForFunction(() => Number(document.timeline.currentTime) > 2_000);
 
     await page.emulateMedia({ reducedMotion: "reduce" });
+    // Appearance maps the OS preference to Off. Check that pause, then exercise the stylesheet's
+    // reduced-motion pulse alone (as before Appearance has applied the root setting).
+    await expect(page.locator("html")).toHaveAttribute("data-motion", "off");
+    const visible = page.locator('[data-slot="spinner-turn"]:visible');
+    await expect
+      .poll(() => visible.first().evaluate((el) => el.getAnimations().map((a) => a.playState)))
+      .toEqual(["paused"]);
+    await page.evaluate(() => document.documentElement.removeAttribute("data-motion"));
     const startTimes = () =>
       page
         .locator('[data-slot="spinner-turn"]:visible')
@@ -89,8 +97,7 @@ test("a spinner whose animation CSS recreates is put back in step", async ({ pag
   }
 });
 
-// Animation style Off (#3459 U8, base.css) keeps a working spinner on screen and still: it pulses its opacity on the
-// shared clock instead of turning, and the mount's lead (spinner.tsx) does not bring the turn back.
+// Animation style Off keeps a working spinner on screen and still, with its opacity pulse paused.
 test("with Animation Off a working spinner stays visible and does not turn", async ({ page }) => {
   const started: string[] = [];
   try {

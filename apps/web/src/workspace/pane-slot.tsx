@@ -188,6 +188,7 @@ export const PlacedPane = memo(function PlacedPane(props: PlacedPaneProps) {
       ref={ref}
       hidden={hidden}
       data-pane={slot.pane}
+      data-pane-shown={slot.shown}
       className="absolute flex"
       style={{ left: x, top: y, width, height }}
     >

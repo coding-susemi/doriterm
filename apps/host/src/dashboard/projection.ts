@@ -3,6 +3,7 @@ import { discoverBinding } from "./binding.ts";
 import { type CollabProjection, projectCollabBytes, readCollabProjection } from "./collab.ts";
 import { type DagProjection, projectDagCheckpoints, readDagProjection } from "./dag.ts";
 import { LATEST_LEAF_ID, readSessionBranch } from "./session-branch.ts";
+import { sessionCursor } from "./session-cursor.ts";
 import { DashboardSourceError, type OmOSourceRegistry } from "./sources.ts";
 import { projectTodoBranch, type TodoProjection } from "./todo.ts";
 import {
@@ -95,12 +96,15 @@ function listDirJsonRelPaths(
 
 export function projectDashboardSnapshot(
   target: DashboardProjectionTarget,
-  options: { readonly revision?: number; readonly now?: number } = {},
+  options: {
+    readonly revision?: number;
+    readonly now?: number;
+    readonly session?: ReturnType<typeof sessionCursor>;
+  } = {},
 ): DashboardSnapshot {
-  const branchRead = readSessionBranch(
-    target.registry.readBytes(target.sourceId, target.sessionRelPath),
-    target.selectedLeafId,
-  );
+  const branchRead = options.session
+    ? options.session(target)
+    : readSessionBranch(target.registry.readBytes(target.sourceId, target.sessionRelPath), target.selectedLeafId);
   const todoOpts = {
     skippedMalformedLines: branchRead.skippedMalformedLines,
     ...(branchRead.error === undefined ? {} : { error: branchRead.error }),
@@ -284,8 +288,9 @@ export function resolveDashboardTarget(
 }
 
 export function createDashboardProjectionWatcher(options: DashboardWatcherOptions): DashboardProjectionWatcher {
+  const session = sessionCursor();
   return startSharedDashboardWatcher({
     ...options,
-    projectSnapshot: projectDashboardSnapshot,
+    projectSnapshot: (target, clock) => projectDashboardSnapshot(target, { ...clock, session }),
   });
 }

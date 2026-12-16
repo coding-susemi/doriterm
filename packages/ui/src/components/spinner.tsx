@@ -67,6 +67,55 @@ function inStepOnStart(element: HTMLElement): void {
   starting.add(element);
 }
 
+const mounted = new Set<HTMLElement>();
+let viewport: IntersectionObserver | undefined;
+let motion: MutationObserver | undefined;
+
+function pageVisibility(): void {
+  for (const element of mounted) {
+    element.toggleAttribute("data-page-hidden", document.hidden);
+    if (!document.hidden) inStepOnStart(element);
+  }
+}
+
+/** One observer and one listener for the whole list. Resuming a paused CSS turn emits no animationstart. */
+function watchTurn(element: HTMLElement | null) {
+  if (element === null) return undefined;
+  leadOnMount(element);
+  if (mounted.size === 0) {
+    document.addEventListener("visibilitychange", pageVisibility);
+    if (typeof MutationObserver !== "undefined") {
+      motion = new MutationObserver(pageVisibility);
+      motion.observe(document.documentElement, { attributes: true, attributeFilter: ["data-motion"] });
+    }
+    if (typeof IntersectionObserver !== "undefined") {
+      viewport = new IntersectionObserver((entries) => {
+        for (const { target, isIntersecting } of entries) {
+          if (!(target instanceof HTMLElement) || !mounted.has(target)) continue;
+          const resumed = isIntersecting && target.hasAttribute("data-offscreen");
+          target.toggleAttribute("data-offscreen", !isIntersecting);
+          if (resumed && !document.hidden) inStepOnStart(target);
+        }
+      });
+    }
+  }
+  mounted.add(element);
+  if (document.hidden) element.setAttribute("data-page-hidden", "");
+  else element.removeAttribute("data-page-hidden");
+  viewport?.observe(element);
+  return () => {
+    mounted.delete(element);
+    viewport?.unobserve(element);
+    if (mounted.size === 0) {
+      document.removeEventListener("visibilitychange", pageVisibility);
+      viewport?.disconnect();
+      viewport = undefined;
+      motion?.disconnect();
+      motion = undefined;
+    }
+  };
+}
+
 /**
  * herdr-app's working glyph: one turn per 900 ms, or a gentle opacity pulse under reduced motion, in step with the
  * others. The box that turns is an HTML one around the glyph: on a display whose scale is not 1 (every Retina display)
@@ -79,7 +128,7 @@ export function Spinner({ className, label }: SpinnerProps) {
   const turn = useRef<HTMLSpanElement>(null);
   // Mounting starts the turn near the shared clock. Every animation that starts (this one, or a later one when reduced
   // motion is switched or the box is shown again) is put exactly in step by animationstart, so a render reads nothing.
-  useLayoutEffect(() => leadOnMount(turn.current), []);
+  useLayoutEffect(() => watchTurn(turn.current), []);
   return (
     <span
       ref={turn}

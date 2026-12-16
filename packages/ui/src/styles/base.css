@@ -200,8 +200,13 @@
   }
 
   & [data-slot="spinner-turn"] {
-    animation: progress-opacity 1.8s ease-in-out infinite !important;
+    animation: progress-opacity 1.8s ease-in-out infinite paused !important;
   }
+}
+
+[data-slot="spinner-turn"]:is([data-page-hidden], [data-offscreen]),
+:is([data-pane-shown="false"], [data-focused="false"], [inert], [hidden]) [data-slot="spinner-turn"] {
+  animation-play-state: paused !important;
 }
 
 @keyframes progress-opacity {

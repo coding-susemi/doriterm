@@ -2,6 +2,7 @@ import type { HcConnection } from "@doriface/client";
 import { END_LABEL, eventAddress, type HcEvent, HcRpcError, type Terminal } from "@doriface/protocol";
 import { type HcTarget, type KillableLink, openOnCore, spawnHcLink } from "./mesh/hc-machines.ts";
 import type { CoreObserver } from "./telemetry/core-usage.ts";
+import { LANE_RECEIPT, removeVerifiedLane } from "./lane-cleanup.ts";
 
 export interface EndSweeper {
   /**
@@ -65,6 +66,22 @@ export function endSweeper(
     return connection;
   };
   const follow = async (connection: HcConnection): Promise<void> => {
+    const pending = new Set<string>();
+    const lanes = {
+      get: (terminal: string) => connection.call("terminal.get", { terminal }),
+      remove: (terminal: string) => connection.call("terminal.rm", { terminal }),
+    };
+    const handoff = (address: string): void => {
+      if (pending.has(address) || stopped) return;
+      pending.add(address);
+      void removeVerifiedLane(lanes, address)
+        .then((receipt) => (receipt === undefined ? undefined : log(receipt)))
+        .catch((error: unknown) => {
+          if (!(error instanceof HcRpcError && error.kind === "not_found"))
+            log(`lane: removing ${address}: ${String(error)}`);
+        })
+        .finally(() => pending.delete(address));
+    };
     const killed = new Set<string>();
     const marked = new Set<string>();
     const sweep = (address: string): void => {
@@ -77,6 +94,7 @@ export function endSweeper(
       });
     };
     const learn = (terminal: Terminal): void => {
+      if (terminal.state === "finished" && terminal.labels?.[LANE_RECEIPT]) handoff(terminal.address);
       if (terminal.state === "finished" && terminal.reason === KILLED) killed.add(terminal.address);
       if (Object.hasOwn(terminal.labels ?? {}, END_LABEL)) marked.add(terminal.address);
       sweep(terminal.address);
@@ -99,6 +117,7 @@ export function endSweeper(
           sweep(address);
           break;
         case "labels":
+          if (event.data.labels[LANE_RECEIPT]) handoff(address);
           if (Object.hasOwn(event.data.labels, END_LABEL)) marked.add(address);
           else marked.delete(address);
           sweep(address);
