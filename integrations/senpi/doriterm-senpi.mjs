@@ -177,15 +177,18 @@ export function createDoritermSenpiExtension({
 
     pi.on("agent_start", () => {
       if (!rootSession) return;
+      blockedCount = 0;
+      blockedKind = undefined;
+      blockedMessage = undefined;
       agentActive = true;
-      publish();
+      publish(true);
     });
 
     pi.on("agent_settled", (_event, ctx) => {
       if (!rootSession) return;
       if (typeof ctx?.isIdle === "function" && ctx.isIdle() !== true) return;
       agentActive = false;
-      publish();
+      publish(blockedCount === 0);
     });
 
     pi.on("session_shutdown", () => {

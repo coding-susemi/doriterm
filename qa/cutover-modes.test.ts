@@ -271,6 +271,68 @@ console.log(JSON.stringify({ ok: true, herdrEnv: process.env.HERDR_ENV ?? null, 
     expect(waitingList.rows.some((row) => row.terminal === "t_99" && row.why === "question")).toBe(true);
   });
 
+  test("doriterm-senpi agent_start clears stale blockedCount and force-emits working; agent_settled force-emits idle when unblocked", async () => {
+    const emitted: string[] = [];
+    const handlers = new Map<string, ((ev: unknown, ctx: unknown) => unknown)[]>();
+    const eventBus = new Map<string, ((data: unknown) => void)[]>();
+
+    const pi = {
+      on(name: string, fn: (ev: unknown, ctx: unknown) => unknown) {
+        handlers.set(name, [...(handlers.get(name) ?? []), fn]);
+      },
+      events: {
+        on(ch: string, fn: (data: unknown) => void) {
+          eventBus.set(ch, [...(eventBus.get(ch) ?? []), fn]);
+        },
+      },
+    };
+
+    const ext = createDoritermSenpiExtension({
+      env: { HC_TERMINAL_ID: "t_stale" },
+      writeStatus: (seq: string) => emitted.push(seq),
+      labelTerminal: async () => ({ ok: true, skipped: false }),
+    });
+    ext(pi);
+
+    const ctx = {
+      mode: "tui",
+      isIdle: () => true,
+      sessionManager: { getSessionId: () => "sess-stale-1" },
+    };
+
+    const fire = (name: string) => {
+      for (const fn of handlers.get(name) ?? []) fn({}, ctx);
+    };
+    const emitBlocked = (data: unknown) => {
+      for (const fn of eventBus.get("doriterm:blocked") ?? []) fn(data);
+    };
+
+    await Promise.all((handlers.get("session_start") ?? []).map((fn) => fn({}, ctx)));
+    // Stale blockedCount left > 0 without matching active:false must be cleared by agent_start
+    emitBlocked({ active: true, kind: "question", label: "Crash prompt?" });
+    fire("agent_start");
+    // Repeated agent_start must still force-emit working to overwrite external app=omo blocked in hc
+    fire("agent_start");
+    // agent_settled when blockedCount === 0 must force-emit idle even if repeated
+    fire("agent_settled");
+    fire("agent_settled");
+    // Active blockedCount > 0 must stay blocked through agent_settled until cleared or next agent_start
+    emitBlocked({ active: true, kind: "permission", label: "Approve?" });
+    fire("agent_settled");
+    fire("agent_start");
+
+    expect(emitted).toEqual([
+      encodeOsc7501("idle", { app: "senpi" }),
+      encodeOsc7501("blocked", { app: "senpi", kind: "question", message: "Crash prompt?" }),
+      encodeOsc7501("working", { app: "senpi" }),
+      encodeOsc7501("working", { app: "senpi" }),
+      encodeOsc7501("idle", { app: "senpi" }),
+      encodeOsc7501("idle", { app: "senpi" }),
+      encodeOsc7501("blocked", { app: "senpi", kind: "permission", message: "Approve?" }),
+      encodeOsc7501("working", { app: "senpi" }),
+    ]);
+  });
+
   test("Phase 1 cutover dashboard bridge renders Todo/DAG/Collab summary with HERDR_* stripped", () => {
     mkdirSync(QA_SCRATCH_BASE, { recursive: true });
     const dir = mkdtempSync(join(QA_SCRATCH_BASE, "t4-bridge-"));
