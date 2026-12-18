@@ -1,4 +1,4 @@
-import { MenuCaption, MenuItem, PointMenu } from "@doriface/ui";
+import { MenuCaption, MenuItem, PointMenu, useCommittedRef } from "@doriface/ui";
 import type { HcConnection } from "@doriface/client";
 import type { WTerm } from "@wterm/react";
 import { Copy, ExternalLink, FileText } from "lucide-react";
@@ -91,9 +91,7 @@ export function TerminalLinks({
   const t = usePanelsRuntimeT();
   const { openFile, openUrl } = useMachinesContext();
   const machine = machineOf(address) ?? null;
-  const live = use(LiveTerminalsContext);
-  const liveRef = useRef(live);
-  liveRef.current = live;
+  const liveRef = useCommittedRef(use(LiveTerminalsContext));
   const checks = useMemo(() => new FileChecks((path) => isFile(connection, path, machine)), [connection, machine]);
   const [hover, setHover] = useState<Hover | null>(null);
   const [offer, setOffer] = useState<Offer | null>(null);
@@ -204,7 +202,7 @@ export function TerminalLinks({
       window.removeEventListener("keyup", onKey);
       element.classList.remove("term-link-hover");
     };
-  }, [wt, openFile, openUrl, machine, address, checks]);
+  }, [wt, openFile, openUrl, machine, address, checks, liveRef]);
 
   const link = offer?.link;
   const close = (): void => {
@@ -221,7 +219,8 @@ export function TerminalLinks({
               key={`${line.left}:${line.top}`}
               aria-hidden
               data-link-underline
-              className="pointer-events-none absolute h-px bg-current text-foreground"
+              // z-1: over the terminal's scroller, which is painted above the pane's other content (styles.css).
+              className="pointer-events-none absolute z-1 h-px bg-current text-foreground"
               style={{ left: line.left, top: line.top, width: line.width }}
             />
           ))}
