@@ -188,6 +188,7 @@ export function PhoneTerminal(props: PhoneTerminalProps) {
           <ApprovalOverlay
             connection={connection}
             terminal={session}
+            softKeyboard={!mouseOnly}
             output={(below) => (
               <TerminalView
                 key={sessionKey}

@@ -39,16 +39,19 @@ export function ApprovalOverlay({
   connection,
   terminal,
   output,
+  softKeyboard = false,
 }: {
   connection: HcConnection;
   terminal: Session;
   output: (below: ReactNode) => ReactNode;
+  softKeyboard?: boolean;
 }) {
   const locale = useLocale();
   const { approval, card } = useApproval(connection, terminal);
-  // No keys strip while the terminal is still connecting or reconnecting: the status it reacts to may be stale, and a
-  // key pressed then reaches nothing. A card read from the core's screen stays: it says how its answer went (#3701).
-  const keys = useAnswerable(connection, terminal.address) && waitsOnKeys(terminal, card);
+  const answerable = useAnswerable(connection, terminal.address);
+  // Desktop layouts have a hardware keyboard and skip the generic keys strip so useHeldGrid never clips the pane;
+  // touch/soft-keyboard layouts keep it when the link is open and no structured card is shown (#3701).
+  const keys = softKeyboard && answerable && waitsOnKeys(terminal, card);
   const said =
     approval !== undefined
       ? approvalAnnouncement(approval.mark.prompt, approval.state, locale)
