@@ -262,7 +262,7 @@ describe("subscribePromptLine throttling", () => {
     };
     const advance = (ms: number) => {
       now += ms;
-      for (const [id, entry] of [...timers.entries()]) {
+      for (const [id, entry] of Array.from(timers.entries())) {
         if (entry.at <= now) {
           timers.delete(id);
           entry.fn();
